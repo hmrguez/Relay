@@ -114,7 +114,7 @@ impl Ide {
         }
         if accept {
             match dialog.body {
-                Body::Git(op) => self.act(A::Git(G::Execute(op)), w, cx),
+                Body::Git(op) => self.act(A::Git(GitAction::Execute(op)), w, cx),
                 Body::Upload(t) => self.start_transfer(*t, true, w, cx),
             }
         }

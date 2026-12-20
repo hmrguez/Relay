@@ -74,8 +74,13 @@ impl Ide {
                     )
                     .child(spacer())
                     .child(
-                        tool("close", "Close connection settings", A::Data(D::Cancel), cx)
-                            .track_focus(&f.close),
+                        tool(
+                            "close",
+                            "Close connection settings",
+                            A::Data(SourceAction::Cancel),
+                            cx,
+                        )
+                        .track_focus(&f.close),
                     ),
             )
             .child(fields)
@@ -101,16 +106,26 @@ impl Ide {
                     .child(button(
                         "test-conn",
                         "Test connection",
-                        A::Data(D::Save(true)),
+                        A::Data(SourceAction::Save(true)),
                         cx,
                     ))
                     .child(spacer())
-                    .child(button("cancel-conn", "Cancel", A::Data(D::Cancel), cx))
+                    .child(button(
+                        "cancel-conn",
+                        "Cancel",
+                        A::Data(SourceAction::Cancel),
+                        cx,
+                    ))
                     .child(
-                        button("save-conn", "Save connection", A::Data(D::Save(false)), cx)
-                            .track_focus(&f.save)
-                            .bg(tone(ACCENT))
-                            .text_color(tone(ON_ACCENT)),
+                        button(
+                            "save-conn",
+                            "Save connection",
+                            A::Data(SourceAction::Save(false)),
+                            cx,
+                        )
+                        .track_focus(&f.save)
+                        .bg(tone(ACCENT))
+                        .text_color(tone(ON_ACCENT)),
                     ),
             );
         backdrop().child(appear(cx, "connection", dialog))
@@ -122,15 +137,25 @@ impl Ide {
             .id(("data-strip", self.picker.is_some() as usize))
             .child(heading("Data"))
             .child(spacer())
-            .child(tool("folder-open", "Connect SQLite", A::Connect, cx))
+            .child(tool(
+                "folder-open",
+                "Connect SQLite",
+                A::Sql(DatabaseAction::Connect),
+                cx,
+            ))
             .child(tool("plus", "New Data Source", add.clone(), cx));
         if bucket {
-            tools = tools.child(tool("arrow-up", "Upload File…", A::Data(D::Upload), cx))
+            tools = tools.child(tool(
+                "arrow-up",
+                "Upload File…",
+                A::Data(SourceAction::Upload),
+                cx,
+            ))
         } else if self.db.is_some() || self.source().is_some() {
             tools = tools.child(tool(
                 "square-terminal",
                 "Query Console",
-                A::Data(D::Console),
+                A::Data(SourceAction::Console),
                 cx,
             ))
         }
@@ -139,7 +164,7 @@ impl Ide {
                 .child(tool(
                     "refresh",
                     "Refresh Data Source",
-                    A::Data(D::Refresh),
+                    A::Data(SourceAction::Refresh),
                     cx,
                 ))
                 .child(tool("panel-right-close", "Hide Database", A::Db, cx)),
@@ -187,7 +212,7 @@ impl Ide {
             let active = self.data.active == Some(i);
             let pg = s.kind == Kind::Postgres;
             list = list.child(
-                click(("source", i), A::Data(D::Open(i)), cx)
+                click(("source", i), A::Data(SourceAction::Open(i)), cx)
                     .group("source")
                     .h(px(29.))
                     .flex_none()
@@ -211,12 +236,16 @@ impl Ide {
                     .child(div().truncate().child(s.name.clone()))
                     .child(dim(s.database.clone()).flex_1())
                     .child(
-                        click(("edit-source", i), A::Data(D::Form(s.kind, Some(i))), cx)
-                            .child(icon("settings"))
-                            .tooltip(|w, cx| Tooltip::new("Data Source Properties").build(w, cx)),
+                        click(
+                            ("edit-source", i),
+                            A::Data(SourceAction::Form(s.kind, Some(i))),
+                            cx,
+                        )
+                        .child(icon("settings"))
+                        .tooltip(|w, cx| Tooltip::new("Data Source Properties").build(w, cx)),
                     )
                     .child(
-                        click(("forget-source", i), A::Data(D::Forget(i)), cx)
+                        click(("forget-source", i), A::Data(SourceAction::Forget(i)), cx)
                             .child(icon("close"))
                             .invisible()
                             .group_hover("source", |d| d.visible())
@@ -238,18 +267,22 @@ impl Ide {
                     if t[0] != schema {
                         schema = t[0].clone();
                         list = list.child(
-                            click(("schema", j), A::Data(D::Schema(schema.clone())), cx)
-                                .pl(px(19.))
-                                .gap(px(7.))
-                                .h(px(29.))
-                                .flex_none()
-                                .child(icon(if folded {
-                                    "chevron-right"
-                                } else {
-                                    "chevron-down"
-                                }))
-                                .child(icon("folder"))
-                                .child(schema.clone()),
+                            click(
+                                ("schema", j),
+                                A::Data(SourceAction::Schema(schema.clone())),
+                                cx,
+                            )
+                            .pl(px(19.))
+                            .gap(px(7.))
+                            .h(px(29.))
+                            .flex_none()
+                            .child(icon(if folded {
+                                "chevron-right"
+                            } else {
+                                "chevron-down"
+                            }))
+                            .child(icon("folder"))
+                            .child(schema.clone()),
                         )
                     }
                     if folded {
@@ -266,7 +299,7 @@ impl Ide {
                         t[1].replace('\'', "''")
                     );
                     list = list.child(
-                        click(("relation", j), A::Data(D::Preview(sql)), cx)
+                        click(("relation", j), A::Data(SourceAction::Preview(sql)), cx)
                             .pl(px(56.))
                             .gap(px(7.))
                             .h(px(29.))
@@ -277,7 +310,7 @@ impl Ide {
                             )
                             .child(div().truncate().flex_1().child(t[1].clone()))
                             .child(
-                                click(("columns", j), A::Data(D::Preview(columns)), cx)
+                                click(("columns", j), A::Data(SourceAction::Preview(columns)), cx)
                                     .child(icon("inspector").size(px(14.)))
                                     .tooltip(|w, cx| Tooltip::new("Columns").build(w, cx)),
                             ),
@@ -285,13 +318,17 @@ impl Ide {
                 }
             } else {
                 list = list.child(
-                    click("bucket-root", A::Data(D::Folder(s.mode.clone())), cx)
-                        .gap(px(7.))
-                        .h(px(29.))
-                        .pl(px(24.))
-                        .flex_none()
-                        .child(icon("folder-open"))
-                        .child(dim(s.database.clone())),
+                    click(
+                        "bucket-root",
+                        A::Data(SourceAction::Folder(s.mode.clone())),
+                        cx,
+                    )
+                    .gap(px(7.))
+                    .h(px(29.))
+                    .pl(px(24.))
+                    .flex_none()
+                    .child(icon("folder-open"))
+                    .child(dim(s.database.clone())),
                 );
                 for (j, key) in self.data.folders.iter().enumerate() {
                     let rel = key
@@ -307,17 +344,21 @@ impl Ide {
                         .unwrap_or("/");
                     let open = self.data.prefix.starts_with(key);
                     list = list.child(
-                        click(("prefix", j), A::Data(D::Folder(key.clone())), cx)
-                            .gap(px(7.))
-                            .h(px(29.))
-                            .pl(px(44. + 16. * depth as f32))
-                            .flex_none()
-                            .when(&self.data.prefix == key, |d| d.bg(tone(HOVER)))
-                            .child(
-                                icon(if open { "folder-open" } else { "folder" })
-                                    .when(open, |i| i.text_color(tone(WARNING))),
-                            )
-                            .child(div().truncate().child(label.to_owned())),
+                        click(
+                            ("prefix", j),
+                            A::Data(SourceAction::Folder(key.clone())),
+                            cx,
+                        )
+                        .gap(px(7.))
+                        .h(px(29.))
+                        .pl(px(44. + 16. * depth as f32))
+                        .flex_none()
+                        .when(&self.data.prefix == key, |d| d.bg(tone(HOVER)))
+                        .child(
+                            icon(if open { "folder-open" } else { "folder" })
+                                .when(open, |i| i.text_color(tone(WARNING))),
+                        )
+                        .child(div().truncate().child(label.to_owned())),
                     );
                 }
             }
@@ -325,7 +366,7 @@ impl Ide {
         for (i, p) in self.settings.databases.iter().enumerate() {
             let active = self.db.as_ref() == Some(p);
             list = list.child(
-                click(("db", i), A::Database(p.clone()), cx)
+                click(("db", i), A::Sql(DatabaseAction::Open(p.clone())), cx)
                     .h(px(29.))
                     .flex_none()
                     .gap(px(7.))
@@ -337,14 +378,18 @@ impl Ide {
                     .child(icon("db"))
                     .child(div().truncate().flex_1().child(name(p)))
                     .child(
-                        click(("forget-db", i), A::ForgetDatabase(p.clone()), cx)
-                            .child(icon("close")),
+                        click(
+                            ("forget-db", i),
+                            A::Sql(DatabaseAction::Forget(p.clone())),
+                            cx,
+                        )
+                        .child(icon("close")),
                     ),
             );
             if active {
                 for (j, t) in self.tables.iter().enumerate() {
                     list = list.child(
-                        click(("table", j), A::Table(t.clone()), cx)
+                        click(("table", j), A::Sql(DatabaseAction::Preview(t.clone())), cx)
                             .h(px(29.))
                             .pl(px(37.))
                             .gap(px(6.))
@@ -361,9 +406,13 @@ impl Ide {
     pub(super) fn objects(&self, s: &sources::Source, cx: &Cx) -> Div {
         let prefix = &self.data.prefix;
         let mut bar = strip().child(icon("inbox")).child(
-            click("root-prefix", A::Data(D::Folder(s.mode.clone())), cx)
-                .h(px(26.))
-                .child(div().truncate().child(s.database.clone())),
+            click(
+                "root-prefix",
+                A::Data(SourceAction::Folder(s.mode.clone())),
+                cx,
+            )
+            .h(px(26.))
+            .child(div().truncate().child(s.database.clone())),
         );
         if prefix != &s.mode {
             let up = prefix
@@ -377,7 +426,7 @@ impl Ide {
                 .child(tool(
                     "arrow-up",
                     "Parent folder",
-                    A::Data(D::Folder(up.into())),
+                    A::Data(SourceAction::Folder(up.into())),
                     cx,
                 ));
         }
@@ -392,9 +441,9 @@ impl Ide {
                 .trim_end_matches('/')
                 .to_owned();
             let action = if *folder {
-                D::Folder(key.clone())
+                SourceAction::Folder(key.clone())
             } else {
-                D::Download(key.clone())
+                SourceAction::Download(key.clone())
             };
             list = list.child(
                 click(("object", i), A::Data(action), cx)
@@ -453,14 +502,29 @@ impl Ide {
             );
         }
         if self.data.listing.next.is_some() {
-            list = list.child(button("more-objects", "Load more", A::Data(D::More), cx))
+            list = list.child(button(
+                "more-objects",
+                "Load more",
+                A::Data(SourceAction::More),
+                cx,
+            ))
         }
         panel()
             .flex_1()
             .child(
                 bar.child(spacer())
-                    .child(tool("refresh", "Reload objects", A::Data(D::Refresh), cx))
-                    .child(tool("upload", "Upload object", A::Data(D::Upload), cx)),
+                    .child(tool(
+                        "refresh",
+                        "Reload objects",
+                        A::Data(SourceAction::Refresh),
+                        cx,
+                    ))
+                    .child(tool(
+                        "upload",
+                        "Upload object",
+                        A::Data(SourceAction::Upload),
+                        cx,
+                    )),
             )
             .child(
                 row()

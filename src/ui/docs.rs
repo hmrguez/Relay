@@ -75,9 +75,9 @@ impl Documentation {
 
     pub fn key(&mut self, key: &Keystroke, cx: &mut Cx) -> bool {
         if let Some(card) = &mut self.card
-            && preferences::SHORTCUTS.iter().any(|s| {
+            && actions::SHORTCUTS.iter().any(|s| {
                 s.action == A::Documentation
-                    && cx.global::<Preferences>().key(s) == preferences::chord(key)
+                    && cx.global::<Preferences>().key(s) == actions::chord(key)
             })
         {
             if card.pinned {

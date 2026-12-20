@@ -50,7 +50,8 @@ fn search_index(query: &str) -> Vec<(&'static str, Target)> {
         .collect()
 }
 
-use preferences::{SHORTCUTS, Section, display};
+use actions::{SHORTCUTS, display};
+use preferences::Section;
 
 pub(super) fn control(
     id: impl Into<ElementId>,

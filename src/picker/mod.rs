@@ -1,0 +1,157 @@
+use super::*;
+mod choices;
+mod git_choices;
+use std::path::Component;
+#[derive(Clone, PartialEq, Eq)]
+pub enum Picker {
+    Sources,
+    Files,
+    Recent,
+    Text,
+    Usages,
+    Line,
+    Sessions,
+    Name(String),
+    NewFile,
+    Actions,
+    Agents,
+    Session(String),
+    Branches,
+    BranchPrompt(ui::branches::Prompt),
+    WorkingFiles(String),
+    NewBranch,
+    GitRevision(String),
+    BranchActions(String),
+    Messages,
+    GitFilter(&'static str),
+    Conflict(PathBuf),
+}
+pub(super) type Choice = (String, String, IdeCommand);
+fn choice(label: &str, key: &str, a: IdeCommand) -> Choice {
+    (label.into(), key.into(), a)
+}
+impl Ide {
+    pub(super) fn pick(&mut self, mode: Picker, w: &mut Window, cx: &mut Cx) {
+        if matches!(mode, Picker::Files | Picker::Text) {
+            self.refresh(cx)
+        }
+        let init = match &mode {
+            Picker::Name(id) => self.title(id),
+            _ => String::new(),
+        };
+        self.picker_anchor = None;
+        self.branches.reset();
+        if mode == Picker::Branches {
+            self.branches.collapse_local();
+        }
+        if let Picker::WorkingFiles(base) = &mode {
+            self.working_files(base.clone(), cx);
+        }
+        self.filter.update(cx, |s, cx| {
+            s.set_placeholder(
+                match mode {
+                    Picker::Agents => "Choose agent…",
+                    Picker::Session(_) => "Session actions…",
+                    Picker::Sources => "Add data source…",
+                    Picker::GitRevision(_) => "Commit actions…",
+                    Picker::BranchActions(_) => "Branch actions…",
+                    Picker::Branches => "Search branches and actions…",
+                    Picker::WorkingFiles(_) => "Filter changed files…",
+                    Picker::BranchPrompt(ui::branches::Prompt::Worktree(_)) => {
+                        "Absolute path for the new worktree…"
+                    }
+                    Picker::NewBranch | Picker::BranchPrompt(_) => "Branch name…",
+                    _ => "",
+                },
+                w,
+                cx,
+            );
+            s.set_value(init, w, cx);
+            s.focus(w, cx)
+        });
+        self.hits.clear();
+        self.search_id += 1;
+        self.results_scroll = ScrollHandle::new();
+        self.selected = 0;
+        let git = matches!(mode, Picker::Branches | Picker::Messages);
+        self.picker = Some(mode);
+        if git {
+            self.git_refresh(false, cx)
+        }
+        cx.notify()
+    }
+    pub(super) fn search(&mut self, cx: &mut Cx) {
+        self.search_id += 1;
+        let id = self.search_id;
+        let q = self.filter.read(cx).value().to_string();
+        let paths = self.files.clone();
+        self.hits.clear();
+        cx.spawn(async move |weak, cx| {
+            Timer::after(Duration::from_millis(180)).await;
+            if weak.update(cx, |v, _| v.search_id == id).unwrap_or(false) {
+                let hits = cx
+                    .background_executor()
+                    .spawn(async move { project::search(&paths, &q) })
+                    .await;
+                let _ = weak.update(cx, |v, cx| {
+                    if v.search_id == id {
+                        v.hits = hits;
+                        cx.notify()
+                    }
+                });
+            }
+        })
+        .detach()
+    }
+    pub(super) fn confirm(&mut self, w: &mut Window, cx: &mut Cx) {
+        let q = self.filter.read(cx).value().trim().to_string();
+        match self.picker.clone() {
+            Some(Picker::Name(id)) if !q.is_empty() => {
+                self.settings.names.insert(id, q);
+                self.persist()
+            }
+            Some(Picker::Line) => {
+                let mut fields = q
+                    .split(':')
+                    .map(|s| s.parse::<u32>().unwrap_or(1).saturating_sub(1));
+                self.jump(
+                    Position::new(fields.next().unwrap_or(0), fields.next().unwrap_or(0)),
+                    w,
+                    cx,
+                )
+            }
+            Some(Picker::NewFile) if !q.is_empty() => {
+                let p = self.root.join(&q);
+                if !Path::new(&q)
+                    .components()
+                    .all(|c| matches!(c, Component::Normal(_)))
+                    || !p
+                        .parent()
+                        .unwrap()
+                        .canonicalize()
+                        .is_ok_and(|r| r.starts_with(&self.root))
+                {
+                    self.status = "Choose an existing folder inside the project".into();
+                    cx.notify();
+                    return;
+                }
+                if let Err(e) = fs::File::create_new(&p) {
+                    self.status = e.to_string();
+                    cx.notify();
+                    return;
+                }
+                self.refresh(cx);
+                self.open(p, None, w, cx)
+            }
+            _ => {
+                if let Some((_, _, a)) = self.choices(cx).get(self.selected) {
+                    self.act(a.clone(), w, cx)
+                }
+                return;
+            }
+        }
+        self.picker = None;
+        self.focus_page(w, cx);
+        cx.notify()
+    }
+}

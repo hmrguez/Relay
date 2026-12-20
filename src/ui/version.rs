@@ -60,7 +60,7 @@ impl Ide {
             let checked = files.iter().all(|(_, r)| g.checked.contains(&r.path));
             let label = if new { "Untracked" } else { "Changes" };
             list = list.child(
-                click(label, A::Git(G::Fold(new)), cx)
+                click(label, A::Git(GitAction::Fold(new)), cx)
                     .gap(px(4.))
                     .h(px(28.))
                     .flex_none()
@@ -80,7 +80,7 @@ impl Ide {
                         d.child(
                             click(
                                 if new { "new-check" } else { "tracked-check" },
-                                A::Git(G::Group(new)),
+                                A::Git(GitAction::Group(new)),
                                 cx,
                             )
                             .child(check(checked)),
@@ -103,45 +103,47 @@ impl Ide {
                 };
                 let title = op.label();
                 list = list.child(
-                    click(("change", i), A::Git(G::Diff(c.path.clone(), None)), cx)
-                        .h(px(29.))
-                        .flex_none()
-                        .pl(px(17.))
-                        .gap(px(5.))
-                        .group("change")
-                        .when(active, |d| d.bg(tone(SELECTED)))
-                        .child(
-                            click(("check", i), A::Git(G::Check(c.path.clone())), cx)
-                                .child(check(g.checked.contains(&c.path))),
-                        )
-                        .child(file_icon(p))
-                        .child(
-                            div()
-                                .truncate()
-                                .text_color(tone(color(&c.code)))
-                                .child(name(p)),
-                        )
-                        .child(
-                            dim(p.parent().unwrap_or(Path::new("")).display().to_string()).flex_1(),
-                        )
-                        .child(
-                            click(("stage", i), A::Git(G::Execute(op)), cx)
-                                .child(icon(if c.code.starts_with(' ') || new {
-                                    "plus"
-                                } else {
-                                    "minus"
-                                }))
-                                .invisible()
-                                .group_hover("change", |d| d.visible())
-                                .tooltip(move |w, cx| Tooltip::new(title.clone()).build(w, cx)),
-                        ),
+                    click(
+                        ("change", i),
+                        A::Git(GitAction::Diff(c.path.clone(), None)),
+                        cx,
+                    )
+                    .h(px(29.))
+                    .flex_none()
+                    .pl(px(17.))
+                    .gap(px(5.))
+                    .group("change")
+                    .when(active, |d| d.bg(tone(SELECTED)))
+                    .child(
+                        click(("check", i), A::Git(GitAction::Check(c.path.clone())), cx)
+                            .child(check(g.checked.contains(&c.path))),
+                    )
+                    .child(file_icon(p))
+                    .child(
+                        div()
+                            .truncate()
+                            .text_color(tone(color(&c.code)))
+                            .child(name(p)),
+                    )
+                    .child(dim(p.parent().unwrap_or(Path::new("")).display().to_string()).flex_1())
+                    .child(
+                        click(("stage", i), A::Git(GitAction::Execute(op)), cx)
+                            .child(icon(if c.code.starts_with(' ') || new {
+                                "plus"
+                            } else {
+                                "minus"
+                            }))
+                            .invisible()
+                            .group_hover("change", |d| d.visible())
+                            .tooltip(move |w, cx| Tooltip::new(title.clone()).build(w, cx)),
+                    ),
                 );
             }
         }
         let mut tools = strip().px(px(8.)).gap(px(2.)).border_0().child(tool(
             "refresh",
             "Refresh Changes",
-            A::Git(G::Refresh),
+            A::Git(GitAction::Refresh),
             cx,
         ));
         if let Some(c) = g.repo.changes.iter().find(|c| {
@@ -154,7 +156,7 @@ impl Ide {
             tools = tools.child(tool(
                 "undo-2",
                 "Rollback File…",
-                A::Git(G::Run(Op::Restore(c.path.clone()))),
+                A::Git(GitAction::Run(Op::Restore(c.path.clone()))),
                 cx,
             ));
         } else {
@@ -189,14 +191,14 @@ impl Ide {
                     .child(tool(
                         "eye",
                         "Open Git Log",
-                        A::Git(G::Filter(Default::default())),
+                        A::Git(GitAction::Filter(Default::default())),
                         cx,
                     ))
                     .child(tool("target", "Select Opened File", A::Reveal, cx))
                     .child(tool(
                         "chevrons-up-down",
                         "Collapse Changes",
-                        A::Git(G::Fold(false)),
+                        A::Git(GitAction::Fold(false)),
                         cx,
                     )),
             )
@@ -218,13 +220,13 @@ impl Ide {
                             .gap(px(5.))
                             .flex_none()
                             .child(
-                                click("amend", A::Git(G::Amend), cx)
+                                click("amend", A::Git(GitAction::Amend), cx)
                                     .gap(px(7.))
                                     .child(check(g.amend))
                                     .child("Amend"),
                             )
                             .child(
-                                click("last", A::Git(G::Message(g.repo.last.clone())), cx)
+                                click("last", A::Git(GitAction::Message(g.repo.last.clone())), cx)
                                     .text_color(tone(LINK))
                                     .child("last commit")
                                     .child(down()),
@@ -255,7 +257,7 @@ impl Ide {
                                 button(
                                     "commit",
                                     if g.amend { "Amend" } else { "Commit" },
-                                    A::Git(G::Commit(false)),
+                                    A::Git(GitAction::Commit(false)),
                                     cx,
                                 )
                                 .px(px(13.))
@@ -265,7 +267,7 @@ impl Ide {
                             .child(tool(
                                 "arrow-up",
                                 "Commit and Push…",
-                                A::Git(G::Commit(true)),
+                                A::Git(GitAction::Commit(true)),
                                 cx,
                             ))
                             .child(spacer())
@@ -291,7 +293,9 @@ impl Ide {
             .rounded(px(12.))
             .shadow_lg()
             .p(px(5.))
-            .on_mouse_down_out(cx.listener(|v, _, w, cx| v.act(A::Git(G::CloseMenu), w, cx)))
+            .on_mouse_down_out(
+                cx.listener(|v, _, w, cx| v.act(A::Git(GitAction::CloseMenu), w, cx)),
+            )
             .child(
                 strip()
                     .h(px(31.))
@@ -299,7 +303,7 @@ impl Ide {
                     .child(icon("branch"))
                     .child(heading("Git"))
                     .child(spacer())
-                    .child(dim(hint(&A::Git(G::Menu(None)), cx))),
+                    .child(dim(hint(&A::Git(GitAction::Menu(None)), cx))),
             );
         for (i, (label, a)) in self.vcs.menu_items().into_iter().enumerate() {
             menu = menu.child(
@@ -353,13 +357,13 @@ impl Ide {
                     .child(tool(
                         "arrow-up",
                         "Previous Difference",
-                        A::Git(G::Next(false)),
+                        A::Git(GitAction::Next(false)),
                         cx,
                     ))
                     .child(tool(
                         "arrow-down",
                         "Next Difference",
-                        A::Git(G::Next(true)),
+                        A::Git(GitAction::Next(true)),
                         cx,
                     ))
                     .when(!path.is_empty() && self.root.join(&path).is_file(), |d| {
@@ -384,7 +388,7 @@ impl Ide {
                         } else {
                             "Switch to Unified"
                         },
-                        A::Git(G::ToggleDiff(!unified)),
+                        A::Git(GitAction::ToggleDiff(!unified)),
                         cx,
                     ))
                     .child(tool(
@@ -398,7 +402,7 @@ impl Ide {
                         } else {
                             "Expand Unchanged Lines"
                         },
-                        A::Git(G::Expand),
+                        A::Git(GitAction::Expand),
                         cx,
                     ))
                     .child(tool("close", "Close Diff", A::Back, cx)),
@@ -453,8 +457,9 @@ impl Ide {
                                 .child(format!("{hidden} unchanged lines"))
                                 .child(fold_seam())
                                 .on_click(move |_, w, cx| {
-                                    let _ =
-                                        weak.update(cx, |v, cx| v.act(A::Git(G::Expand), w, cx));
+                                    let _ = weak.update(cx, |v, cx| {
+                                        v.act(A::Git(GitAction::Expand), w, cx)
+                                    });
                                 }),
                         );
                     }
@@ -654,7 +659,7 @@ impl Ide {
             .child(div().w(px(5.)));
         for (tab, on) in [("Log", false), ("Console", true)] {
             head = head.child(
-                click(tab, A::Git(G::Console(on)), cx)
+                click(tab, A::Git(GitAction::Console(on)), cx)
                     .px(px(9.))
                     .h(px(27.))
                     .rounded_full()
@@ -667,18 +672,22 @@ impl Ide {
             .child(tool("plus", "New Branch", A::Pick(Picker::NewBranch), cx))
             .when(f != &Default::default(), |d| {
                 d.child(
-                    click("reset-log", A::Git(G::Filter(Default::default())), cx)
-                        .gap(px(5.))
-                        .max_w(px(350.))
-                        .child(dim(format!(
-                            "{} {} {} {} {}",
-                            f.branch,
-                            f.author,
-                            f.since,
-                            f.file.as_deref().unwrap_or(""),
-                            f.lines.map(|(a, b)| format!("{a}–{b}")).unwrap_or_default()
-                        )))
-                        .child(icon("close")),
+                    click(
+                        "reset-log",
+                        A::Git(GitAction::Filter(Default::default())),
+                        cx,
+                    )
+                    .gap(px(5.))
+                    .max_w(px(350.))
+                    .child(dim(format!(
+                        "{} {} {} {} {}",
+                        f.branch,
+                        f.author,
+                        f.since,
+                        f.file.as_deref().unwrap_or(""),
+                        f.lines.map(|(a, b)| format!("{a}–{b}")).unwrap_or_default()
+                    )))
+                    .child(icon("close")),
                 )
             })
             .child(spacer())
@@ -688,7 +697,7 @@ impl Ide {
                 A::Pick(Picker::Branches),
                 cx,
             ))
-            .child(tool("minus", "Hide Git", A::Git(G::Toggle), cx));
+            .child(tool("minus", "Hide Git", A::Git(GitAction::Toggle), cx));
         let panel = panel()
             .h(px(height))
             .flex_none()
@@ -725,7 +734,7 @@ impl Ide {
                     "chevron-right"
                 },
                 "Toggle Branches",
-                A::Git(G::Branches),
+                A::Git(GitAction::Branches),
                 cx,
             ))
             .child(tool(
@@ -734,13 +743,28 @@ impl Ide {
                 A::Pick(Picker::NewBranch),
                 cx,
             ))
-            .child(tool("arrow-down", "Pull…", A::Git(G::Run(Op::Pull)), cx))
-            .child(tool("arrow-up", "Push…", A::Git(G::Run(Op::Push)), cx))
-            .child(tool("refresh", "Fetch", A::Git(G::Execute(Op::Fetch)), cx))
+            .child(tool(
+                "arrow-down",
+                "Pull…",
+                A::Git(GitAction::Run(Op::Pull)),
+                cx,
+            ))
+            .child(tool(
+                "arrow-up",
+                "Push…",
+                A::Git(GitAction::Run(Op::Push)),
+                cx,
+            ))
+            .child(tool(
+                "refresh",
+                "Fetch",
+                A::Git(GitAction::Execute(Op::Fetch)),
+                cx,
+            ))
             .child(tool(
                 "target",
                 "Reset Filters",
-                A::Git(G::Filter(Default::default())),
+                A::Git(GitAction::Filter(Default::default())),
                 cx,
             ));
         let mut body = row().flex_1().min_h_0().child(rail);
@@ -771,7 +795,7 @@ impl Ide {
                 .child(
                     click(
                         "head-branch",
-                        A::Git(G::Filter(git::Filter {
+                        A::Git(GitAction::Filter(git::Filter {
                             branch: "HEAD".into(),
                             ..Default::default()
                         })),
@@ -812,7 +836,7 @@ impl Ide {
                     list = list.child(
                         click(
                             SharedString::from(format!("{group}-{b}")),
-                            A::Git(G::Filter(git::Filter {
+                            A::Git(GitAction::Filter(git::Filter {
                                 branch: b.clone(),
                                 ..Default::default()
                             })),
@@ -878,15 +902,25 @@ impl Ide {
         }
         tools = tools
             .child(spacer())
-            .child(tool("refresh", "Refresh Log", A::Git(G::Refresh), cx))
+            .child(tool(
+                "refresh",
+                "Refresh Log",
+                A::Git(GitAction::Refresh),
+                cx,
+            ))
             .when(width - branch_width - detail_width > 570., |d| {
-                d.child(tool("branch", "Filter Branches", A::Git(G::Branches), cx))
-                    .child(tool(
-                        "eye",
-                        "Clear Log Filters",
-                        A::Git(G::Filter(Default::default())),
-                        cx,
-                    ))
+                d.child(tool(
+                    "branch",
+                    "Filter Branches",
+                    A::Git(GitAction::Branches),
+                    cx,
+                ))
+                .child(tool(
+                    "eye",
+                    "Clear Log Filters",
+                    A::Git(GitAction::Filter(Default::default())),
+                    cx,
+                ))
             });
         let mut list = col()
             .id("log-list")
@@ -913,7 +947,7 @@ impl Ide {
             let msg = format!("{}  {}", hash, r.subject);
             let graph = graph(r, &mut lanes);
             list = list.child(
-                list_item(("commit-row", i), A::Git(G::Select(i)), cx)
+                list_item(("commit-row", i), A::Git(GitAction::Select(i)), cx)
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(move |v, _, w, cx| {
@@ -939,7 +973,7 @@ impl Ide {
         }
         if g.log.len() >= f.limit.max(500) {
             list = list.child(
-                click("older", A::Git(G::More), cx)
+                click("older", A::Git(GitAction::More), cx)
                     .h(px(31.))
                     .flex_none()
                     .child("Load Older Commits…"),
@@ -980,7 +1014,7 @@ impl Ide {
                 files = files.child(
                     click(
                         ("logfile", i),
-                        A::Git(G::Diff(c.path.clone(), Some(r.hash.clone()))),
+                        A::Git(GitAction::Diff(c.path.clone(), Some(r.hash.clone()))),
                         cx,
                     )
                     .h(px(22.))
@@ -1007,20 +1041,20 @@ impl Ide {
                             d.child(tool(
                                 "review",
                                 "Show Repository Diff",
-                                A::Git(G::Diff(c.path.clone(), Some(r.hash.clone()))),
+                                A::Git(GitAction::Diff(c.path.clone(), Some(r.hash.clone()))),
                                 cx,
                             ))
                         })
                         .child(tool(
                             "copy",
                             "Copy Revision Number",
-                            A::Git(G::Copy(r.hash.clone())),
+                            A::Git(GitAction::Copy(r.hash.clone())),
                             cx,
                         ))
                         .child(tool(
                             "history",
                             "History Up to Here",
-                            A::Git(G::Filter(git::Filter {
+                            A::Git(GitAction::Filter(git::Filter {
                                 branch: r.hash.clone(),
                                 ..Default::default()
                             })),

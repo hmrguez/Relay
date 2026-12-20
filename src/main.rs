@@ -1,14 +1,16 @@
 mod connections;
-use connections::D;
+use connections::SourceAction;
 mod sources;
 mod vcs;
-use vcs::G;
+use vcs::GitAction;
 mod database;
 mod git;
 mod language;
 use language::to_editor;
-mod menu;
-mod navigation;
+mod actions;
+use actions::{DatabaseAction, IdeAction, IdeCommand, SessionAction, ShellAction};
+mod picker;
+use picker::Picker;
 mod palette;
 mod preferences;
 use preferences::Preferences;
@@ -49,79 +51,6 @@ enum Page {
     Agent(String),
     DataSource,
     Review,
-}
-#[derive(Clone, PartialEq, Eq)]
-enum Picker {
-    Sources,
-    Files,
-    Recent,
-    Text,
-    Usages,
-    Line,
-    Sessions,
-    Name(String),
-    NewFile,
-    Actions,
-    Agents,
-    Session(String),
-    Branches,
-    BranchPrompt(ui::branches::Prompt),
-    WorkingFiles(String),
-    NewBranch,
-    GitRevision(String),
-    BranchActions(String),
-    Messages,
-    GitFilter(&'static str),
-    Conflict(PathBuf),
-}
-#[derive(Clone, PartialEq)]
-enum CommandId {
-    Preferences,
-    CycleFocus(bool),
-    Maximize,
-    Find,
-    Data(D),
-    Git(G),
-    Pick(Picker),
-    Open(PathBuf, Option<Position>),
-    Usage(PathBuf, Position),
-    Project,
-    New(Agent),
-    Session(String),
-    Pin(String),
-    Archive(String),
-    Stop(String),
-    Panel(Panel),
-    Db,
-    Connect,
-    CreateDatabase,
-    ForgetDatabase(PathBuf),
-    Database(PathBuf),
-    Table(String),
-    Query,
-    Writes,
-    Shell,
-    NewShell,
-    SelectShell(usize),
-    CloseShell(usize),
-    Toggle(PathBuf),
-    Collapse,
-    Reveal,
-    Review,
-    Close,
-    Back,
-    Forward,
-    Save,
-    Reload(PathBuf),
-    CopyDraft(PathBuf),
-    Attach,
-    Split,
-    Filter,
-    Refresh,
-    Documentation,
-    Definition,
-    FindUsages,
-    Quit,
 }
 struct Buffer {
     input: Field,
@@ -1013,7 +942,7 @@ fn main() {
         language::register_syntax();
         cx.set_global(Preferences::load());
         cx.global::<Preferences>().clone().apply(cx);
-        menu::install(cx);
+        actions::menu::install(cx);
         // AppKit can reenter GPUI's key-window handler during saved-window
         // restoration. Activate first and open our single window on a later tick.
         cx.activate(true);

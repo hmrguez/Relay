@@ -1,0 +1,129 @@
+use super::*;
+impl IdeAction for SourceAction {
+    fn perform(self, ide: &mut Ide, w: &mut Window, cx: &mut Cx) {
+        let a = self;
+        use SourceAction::*;
+        ide.show_db = true;
+        match a {
+            Form(kind, index) => {
+                ide.data.id += 1;
+                let s =
+                    index.map_or_else(|| Source::blank(kind), |i| ide.settings.sources[i].clone());
+                let fields = s
+                    .fields()
+                    .iter()
+                    .enumerate()
+                    .map(|(i, value)| {
+                        cx.new(|cx| {
+                            InputState::new(w, cx)
+                                .masked(i == 6)
+                                .default_value(value.to_string())
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                w.focus(&fields[0].focus_handle(cx));
+                ide.data.form = Some(crate::connections::Form {
+                    focus: cx.focus_handle(),
+                    close: cx.focus_handle().tab_stop(true),
+                    save: cx.focus_handle().tab_stop(true),
+                    fields,
+                    kind,
+                    index,
+                    feedback: String::new(),
+                })
+            }
+            Cancel => {
+                ide.data.id += 1;
+                ide.data.form = None;
+                ide.focus_page(w, cx)
+            }
+            Save(test) => {
+                let Some(f) = &ide.data.form else { return };
+                let get = |i: usize| f.fields[i].read(cx).value().trim().to_string();
+                let s = Source {
+                    kind: f.kind,
+                    name: get(0),
+                    host: get(1),
+                    port: get(2),
+                    user: get(3),
+                    database: get(4),
+                    mode: get(5),
+                    password: f.fields[6].read(cx).value().to_string(),
+                };
+                ide.connect_source(
+                    s,
+                    f.index,
+                    if test { Request::Test } else { Request::Save },
+                    w,
+                    cx,
+                )
+            }
+            Open(i) if ide.data.active == Some(i) => {
+                ide.visit(Page::DataSource, cx);
+                ide.focus_page(w, cx)
+            }
+            Open(i) => ide.connect_source(
+                ide.settings.sources[i].clone(),
+                Some(i),
+                Request::Open,
+                w,
+                cx,
+            ),
+            Forget(i) => {
+                ide.data.id += 1;
+                ide.settings.sources.remove(i);
+                if ide.data.active == Some(i) {
+                    ide.reset_connection(w, cx);
+                    ide.history.retain(|(p, _)| *p != Page::DataSource);
+                    ide.forward.retain(|(p, _)| *p != Page::DataSource);
+                    if ide.page == Page::DataSource {
+                        ide.page = Page::Empty;
+                        ide.focus_page(w, cx)
+                    }
+                } else if let Some(a) = ide.data.active
+                    && a > i
+                {
+                    ide.data.active = Some(a - 1)
+                }
+                ide.persist()
+            }
+            Refresh | More | Folder(_) => {
+                let more = matches!(a, More);
+                if let Folder(p) = a {
+                    ide.visit(Page::DataSource, cx);
+                    ide.focus_page(w, cx);
+                    ide.data.prefix = p;
+                    ide.data.listing = Default::default()
+                }
+                if let Some(i) = ide.data.active {
+                    ide.connect_source(
+                        ide.settings.sources[i].clone(),
+                        Some(i),
+                        if more { Request::More } else { Request::Open },
+                        w,
+                        cx,
+                    )
+                } else if let Some(p) = ide.db.clone() {
+                    ide.connect(p, cx)
+                }
+            }
+            Download(k) => ide.transfer(Some(k), w, cx),
+            Upload => ide.transfer(None, w, cx),
+            Preview(sql) => {
+                ide.sql.update(cx, |s, cx| s.set_value(sql, w, cx));
+                ide.visit(Page::DataSource, cx);
+                ide.query(cx);
+                ide.focus_page(w, cx)
+            }
+            Schema(s) => {
+                if !ide.data.collapsed.remove(&s) {
+                    ide.data.collapsed.insert(s);
+                }
+            }
+            Console => {
+                ide.visit(Page::DataSource, cx);
+                ide.focus_page(w, cx)
+            }
+        }
+    }
+}

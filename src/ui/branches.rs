@@ -110,13 +110,13 @@ impl Entry {
     }
 }
 fn run(op: Op) -> A {
-    A::Git(G::Run(op))
+    A::Git(GitAction::Run(op))
 }
 fn prompt(p: Prompt) -> A {
     A::Pick(Picker::BranchPrompt(p))
 }
 fn log(branch: String) -> A {
-    A::Git(G::Filter(git::Filter {
+    A::Git(GitAction::Filter(git::Filter {
         branch,
         ..Default::default()
     }))
@@ -204,7 +204,14 @@ fn actions(repo: &git::Repo, b: &str) -> Vec<Entry> {
             run(Op::PushBranch(b.into())),
         ));
     }
-    list.push(item("Copy Name".into(), "copy", A::Git(G::Copy(b.into()))).separated());
+    list.push(
+        item(
+            "Copy Name".into(),
+            "copy",
+            A::Git(GitAction::Copy(b.into())),
+        )
+        .separated(),
+    );
     if local {
         list.push(item(
             "Rename…".into(),
@@ -222,7 +229,7 @@ fn entries(repo: &git::Repo, folded: &HashSet<String>, q: &str) -> Vec<Entry> {
     let mut rows = vec![
         Entry::quick("Update", "arrow-down", run(Op::Pull)),
         Entry::quick("Push", "arrow-up", run(Op::Push)),
-        Entry::quick("Fetch", "refresh", A::Git(G::Execute(Op::Fetch))),
+        Entry::quick("Fetch", "refresh", A::Git(GitAction::Execute(Op::Fetch))),
         Entry::action("New Branch…".into(), "plus", A::Pick(Picker::NewBranch)).separated(),
         Entry::action(
             "New Worktree…".into(),
@@ -380,7 +387,7 @@ impl Ide {
                     Entry::action(
                         f.clone(),
                         "review",
-                        A::Git(G::CompareFile(f.clone(), b.clone())),
+                        A::Git(GitAction::CompareFile(f.clone(), b.clone())),
                     )
                 })
                 .collect(),
@@ -848,7 +855,7 @@ mod tests {
     }
     #[test]
     fn compact_actions_share_a_single_row_and_keep_their_commands() {
-        use super::{A, G, Op, quick_count, vertical_step, visual_row};
+        use super::{A, GitAction, Op, quick_count, vertical_step, visual_row};
         let repo = git::Repo::default();
         let rows = entries(&repo, &Default::default(), "");
         assert_eq!(
@@ -865,15 +872,15 @@ mod tests {
         );
         assert!(matches!(
             rows[0].kind,
-            Kind::Quick(A::Git(G::Run(Op::Pull)))
+            Kind::Quick(A::Git(GitAction::Run(Op::Pull)))
         ));
         assert!(matches!(
             rows[1].kind,
-            Kind::Quick(A::Git(G::Run(Op::Push)))
+            Kind::Quick(A::Git(GitAction::Run(Op::Push)))
         ));
         assert!(matches!(
             rows[2].kind,
-            Kind::Quick(A::Git(G::Execute(Op::Fetch)))
+            Kind::Quick(A::Git(GitAction::Execute(Op::Fetch)))
         ));
         let quick = quick_count(&rows);
         assert_eq!(quick, 3);

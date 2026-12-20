@@ -12,10 +12,10 @@ pub(crate) use folders::FolderMotion;
 pub(crate) mod options;
 mod version;
 use super::*;
-use CommandId as A;
+use IdeCommand as A;
+use actions::hint;
 use gpui_component::{input::Input, tooltip::Tooltip};
 use palette::{Token, Token::*, tone};
-use preferences::hint;
 use std::borrow::Cow;
 pub struct Assets;
 impl AssetSource for Assets {
@@ -342,12 +342,28 @@ impl Ide {
                     .when(self.page == Page::Review, active),
             )
             .child(
-                tool("split", "Split Editor and Session", A::Split, cx)
-                    .when(self.split_visible(), active),
+                tool(
+                    "split",
+                    "Split Editor and Session",
+                    A::Sessions(SessionAction::Split),
+                    cx,
+                )
+                .when(self.split_visible(), active),
             )
             .child(divider())
-            .child(tool("branch", "Git Log", A::Git(G::Toggle), cx).when(self.vcs.visible, active))
-            .child(tool("square-terminal", "Terminal", A::Shell, cx).when(self.show_shell, active))
+            .child(
+                tool("branch", "Git Log", A::Git(GitAction::Toggle), cx)
+                    .when(self.vcs.visible, active),
+            )
+            .child(
+                tool(
+                    "square-terminal",
+                    "Terminal",
+                    A::Terminal(ShellAction::Toggle),
+                    cx,
+                )
+                .when(self.show_shell, active),
+            )
             .child(tool("db", "Database", A::Db, cx).when(self.show_db, active))
             .child(
                 row()
@@ -372,10 +388,15 @@ impl Ide {
                     .child(tool("settings", "Settings", A::Preferences, cx))
                     .child(divider())
                     .child(
-                        tool("compose", "New Session", A::New(self.settings.agent), cx)
-                            .bg(tone(RAISED))
-                            .border_1()
-                            .border_color(tone(EDGE)),
+                        tool(
+                            "compose",
+                            "New Session",
+                            A::Sessions(SessionAction::New(self.settings.agent)),
+                            cx,
+                        )
+                        .bg(tone(RAISED))
+                        .border_1()
+                        .border_color(tone(EDGE)),
                     )
                     .child(
                         tool("chevron-down", "Choose agent", A::Pick(Picker::Agents), cx)
@@ -629,7 +650,9 @@ impl Ide {
                         keyboard_control(d)
                             .cursor_pointer()
                             .hover(|d| d.bg(tone(HOVER)))
-                            .on_click(cx.listener(|v, _, w, cx| v.act(A::Filter, w, cx)))
+                            .on_click(cx.listener(|v, _, w, cx| {
+                                v.act(A::Sessions(SessionAction::ToggleArchived), w, cx)
+                            }))
                     })
                     .child(label)
             }));
@@ -645,39 +668,43 @@ impl Ide {
             let live = chat.terminal.as_ref().is_some_and(|t| !t.read(cx).ended());
             let menu = A::Pick(Picker::Session(id.clone()));
             list = list.child(
-                click(("chat", i), A::Session(id.clone()), cx)
-                    .group("chat")
-                    .flex_none()
-                    .h(px(32.))
-                    .gap(px(8.))
-                    .pl(px(9.))
-                    .pr(px(4.))
-                    .when(selected, |d| d.bg(tone(HOVER)))
-                    .child(agent(chat.info.agent).when(live, |d| d.text_color(tone(SUCCESS))))
-                    .when(self.settings.pins.contains(id), |d| {
-                        d.child(icon("star").size(px(12.)).text_color(tone(WARNING)))
-                    })
-                    .child(div().flex_1().truncate().child(self.title(id)))
-                    .child(
-                        dim(project::age(chat.info.time))
-                            .text_size(px(12.))
-                            .group_hover("chat", |d| d.invisible()),
-                    )
-                    .child(
-                        click(("options", i), menu.clone(), cx)
-                            .absolute()
-                            .right(px(1.))
-                            .h(px(22.))
-                            .w(px(24.))
-                            .justify_center()
-                            .invisible()
-                            .group_hover("chat", |d| d.visible())
-                            .child(icon("ellipsis")),
-                    )
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(move |v, _, w, cx| v.pointer_action(menu.clone(), w, cx)),
-                    ),
+                click(
+                    ("chat", i),
+                    A::Sessions(SessionAction::Open(id.clone())),
+                    cx,
+                )
+                .group("chat")
+                .flex_none()
+                .h(px(32.))
+                .gap(px(8.))
+                .pl(px(9.))
+                .pr(px(4.))
+                .when(selected, |d| d.bg(tone(HOVER)))
+                .child(agent(chat.info.agent).when(live, |d| d.text_color(tone(SUCCESS))))
+                .when(self.settings.pins.contains(id), |d| {
+                    d.child(icon("star").size(px(12.)).text_color(tone(WARNING)))
+                })
+                .child(div().flex_1().truncate().child(self.title(id)))
+                .child(
+                    dim(project::age(chat.info.time))
+                        .text_size(px(12.))
+                        .group_hover("chat", |d| d.invisible()),
+                )
+                .child(
+                    click(("options", i), menu.clone(), cx)
+                        .absolute()
+                        .right(px(1.))
+                        .h(px(22.))
+                        .w(px(24.))
+                        .justify_center()
+                        .invisible()
+                        .group_hover("chat", |d| d.visible())
+                        .child(icon("ellipsis")),
+                )
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |v, _, w, cx| v.pointer_action(menu.clone(), w, cx)),
+                ),
             );
         }
         if count == 0 {
@@ -802,14 +829,14 @@ impl Ide {
                             } else {
                                 "Read-only"
                             },
-                            A::Writes,
+                            A::Sql(DatabaseAction::ToggleWrites),
                             cx,
                         )
                         .when(self.writes, |d| d.text_color(tone(WARNING))),
                     )
                     .child(
-                        button("query", "Run", A::Query, cx)
-                            .child(hint(&A::Query, cx))
+                        button("query", "Run", A::Sql(DatabaseAction::Query), cx)
+                            .child(hint(&A::Sql(DatabaseAction::Query), cx))
                             .bg(tone(ACCENT))
                             .text_color(tone(ON_ACCENT)),
                     ),
@@ -843,13 +870,23 @@ impl Ide {
             .child(agent(self.settings.agent))
             .child(div().truncate().flex_1().child(self.title(id)))
             .when(self.split && matches!(self.page, Page::File(_)), |d| {
-                d.child(tool("plus", "Attach current file and line", A::Attach, cx))
+                d.child(tool(
+                    "plus",
+                    "Attach current file and line",
+                    A::Sessions(SessionAction::Attach),
+                    cx,
+                ))
             })
             .when(self.page != Page::Review, |d| {
                 d.child(tool("review", "Review changes", A::Review, cx))
             })
             .when(self.split_visible(), |d| {
-                d.child(tool("panel-right-close", "Hide session", A::Split, cx))
+                d.child(tool(
+                    "panel-right-close",
+                    "Hide session",
+                    A::Sessions(SessionAction::Split),
+                    cx,
+                ))
             })
             .child(tool(
                 "ellipsis",
@@ -875,7 +912,12 @@ impl Ide {
                         .p(px(10.))
                         .gap(px(9.))
                         .child(dim("Session ended"))
-                        .child(button("resume", "Reopen", A::Session(id.into()), cx)),
+                        .child(button(
+                            "resume",
+                            "Reopen",
+                            A::Sessions(SessionAction::Open(id.into())),
+                            cx,
+                        )),
                 )
             })
     }
@@ -904,7 +946,7 @@ impl Ide {
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(|v, e: &MouseDownEvent, w, cx| {
-                            v.act(A::Git(G::Menu(Some(e.position))), w, cx)
+                            v.act(A::Git(GitAction::Menu(Some(e.position))), w, cx)
                         }),
                     )
                     .on_mouse_up(
@@ -933,7 +975,7 @@ impl Ide {
             .child(heading("Terminal").mr(px(8.)));
         for (i, _) in self.shells.iter().enumerate() {
             header = header.child(
-                click(("shell", i), A::SelectShell(i), cx)
+                click(("shell", i), A::Terminal(ShellAction::Select(i)), cx)
                     .h(px(24.))
                     .gap(px(6.))
                     .pl(px(9.))
@@ -946,16 +988,26 @@ impl Ide {
                         format!("Local {}", i + 1)
                     })
                     .child(
-                        click(("close-shell", i), A::CloseShell(i), cx)
+                        click(("close-shell", i), A::Terminal(ShellAction::Close(i)), cx)
                             .size(px(15.))
                             .child(icon("close").size(px(13.)).text_color(tone(MUTED))),
                     ),
             )
         }
         header = header
-            .child(tool("plus", "New Terminal", A::NewShell, cx))
+            .child(tool(
+                "plus",
+                "New Terminal",
+                A::Terminal(ShellAction::New),
+                cx,
+            ))
             .child(spacer())
-            .child(tool("minus", "Hide Terminal", A::Shell, cx));
+            .child(tool(
+                "minus",
+                "Hide Terminal",
+                A::Terminal(ShellAction::Toggle),
+                cx,
+            ));
         let t = self.shells[self.shell].clone();
         panel()
             .track_focus(&self.shell_focus)
@@ -1075,26 +1127,32 @@ impl Ide {
                     }))
                     .map(|d| match a {
                         A::Open(p, _) | A::Usage(p, _) => d.child(file_icon(&p)),
-                        A::New(provider) => d.child(agent(provider)),
-                        A::Data(D::Form(sources::Kind::S3, _)) => d.child(icon("inbox")),
-                        A::Data(_) | A::Connect | A::CreateDatabase => d.child(icon("db")),
+                        A::Sessions(SessionAction::New(provider)) => d.child(agent(provider)),
+                        A::Data(SourceAction::Form(sources::Kind::S3, _)) => d.child(icon("inbox")),
+                        A::Data(_)
+                        | A::Sql(DatabaseAction::Connect)
+                        | A::Sql(DatabaseAction::Create) => d.child(icon("db")),
                         A::Preferences => d.child(icon("settings")),
                         A::Pick(Picker::Agents) => d.child(icon("compose")),
-                        A::Panel(Panel::Agents) | A::Session(_) => d.child(icon("agents")),
+                        A::Panel(Panel::Agents) | A::Sessions(SessionAction::Open(_)) => {
+                            d.child(icon("agents"))
+                        }
                         A::Panel(Panel::Files) | A::Project => d.child(icon("folder")),
                         A::Panel(Panel::Commit) => d.child(icon("commit")),
                         A::Pick(Picker::Recent) => d.child(icon("history")),
                         A::Pick(Picker::NewFile) => d.child(icon("plus")),
                         A::Db | A::Pick(Picker::Sources) => d.child(icon("db")),
                         A::Review => d.child(icon("review")),
-                        A::Split => d.child(icon("split")),
-                        A::Shell | A::NewShell => d.child(icon("square-terminal")),
+                        A::Sessions(SessionAction::Split) => d.child(icon("split")),
+                        A::Terminal(ShellAction::Toggle) | A::Terminal(ShellAction::New) => {
+                            d.child(icon("square-terminal"))
+                        }
                         A::Refresh => d.child(icon("refresh")),
                         A::Pick(Picker::Branches) | A::Git(_) => d.child(icon("branch")),
                         A::Find | A::Pick(_) => d.child(icon("search")),
-                        A::Pin(_) => d.child(icon("star")),
-                        A::Archive(_) => d.child(icon("inbox")),
-                        A::Stop(_) => d.child(icon("circle-x")),
+                        A::Sessions(SessionAction::Pin(_)) => d.child(icon("star")),
+                        A::Sessions(SessionAction::Archive(_)) => d.child(icon("inbox")),
+                        A::Sessions(SessionAction::Stop(_)) => d.child(icon("circle-x")),
                         _ => d.child(icon("chevron-right").size(px(13.))),
                     })
                     .child(div().flex_1().truncate().child(label))
