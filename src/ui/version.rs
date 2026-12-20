@@ -610,7 +610,7 @@ fn graph(row: &git::Commit, lanes: &mut Vec<String>) -> Div {
         )
 }
 impl Ide {
-    pub(super) fn log_panel(&self, height: f32, w: &Window, cx: &Cx) -> Div {
+    pub(super) fn log_panel(&self, height: f32, branch_fraction: f32, w: &Window, cx: &Cx) -> Div {
         let g = &self.vcs;
         let f = &g.filter;
         let width = f32::from(w.viewport_size().width);
@@ -711,7 +711,7 @@ impl Ide {
                 cx,
             ));
         let mut body = row().flex_1().min_h_0().child(rail);
-        let branch_width = if g.branches {
+        let branch_width = if branch_fraction > 0. {
             extent(
                 self.settings.branches_width,
                 width * 0.21,
@@ -727,7 +727,7 @@ impl Ide {
             170.,
             width - branch_width - 450.,
         );
-        if g.branches {
+        if branch_fraction > 0. {
             let q = g.branch_search.read(cx).value().to_lowercase();
             let mut list = col()
                 .id("branches-list")
@@ -810,7 +810,7 @@ impl Ide {
                 }
             }
             body = body
-                .child(
+                .child(layout::clip(
                     col()
                         .h_full()
                         .flex_none()
@@ -819,8 +819,16 @@ impl Ide {
                         .border_color(tone(LINE))
                         .child(div().p(px(3.)).child(text_field(&g.branch_search)))
                         .child(list),
-                )
-                .child(divider(Pane::Branches, branch_width, cx))
+                    Pane::Branches,
+                    branch_width,
+                    branch_fraction,
+                ))
+                .child(layout::gutter(
+                    Pane::Branches,
+                    branch_width,
+                    branch_fraction,
+                    cx,
+                ))
         }
         let mut tools = strip()
             .px(px(3.))

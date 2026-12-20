@@ -163,6 +163,7 @@ struct Ide {
     shells: Vec<Entity<Terminal>>,
     shell: usize,
     show_shell: bool,
+    exits: ui::layout::Exits,
     drag: Option<ui::layout::Drag>,
     docs: ui::docs::Documentation,
     editor_origin: Point<Pixels>,
@@ -249,6 +250,7 @@ impl Ide {
             shells: vec![],
             shell: 0,
             show_shell: false,
+            exits: Default::default(),
             drag: None,
             docs: Default::default(),
             editor_origin: Default::default(),
@@ -321,6 +323,7 @@ impl Ide {
         v
     }
     fn load(&mut self, root: PathBuf, w: &mut Window, cx: &mut Cx) {
+        self.exits = Default::default();
         self.docs.dismiss(cx);
         self.load_id += 1;
         self.root = root;

@@ -62,6 +62,17 @@ impl Drag {
     }
 }
 
+pub(super) fn gutter(pane: Pane, size: f32, fraction: f32, cx: &Cx) -> Div {
+    if fraction >= 1. {
+        return divider(pane, size, cx);
+    }
+    if pane.vertical() {
+        div().flex_none().h(px(GAP * fraction))
+    } else {
+        div().flex_none().w(px(GAP * fraction))
+    }
+}
+
 pub(super) fn divider(pane: Pane, size: f32, cx: &Cx) -> Div {
     div()
         .flex_none()
@@ -118,31 +129,119 @@ fn widths(s: &Settings, available: f32, left: bool, right: bool) -> (f32, f32, f
     (sidebar, data, budget - sidebar - data)
 }
 
+// Keep only the identity of the outgoing pane while its contents slide
+// behind a shrinking clip. Logical state and keyboard focus change at once.
+#[derive(Default)]
+pub(crate) struct Exits {
+    left: Exit<Panel>,
+    data: Exit<()>,
+    split: Exit<()>,
+    dock: Exit<Pane>,
+    branches: Exit<()>,
+}
+struct Exit<T> {
+    last: Option<T>,
+    since: Option<Instant>,
+}
+impl<T> Default for Exit<T> {
+    fn default() -> Self {
+        Self {
+            last: None,
+            since: None,
+        }
+    }
+}
+impl<T: Copy> Exit<T> {
+    fn sample(&mut self, live: Option<T>, now: Instant, reduced: bool) -> (Option<T>, f32) {
+        if live.is_some() || reduced {
+            self.last = live;
+            self.since = None;
+        }
+        if live.is_some() {
+            return (live, 1.);
+        }
+        if self.last.is_none() {
+            return (None, 0.);
+        }
+        let start = *self.since.get_or_insert(now);
+        let t = (now.duration_since(start).as_secs_f32() / 0.145).min(1.);
+        if t >= 1. {
+            self.last = None;
+            self.since = None;
+        }
+        (self.last, 1. - t * t * (3. - 2. * t))
+    }
+    fn frame(&mut self, live: Option<T>, w: &Window, cx: &App) -> (Option<T>, f32) {
+        let result = self.sample(
+            live,
+            Instant::now(),
+            cx.global::<Preferences>().reduce_motion,
+        );
+        if self.since.is_some() {
+            w.request_animation_frame();
+        }
+        result
+    }
+}
+
+pub(super) fn clip(view: Div, pane: Pane, extent: f32, fraction: f32) -> Div {
+    if fraction >= 1. {
+        return view;
+    }
+    let mut mask = div()
+        .relative()
+        .flex()
+        .flex_none()
+        .overflow_hidden()
+        .opacity(fraction.sqrt());
+    if pane.vertical() {
+        mask = mask.flex_col().w_full().h(px(extent * fraction));
+    } else {
+        mask = mask.h_full().w(px(extent * fraction));
+        if matches!(pane, Pane::Sidebar | Pane::Branches) {
+            mask = mask.justify_end();
+        }
+    }
+    mask.child(view).child(div().absolute().inset_0().occlude())
+}
+
 impl Ide {
     pub(super) fn panes(&mut self, w: &Window, cx: &Cx) -> Div {
         let size = w.viewport_size();
-        let left = self.panel != Panel::Hidden;
-        let (sidebar, data, available) =
-            widths(&self.settings, size.width.into(), left, self.show_db);
-        self.editor_origin = point(px(7. + if left { sidebar + GAP } else { 0. }), px(97.));
+        let (left, side_fraction) =
+            self.exits
+                .left
+                .frame((self.panel != Panel::Hidden).then_some(self.panel), w, cx);
+        let (right, data_fraction) = self.exits.data.frame(self.show_db.then_some(()), w, cx);
+        let (sidebar, data, available) = widths(
+            &self.settings,
+            size.width.into(),
+            left.is_some(),
+            right.is_some(),
+        );
+        self.editor_origin = point(px(7. + (sidebar + GAP) * side_fraction), px(97.));
         let height = f32::from(size.height) - 72.;
-        let dock = if self.vcs.visible {
-            Some((
-                Pane::Git,
-                extent(self.settings.git_height, 320., 160., height - 290.),
-            ))
+        let active = if self.vcs.visible {
+            Some(Pane::Git)
         } else if self.show_shell && !self.shells.is_empty() {
-            Some((
-                Pane::Shell,
-                extent(self.settings.bottom, 247., 105., height - 290.),
-            ))
+            Some(Pane::Shell)
         } else {
             None
         };
-        let top = height - dock.map_or(0., |(_, h)| h + GAP);
+        let (dock, dock_fraction) = self.exits.dock.frame(active, w, cx);
+        let (_, branch_fraction) =
+            self.exits
+                .branches
+                .frame(self.vcs.branches.then_some(()), w, cx);
+        let h = match dock {
+            Some(Pane::Git) => extent(self.settings.git_height, 320., 160., height - 290.),
+            Some(_) => extent(self.settings.bottom, 247., 105., height - 290.),
+            None => 0.,
+        };
+        let top = height - (h + GAP) * dock_fraction;
         let mut middle = div().flex().flex_row().min_w_0().flex_1().min_h_0();
-        if left {
-            let view = match self.panel {
+        if let Some(panel) = left {
+            let view = match panel {
                 Panel::Commit => self.commit_panel(top, cx),
                 Panel::Files => self.project_panel(w, cx),
                 _ => self.agent_panel(cx),
@@ -151,11 +250,16 @@ impl Ide {
                 .child(appear(
                     cx,
                     "sidebar",
-                    view.track_focus(&self.sidebar_focus)
-                        .w(px(sidebar))
-                        .flex_none(),
+                    clip(
+                        view.track_focus(&self.sidebar_focus)
+                            .w(px(sidebar))
+                            .flex_none(),
+                        Pane::Sidebar,
+                        sidebar,
+                        side_fraction,
+                    ),
                 ))
-                .child(divider(Pane::Sidebar, sidebar, cx))
+                .child(gutter(Pane::Sidebar, sidebar, side_fraction, cx))
         }
         let mut work = div()
             .flex()
@@ -164,7 +268,12 @@ impl Ide {
             .min_h_0()
             .child(self.workspace(top, cx));
         let mut work_height = top;
-        if self.split_visible()
+        let (split, split_fraction) =
+            self.exits
+                .split
+                .frame(self.split_visible().then_some(()), w, cx);
+        if split.is_some()
+            && matches!(self.page, Page::File(_) | Page::Review)
             && let Some(id) = &self.last_agent
         {
             let min = if self.page == Page::Review {
@@ -187,7 +296,7 @@ impl Ide {
             } else {
                 work = work.flex_col();
                 let n = extent(self.settings.session_height, top * 0.5, 130., top - 136.);
-                work_height -= n + GAP;
+                work_height -= (n + GAP) * split_fraction;
                 (
                     Pane::StackedSession,
                     n,
@@ -195,29 +304,41 @@ impl Ide {
                 )
             };
             work = work
-                .child(divider(pane, n, cx))
-                .child(appear(cx, "split-session", session))
+                .child(gutter(pane, n, split_fraction, cx))
+                .child(appear(
+                    cx,
+                    "split-session",
+                    clip(session, pane, n, split_fraction),
+                ))
         }
         if self.page == Page::Review {
             self.vcs.fit_review(work_height);
         }
         middle = middle.child(work);
-        if self.show_db {
-            middle = middle.child(divider(Pane::Data, data, cx)).child(appear(
-                cx,
-                "data-pane",
-                self.db_panel(data, cx).track_focus(&self.data_focus),
-            ))
+        if right.is_some() {
+            middle = middle
+                .child(gutter(Pane::Data, data, data_fraction, cx))
+                .child(appear(
+                    cx,
+                    "data-pane",
+                    clip(
+                        self.db_panel(data, cx).track_focus(&self.data_focus),
+                        Pane::Data,
+                        data,
+                        data_fraction,
+                    ),
+                ))
         }
         let mut center = col().flex_1().h_full().child(middle);
-        if let Some((pane, h)) = dock {
+        if let Some(pane) = dock {
+            let (id, view) = match pane {
+                Pane::Git => ("git-pane", self.log_panel(h, branch_fraction, w, cx)),
+                _ if !self.shells.is_empty() => ("terminal-pane", self.bottom(h, cx)),
+                _ => ("terminal-pane", panel().h(px(h)).flex_none()),
+            };
             center = center
-                .child(divider(pane, h, cx))
-                .child(if self.vcs.visible {
-                    appear(cx, "git-pane", self.log_panel(h, w, cx))
-                } else {
-                    appear(cx, "terminal-pane", self.bottom(h, cx))
-                })
+                .child(gutter(pane, h, dock_fraction, cx))
+                .child(appear(cx, id, clip(view, pane, h, dock_fraction)))
         }
         center
     }
@@ -226,6 +347,24 @@ impl Ide {
 #[cfg(test)]
 mod tests {
     use super::{Settings, widths};
+    #[test]
+    fn exits_can_reverse_and_skip_animation() {
+        use std::time::{Duration, Instant};
+        let start = Instant::now();
+        let mut e = super::Exit::default();
+        assert_eq!(e.sample(Some(1), start, false), (Some(1), 1.));
+        assert_eq!(e.sample(None, start, false), (Some(1), 1.));
+        let mid = start + Duration::from_millis(70);
+        assert!((0.4..0.6).contains(&e.sample(None, mid, false).1));
+        assert_eq!(e.sample(Some(2), mid, false), (Some(2), 1.));
+        assert_eq!(e.sample(None, mid, true), (None, 0.));
+        e.sample(Some(3), mid, false);
+        e.sample(None, mid, false);
+        assert_eq!(
+            e.sample(None, mid + Duration::from_millis(160), false),
+            (None, 0.)
+        );
+    }
     #[test]
     fn sidebars_leave_room_for_work() {
         for n in [800., 960., 1280., 2100.] {
