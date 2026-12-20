@@ -19,6 +19,7 @@ Relay is a native macOS IDE for prompting coding agents and reviewing their chan
 | ⌘1 / ⌘2 / ⌘3 | Agent Sessions, Project, Commit |
 | ⌘4 / ⌘5 | Review changes, split editor and session |
 | ⌘6 / ⌘7 / ⌘8 | Git Log, Terminal, Database |
+| ⇧⌘M | Maximize or restore the focused pane |
 | F6 / ⇧F6 | Focus the next or previous pane |
 | Tab / ⇧Tab | Move between controls in either direction |
 | ⇧⌘R | Review changes |
@@ -50,9 +51,11 @@ Use Tab and Shift-Tab within Settings, then Return or Space to activate a focuse
 
 ## Layout and settings
 
+Use **⇧⌘M** or **View → Maximize or Restore Pane** to fill the workspace with the focused pane. Use the same shortcut or the restore icon in the toolbar to return to the previous layout. The shortcut is editable under **Settings → Shortcuts**.
+
 When the resize cursor appears, drag the gap between panels. Double-click the divider to restore its default. Relay saves pane dimensions per project, including SQL results, Git sections and the agent split. When space gets tight, the agent moves below the file or diff.
 
-Open **Settings** with **⌘,** or the gear in the toolbar. Search by option, command or color name. **⌘Return** saves your preferences across projects. Cancel or Escape discards the preview.
+Open **Settings** with **⌘,** or the gear in the toolbar. Search by option, command or color name. **⌘Return** saves your preferences across projects. Cancel, Escape or **⌘W** discards the preview and leaves the editor open.
 
 - **General** controls the startup shell, Double Shift and reduced motion. The shell opens on demand by default.
 - **Appearance** offers Graphite, Dusk, Grove and Paper. Switch the code font between JetBrains Mono (default), Menlo and Monaco above the live preview. Relay uses installed fonts. The File icons section previews the custom glyphs and their shared colors. Choosing a preset clears custom colors in the draft. Select a color to edit its hex value or move the hue, saturation and lightness sliders. The code preview reflects changes as you edit. Click a suggested hue to apply it or Reset to restore that color. Terminal settings cover the foreground, background and 16 ANSI colors. Programs can still request explicit RGB or extended terminal colors.
@@ -60,7 +63,7 @@ Open **Settings** with **⌘,** or the gear in the toolbar. Search by option, co
 
 ## Editing and language services
 
-The editor uses Tree-sitter for coloring. The bundled TypeScript language server supplies completions, hover information, inline diagnostics, definitions, and references for JavaScript, TypeScript, JSX, and TSX. Hover over a symbol or use **⌘I** to see its signature and JSDoc. While pinned, scroll with the arrow or page keys and dismiss with Escape or **⌘I**. Install the project's own packages to resolve local imports. Relay needs Node.js 20 or newer on the Mac.
+The editor uses Tree-sitter for coloring. The bundled TypeScript language server supplies completions, hover information, inline diagnostics, definitions, and references for JavaScript, TypeScript, JSX, and TSX. Hold **⌘** over a symbol to underline it when the language server finds a definition. Click to follow it. Project files reveal their location automatically. Dependency and generated folders such as `node_modules` stay collapsed until you use the target icon. Hover over a symbol or use **⌘I** to see its signature and JSDoc. While pinned, scroll with the arrow or page keys and dismiss with Escape or **⌘I**. Install the project's own packages to resolve local imports. Relay needs Node.js 20 or newer on the Mac.
 
 Save with **⌘S**. Relay also saves changed buffers before creating a session, switching projects, closing an editor, or quitting normally. It reloads clean files after external edits. If the file changed on disk while your buffer was dirty, Relay offers to copy your draft or reload the file. The editor accepts UTF-8 files up to 5 MB. File search respects ignore rules and indexes up to 100,000 files. Content search returns up to 100 matching lines and skips files over 2 MB.
 
@@ -72,7 +75,9 @@ Relay prefers the Codex CLI bundled with ChatGPT on macOS and falls back to `cod
 
 ## Git
 
-Select a file in **Commit** to review its working copy. Use the split or unified controls to change layout, the arrows to move between differences, and the eye to expand unchanged lines. Each revision uses the editor’s syntax highlighter. Open the source file with the arrow button to edit it or use language-server navigation.
+Click the branch name in the toolbar and type to search branches, tags and actions. Use ↑ and ↓ to select a row. Press → or Return to open a branch menu, then ← or Escape to go back. **Compare** opens the Git log with commits unique to either side. **Show Diff with Working Tree** lists tracked files that differ from the selected ref. Worktrees open at a detached revision and require an absolute path. Branch deletion uses Git’s merged-branch check.
+
+Select a file in **Commit** to review its working copy. The layout button switches between split and unified views. Use the arrows to move between differences and the paired chevrons to expand or collapse unchanged lines. Click a wavy divider to reveal hidden lines. Each revision uses the editor’s syntax highlighter. Open the source file with the arrow button to edit it or use language-server navigation.
 
 Checkboxes select whole files. The plus or minus control on hover stages or unstages a file separately. Relay uses Git’s path-limited commit to preserve other staged files. Resolve partially staged files first. The rollback button discards both staged and unstaged changes in the displayed tracked file after confirmation. The terminal is available for conflicts and interactive authentication.
 
