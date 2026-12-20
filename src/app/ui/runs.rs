@@ -62,7 +62,11 @@ impl Ide {
 
     pub(super) fn run_picker(&self, w: &Window, cx: &Cx) -> Div {
         let choices = self.choices(cx);
-        let count = choices.len().saturating_sub(1);
+        let q = self.picker.filter.read(cx).value().trim().to_lowercase();
+        let pinned = choices
+            .last()
+            .is_some_and(|(_, _, a)| matches!(a, A::Run(Run::New)));
+        let count = choices.len().saturating_sub(pinned as usize);
         let mut footer = None;
         let mut rows = col()
             .id("run-choices")
@@ -83,12 +87,16 @@ impl Ide {
                     }
                 }));
             let A::Run(Run::Select(id)) = a else {
-                footer = Some(
-                    item.debug_selector(|| "new-run".into())
-                        .h(px(34.))
-                        .child(icon("plus"))
-                        .child(name),
-                );
+                let new = item
+                    .debug_selector(|| "new-run".into())
+                    .h(px(34.))
+                    .child(icon("plus"))
+                    .child(highlight(name, &q));
+                if pinned {
+                    footer = Some(new)
+                } else {
+                    rows = rows.child(new)
+                }
                 continue;
             };
             let current = self.settings.selected_run.as_ref() == Some(&id);
@@ -112,8 +120,14 @@ impl Ide {
                     .child(
                         col()
                             .flex_1()
-                            .child(div().truncate().child(name))
-                            .child(dim(command).text_size(px(12.))),
+                            .child(div().truncate().child(highlight(name, &q)))
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_color(tone(MUTED))
+                                    .child(highlight(command, &q))
+                                    .text_size(px(12.)),
+                            ),
                     )
                     .when(active, |d| {
                         d.child(dim("Running").text_color(tone(SUCCESS)).text_size(px(12.)))
@@ -195,4 +209,21 @@ impl Ide {
                 .child(appear(cx, "run-picker", menu)),
         )
     }
+}
+
+fn highlight(text: String, q: &str) -> StyledText {
+    let mut spans = Vec::new();
+    let mut chars = text.char_indices();
+    let style = HighlightStyle {
+        color: Some(tone(LINK).into()),
+        font_weight: Some(FontWeight::SEMIBOLD),
+        ..Default::default()
+    };
+    for wanted in q.chars() {
+        let Some((i, c)) = chars.find(|(_, c)| c.to_lowercase().next() == Some(wanted)) else {
+            return StyledText::new(text);
+        };
+        spans.push((i..i + c.len_utf8(), style));
+    }
+    StyledText::new(text).with_highlights(spans)
 }

@@ -59,15 +59,17 @@ fn toolbar_and_new_configuration_stay_visible(cx: &mut TestAppContext) {
         cx.set_global(prefs);
     });
     let root = tempfile::tempdir().unwrap();
+    let mut entity = None;
     let (_root, cx) = cx.add_window_view(|w, cx| {
         let ide = cx.new(|cx| {
             let mut v = Ide::new(root.path().to_owned(), w, cx);
             v.load_id += 1;
+            v.ready = true;
             v.settings.runs = (0..20)
                 .map(|i| crate::project::RunConfig {
                     id: i.to_string(),
                     name: format!("Development server with a very long name {i}"),
-                    command: "echo dev".into(),
+                    command: "npm run preview".into(),
                     ..Default::default()
                 })
                 .collect();
@@ -75,6 +77,7 @@ fn toolbar_and_new_configuration_stay_visible(cx: &mut TestAppContext) {
             v.pick(crate::app::Picker::Runs, w, cx);
             v
         });
+        entity = Some(ide.clone());
         gpui_component::Root::new(ide, w, cx)
     });
     for width in [800., 1000., 1280.] {
@@ -89,4 +92,15 @@ fn toolbar_and_new_configuration_stay_visible(cx: &mut TestAppContext) {
             "{add:?}"
         );
     }
+    cx.simulate_input("new");
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let v = entity.as_ref().unwrap().read(cx);
+        let rows = v.choices(cx);
+        assert!(rows.len() > 1);
+        assert_eq!(rows[v.picker.selected].0, "New configuration…");
+    });
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.update(|_, cx| assert!(entity.unwrap().read(cx).dialog.is_some()));
 }

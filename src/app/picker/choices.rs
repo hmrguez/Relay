@@ -35,6 +35,17 @@ impl Ide {
                     })
                     .collect::<Vec<_>>();
                 rows.push(choice("New configuration…", "", Run(RunAction::New)));
+                if !q.is_empty() {
+                    rows.sort_by_cached_key(|(name, cmd, _)| {
+                        let name = utils::fuzzy(name, &q);
+                        let command = utils::fuzzy(cmd, &q);
+                        // Favour explicit labels over matches buried in shell commands.
+                        name.into_iter()
+                            .chain(command.map(|n| n + 100))
+                            .min()
+                            .unwrap_or(usize::MAX)
+                    });
+                }
                 return rows;
             }
             Picker::Files => {
