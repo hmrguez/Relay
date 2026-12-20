@@ -1,4 +1,6 @@
-use super::{Kind, Source};
+#[cfg(test)]
+use super::Kind;
+use super::Source;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use std::{
