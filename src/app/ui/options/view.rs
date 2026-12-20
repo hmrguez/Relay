@@ -41,11 +41,8 @@ impl Ide {
                             .child("Cancel"),
                     )
                     .child(
-                        control("apply", cx, |v, w, cx| v.options_close(true, w, cx))
-                            .h(px(30.))
-                            .px(px(14.))
-                            .bg(tone(ACCENT))
-                            .text_color(tone(ON_ACCENT))
+                        plain_control("apply", cx, |v, w, cx| v.options_close(true, w, cx))
+                            .map(primary)
                             .child("Save changes"),
                     ),
             );

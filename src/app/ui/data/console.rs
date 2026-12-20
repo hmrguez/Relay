@@ -123,10 +123,8 @@ impl Ide {
                         .when(self.console.writes, |d| d.text_color(tone(WARNING))),
                     )
                     .child(
-                        button("query", "Run", A::Sql(DatabaseAction::Query), cx)
-                            .child(hint(&A::Sql(DatabaseAction::Query), cx))
-                            .bg(tone(ACCENT))
-                            .text_color(tone(ON_ACCENT)),
+                        primary_button("query", "Run", A::Sql(DatabaseAction::Query), cx)
+                            .child(hint(&A::Sql(DatabaseAction::Query), cx)),
                     ),
             )
             .child(

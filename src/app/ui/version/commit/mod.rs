@@ -123,23 +123,27 @@ impl Ide {
                             .h(px(46.))
                             .gap(px(6.))
                             .flex_none()
+                            .child({
+                                let label = if g.amend { "Amend" } else { "Commit" };
+                                let a = A::Git(GitAction::Commit(false));
+                                if enabled {
+                                    primary_button("commit", label, a, cx)
+                                } else {
+                                    button("commit", label, a, cx)
+                                        .h(px(30.))
+                                        .px(px(14.))
+                                        .opacity(0.5)
+                                }
+                            })
                             .child(
-                                button(
-                                    "commit",
-                                    if g.amend { "Amend" } else { "Commit" },
-                                    A::Git(GitAction::Commit(false)),
+                                tool(
+                                    "arrow-up",
+                                    "Commit and Push…",
+                                    A::Git(GitAction::Commit(true)),
                                     cx,
                                 )
-                                .px(px(13.))
-                                .when(enabled, |d| d.bg(tone(ACCENT)).text_color(tone(ON_ACCENT)))
                                 .when(!enabled, |d| d.opacity(0.5)),
                             )
-                            .child(tool(
-                                "arrow-up",
-                                "Commit and Push…",
-                                A::Git(GitAction::Commit(true)),
-                                cx,
-                            ))
                             .child(spacer())
                             .child(tool(
                                 "settings",

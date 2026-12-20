@@ -60,15 +60,16 @@ impl Ide {
                 (Section::Keys, "Shortcuts", "keyboard"),
             ] {
                 nav = nav.child(
-                    control(label, cx, move |v, _, _| {
+                    plain_control(label, cx, move |v, _, _| {
                         v.options.recording = None;
                         v.options.message.clear();
                         v.options.section = section;
                     })
                     .h(px(30.))
+                    .when(section != o.section, |d| d.hover(|h| h.bg(tone(HOVER))))
                     .px(px(10.))
                     .gap(px(9.))
-                    .when(section == o.section, |d| d.bg(tone(HOVER)))
+                    .when(section == o.section, |d| d.bg(tone(SELECTED)))
                     .text_color(tone(if section == o.section { INK } else { MUTED }))
                     .child(icon(n))
                     .child(label),

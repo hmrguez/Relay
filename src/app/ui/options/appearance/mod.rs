@@ -117,7 +117,7 @@ impl Ide {
             .gap(px(8.))
             .flex_none()
             .children(PRESETS.iter().enumerate().map(|(i, name)| {
-                control(("preset", i), cx, move |v, w, cx| {
+                plain_control(("preset", i), cx, move |v, w, cx| {
                     v.options.draft.palette = palette::Palette {
                         preset: i,
                         ..Default::default()
@@ -131,6 +131,8 @@ impl Ide {
                 .justify_center()
                 .border_1()
                 .bg(rgb(BG.base(i)))
+                .hover(move |d| d.border_color(rgb(INK.base(i))))
+                .active(|d| d.border_color(tone(LINK)))
                 .border_color(tone(if i == p.preset { LINK } else { EDGE }))
                 .child(
                     row().gap(px(2.)).children(

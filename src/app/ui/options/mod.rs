@@ -70,11 +70,18 @@ pub(super) fn control(
     cx: &Cx,
     action: impl Fn(&mut Ide, &mut Window, &mut Cx) + 'static,
 ) -> Stateful<Div> {
+    plain_control(id, cx, action)
+        .hover(|d| d.bg(tone(HOVER)))
+        .active(|d| d.opacity(0.8))
+}
+fn plain_control(
+    id: impl Into<ElementId>,
+    cx: &Cx,
+    action: impl Fn(&mut Ide, &mut Window, &mut Cx) + 'static,
+) -> Stateful<Div> {
     keyboard_control(row().id(id))
         .cursor_pointer()
         .rounded(px(7.))
-        .hover(|d| d.bg(tone(SELECTED)))
-        .active(|d| d.opacity(0.7))
         .on_click(cx.listener(move |v, _, w, cx| {
             cx.stop_propagation();
             action(v, w, cx);

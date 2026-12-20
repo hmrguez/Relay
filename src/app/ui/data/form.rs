@@ -116,15 +116,13 @@ impl Ide {
                         cx,
                     ))
                     .child(
-                        button(
+                        primary_button(
                             "save-conn",
                             "Save connection",
                             A::Data(SourceAction::Save(false)),
                             cx,
                         )
-                        .track_focus(&f.save)
-                        .bg(tone(ACCENT))
-                        .text_color(tone(ON_ACCENT)),
+                        .track_focus(&f.save),
                     ),
             );
         backdrop().child(appear(cx, "connection", dialog))

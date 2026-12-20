@@ -104,12 +104,37 @@ pub(super) fn click(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Di
 }
 // Arrow-key lists have a single focus stop, independent of their length.
 pub(super) fn list_item(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
+    action_item(id, action, cx)
+        .active(|d| d.bg(tone(SELECTED)).opacity(0.82))
+        .hover(|d| d.bg(tone(HOVER)))
+}
+
+pub(super) fn primary(d: Stateful<Div>) -> Stateful<Div> {
+    d.h(px(30.))
+        .px(px(14.))
+        .gap(px(5.))
+        .rounded(px(7.))
+        .border_1()
+        .border_color(tone(ACCENT))
+        .bg(tone(ACCENT))
+        .text_color(tone(ON_ACCENT))
+        .hover(|d| d.border_color(Hsla::from(tone(ON_ACCENT)).opacity(0.45)))
+        .active(|d| d.border_color(tone(ON_ACCENT)))
+}
+
+pub(super) fn primary_button(
+    id: &'static str,
+    label: &'static str,
+    action: A,
+    cx: &Cx,
+) -> Stateful<Div> {
+    primary(keyboard_control(action_item(id, action, cx))).child(label)
+}
+fn action_item(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
     row()
         .id(id)
         .rounded(px(7.))
         .cursor_pointer()
-        .active(|d| d.bg(tone(SELECTED)).opacity(0.82))
-        .hover(|d| d.bg(tone(HOVER)))
         .on_click(cx.listener(move |v, e: &ClickEvent, w, cx| {
             cx.stop_propagation();
             if matches!(e, ClickEvent::Keyboard(_)) {
