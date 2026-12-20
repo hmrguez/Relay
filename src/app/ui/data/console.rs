@@ -1,0 +1,155 @@
+use super::*;
+impl Ide {
+    pub(in crate::app::ui) fn console(&self, top: f32, cx: &Cx) -> Div {
+        let h = extent(self.settings.query_height, top * 0.35, 72., top - 168.);
+        let widths: Vec<f32> = self
+            .console
+            .grid
+            .columns
+            .iter()
+            .enumerate()
+            .map(|(i, name)| {
+                let longest = self
+                    .console
+                    .grid
+                    .rows
+                    .iter()
+                    .filter_map(|row| row.get(i))
+                    .take(80)
+                    .map(|s| s.chars().take(40).count())
+                    .max()
+                    .unwrap_or_default();
+                (longest.max(name.chars().count()) as f32 * 7.8 + 24.).clamp(54., 320.)
+            })
+            .collect();
+        let width = widths.iter().sum::<f32>();
+        let cell = |(i, text): (usize, String)| {
+            div()
+                .w(px(widths.get(i).copied().unwrap_or(100.)))
+                .flex_none()
+                .truncate()
+                .px(px(10.))
+                .border_r_1()
+                .border_color(tone(LINE))
+                .child(text)
+        };
+        let mut table = col().id("results").flex_1().overflow_scroll();
+        if !widths.is_empty() {
+            table = table.child(
+                row()
+                    .h(px(32.))
+                    .w(px(width))
+                    .min_w_full()
+                    .bg(tone(RAISED))
+                    .flex_none()
+                    .font_weight(FontWeight::MEDIUM)
+                    .children(
+                        self.console
+                            .grid
+                            .columns
+                            .iter()
+                            .cloned()
+                            .enumerate()
+                            .map(cell),
+                    ),
+            );
+        } else if self.console.grid.message.is_empty() {
+            table = table.child(
+                row()
+                    .p(px(16.))
+                    .gap(px(7.))
+                    .child(icon("frame"))
+                    .child(dim("Run a query or select a table to preview rows.")),
+            );
+        } else {
+            table = table.child(
+                div()
+                    .whitespace_normal()
+                    .p(px(14.))
+                    .text_color(tone(MUTED))
+                    .child(self.console.grid.message.clone()),
+            );
+        }
+        for (i, values) in self.console.grid.rows.iter().enumerate() {
+            let copy = values.join("\t");
+            table = table.child(
+                row()
+                    .id(("result", i))
+                    .h(px(29.))
+                    .font_family(Theme::global(cx).mono_font_family.clone())
+                    .text_size(px(12.))
+                    .flex_none()
+                    .w(px(width))
+                    .min_w_full()
+                    .when(i % 2 == 0, |d| d.bg(tone(RAISED)))
+                    .hover(|d| d.bg(tone(SELECTED)))
+                    .children(values.iter().cloned().enumerate().map(cell))
+                    .on_click(move |_, _, cx| {
+                        cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()))
+                    })
+                    .tooltip(|w, cx| Tooltip::new("Copy row").build(w, cx)),
+            );
+        }
+        panel()
+            .flex_1()
+            .child(
+                row()
+                    .px(px(10.))
+                    .gap(px(8.))
+                    .h(px(42.))
+                    .flex_none()
+                    .border_b_1()
+                    .border_color(tone(LINE))
+                    .child(icon("db"))
+                    .child(
+                        div().truncate().flex_1().child(
+                            self.source()
+                                .map(|s| s.name.clone())
+                                .or_else(|| self.console.db.as_deref().map(name))
+                                .unwrap_or_default(),
+                        ),
+                    )
+                    .child(
+                        button(
+                            "writes",
+                            if self.console.writes {
+                                "Writes enabled"
+                            } else {
+                                "Read-only"
+                            },
+                            A::Sql(DatabaseAction::ToggleWrites),
+                            cx,
+                        )
+                        .when(self.console.writes, |d| d.text_color(tone(WARNING))),
+                    )
+                    .child(
+                        button("query", "Run", A::Sql(DatabaseAction::Query), cx)
+                            .child(hint(&A::Sql(DatabaseAction::Query), cx))
+                            .bg(tone(ACCENT))
+                            .text_color(tone(ON_ACCENT)),
+                    ),
+            )
+            .child(
+                div()
+                    .h(px(h))
+                    .pt(px(6.))
+                    .flex_none()
+                    .bg(tone(EDITOR))
+                    .child(code(&self.console.sql, cx)),
+            )
+            .child(divider(Pane::Query, h, cx))
+            .child(
+                row()
+                    .h(px(30.))
+                    .border_y_1()
+                    .border_color(tone(LINE))
+                    .px(px(12.))
+                    .gap(px(12.))
+                    .child(heading("Results"))
+                    .when(!widths.is_empty(), |d| {
+                        d.child(dim(self.console.grid.message.clone()))
+                    }),
+            )
+            .child(table)
+    }
+}

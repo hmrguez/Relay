@@ -1,0 +1,112 @@
+use super::*;
+mod folders;
+pub(in crate::app) use folders::FolderMotion;
+impl Ide {
+    pub(super) fn project_panel(&self, w: &Window, cx: &Cx) -> Div {
+        let header = strip()
+            .child(heading("Project"))
+            .child(spacer())
+            .child(tool("target", "Select Opened File", A::Reveal, cx))
+            .child(tool("chevrons-up-down", "Collapse All", A::Collapse, cx))
+            .child(tool("plus", "New File", A::Pick(Picker::NewFile), cx))
+            .child(tool(
+                "panel-left-close",
+                "Hide Project",
+                A::Panel(Panel::Files),
+                cx,
+            ));
+        let mut list = col()
+            .id("files")
+            .py(px(8.))
+            .track_focus(&self.files.focus)
+            .track_scroll(&self.files.scroll)
+            .flex_1()
+            .overflow_y_scroll();
+        let motion = self.files.motion.as_ref();
+        let tree = motion
+            .and_then(|m| m.outgoing.as_ref())
+            .unwrap_or(&self.files.entries);
+        let fraction = motion.map_or(1., |m| m.fraction(Instant::now()));
+        let mut child = 0;
+        for (i, (p, depth, folder)) in tree.iter().enumerate() {
+            let visible = if let Some(m) = motion.filter(|m| m.affects(p, *depth)) {
+                let amount = m.visible(child, fraction);
+                child += 1;
+                if amount <= 0. {
+                    continue;
+                }
+                amount
+            } else {
+                1.
+            };
+            let open = if motion.is_some_and(|m| m.rotating(p, *depth, tree.get(i + 1))) {
+                fraction
+            } else if self.files.dirs.contains(p) {
+                1.
+            } else {
+                0.
+            };
+            let excluded = project::excluded(p);
+            let selected = matches!(&self.page,Page::File(path) if path==p);
+            let color = if excluded { MUTED } else { INK };
+            let action = if *folder {
+                A::Toggle(p.clone())
+            } else {
+                A::Open(p.clone(), None)
+            };
+            let item = list_item(("file", i), action, cx)
+                .h(px(29.))
+                .flex_none()
+                .mx(px(7.))
+                .pl(px(4. + *depth as f32 * 15.))
+                .gap(px(6.))
+                .text_color(tone(color))
+                .when(selected, |d| d.bg(tone(HOVER)))
+                .when(
+                    self.files.focus.is_focused(w)
+                        && self
+                            .files
+                            .entries
+                            .get(self.files.index)
+                            .is_some_and(|e| e.0 == *p),
+                    |d| d.bg(tone(SELECTED)),
+                )
+                .when(*depth == 0, |d| d.font_weight(FontWeight::SEMIBOLD))
+                .child(
+                    row()
+                        .size(px(15.))
+                        .justify_center()
+                        .flex_none()
+                        .when(*folder, |d| {
+                            d.child(icon("chevron-right").size(px(13.)).with_transformation(
+                                Transformation::rotate(radians(std::f32::consts::FRAC_PI_2 * open)),
+                            ))
+                        }),
+                )
+                .child(if *folder {
+                    row()
+                        .size(px(16.))
+                        .flex_none()
+                        .child(icon("folder").text_color(tone(if excluded { color } else { ICON })))
+                } else {
+                    file_icon(p)
+                })
+                .child(div().truncate().child(name(p)));
+            list = if visible < 1. {
+                list.child(
+                    col()
+                        .relative()
+                        .flex_none()
+                        .h(px(visible * 29.))
+                        .overflow_hidden()
+                        .opacity(visible)
+                        .child(item)
+                        .child(div().absolute().inset_0().occlude()),
+                )
+            } else {
+                list.child(item)
+            }
+        }
+        panel().h_full().child(header).child(list)
+    }
+}

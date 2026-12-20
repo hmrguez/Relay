@@ -1,0 +1,165 @@
+use super::*;
+impl Ide {
+    pub(in crate::app::ui) fn overlay(&self, mode: &Picker, w: &Window, cx: &Cx) -> Div {
+        let title = match mode {
+            Picker::Files => "Search Everywhere",
+            Picker::Recent => "Recent Files",
+            Picker::Line => "Go to Line or Column",
+            Picker::NewFile => "New File · path from project root",
+            Picker::Text => "Find in Files",
+            Picker::Usages => "Find Usages",
+            Picker::Sessions => "Search Sessions",
+            Picker::Agents => "New Session",
+            Picker::Name(_) => "Rename Session",
+            Picker::Actions => "Find Action",
+            Picker::Session(_) => "Manage Session",
+            Picker::Branches
+            | Picker::NewBranch
+            | Picker::BranchActions(_)
+            | Picker::WorkingFiles(_)
+            | Picker::BranchPrompt(_) => return self.branch_overlay(mode, w, cx),
+            Picker::GitRevision(_) => "Commit Actions",
+            Picker::Sources => "Create Data Source",
+            Picker::Messages => "Commit Message History",
+            Picker::GitFilter(label) => label,
+            Picker::Conflict(_) => "Couldn’t save file",
+        };
+        let choices = self.choices(cx);
+        let rows = ((f32::from(w.viewport_size().height) * 0.58 / 33.) as usize).clamp(1, 16);
+        let compact = matches!(
+            mode,
+            Picker::Agents | Picker::Session(_) | Picker::Sources | Picker::GitRevision(_)
+        );
+        let long = choices.len() > rows;
+        let popup = col()
+            .w(px(if compact { 284. } else { 590. }))
+            .rounded(px(12.))
+            .bg(tone(MENU))
+            .border_1()
+            .border_color(tone(EDGE))
+            .shadow_lg()
+            .overflow_hidden()
+            .when(!compact, |d| {
+                d.child(
+                    row()
+                        .px(px(13.))
+                        .h(px(40.))
+                        .child(heading(title))
+                        .child(spacer())
+                        .child(keycap("esc")),
+                )
+            })
+            .child(
+                row()
+                    .px(px(12.))
+                    .gap(px(8.))
+                    .h(px(38.))
+                    .border_b_1()
+                    .border_color(tone(EDGE))
+                    .when(!compact, |d| d.bg(tone(RAISED)))
+                    .child(icon("search"))
+                    .child(
+                        div().flex_1().child(
+                            Input::new(&self.picker.filter)
+                                .appearance(false)
+                                .bordered(false)
+                                .text_size(px(14.)),
+                        ),
+                    ),
+            )
+            .when(!self.status.is_empty(), |d| {
+                d.child(dim(self.status.clone()).p(px(8.)))
+            });
+        let mut results = col()
+            .id("picker-list")
+            .track_scroll(&self.picker.results_scroll)
+            .overflow_y_scroll()
+            .max_h(px(rows as f32 * 33.))
+            .mt(px(5.));
+        if choices.is_empty()
+            && !matches!(
+                mode,
+                Picker::NewFile | Picker::Line | Picker::Name(_) | Picker::Text
+            )
+        {
+            results = results.child(dim("No matches").p(px(12.)));
+        }
+        for (i, (label, hint, a)) in choices.into_iter().enumerate() {
+            results = results.child(
+                list_item(("choice", i), a.clone(), cx)
+                    .h(px(33.))
+                    .flex_none()
+                    .mx(px(5.))
+                    .when(long, |d| d.mr(px(13.)))
+                    .gap(px(8.))
+                    .px(px(10.))
+                    .when(i == self.picker.selected, |d| d.bg(tone(SELECTED)))
+                    .on_mouse_move(cx.listener(move |v, _, _, cx| {
+                        if v.picker.selected != i {
+                            v.picker.selected = i;
+                            cx.notify();
+                        }
+                    }))
+                    .map(|d| match a {
+                        A::Open(p, _) | A::Usage(p, _) => d.child(file_icon(&p)),
+                        A::Sessions(SessionAction::New(provider)) => d.child(agent(provider)),
+                        A::Data(SourceAction::Form(sources::Kind::S3, _)) => d.child(icon("inbox")),
+                        A::Data(_)
+                        | A::Sql(DatabaseAction::Connect)
+                        | A::Sql(DatabaseAction::Create) => d.child(icon("db")),
+                        A::Preferences => d.child(icon("settings")),
+                        A::Pick(Picker::Agents) => d.child(icon("compose")),
+                        A::Panel(Panel::Agents) | A::Sessions(SessionAction::Open(_)) => {
+                            d.child(icon("agents"))
+                        }
+                        A::Panel(Panel::Files) | A::Project => d.child(icon("folder")),
+                        A::Panel(Panel::Commit) => d.child(icon("commit")),
+                        A::Pick(Picker::Recent) => d.child(icon("history")),
+                        A::Pick(Picker::NewFile) => d.child(icon("plus")),
+                        A::Db | A::Pick(Picker::Sources) => d.child(icon("db")),
+                        A::Review => d.child(icon("review")),
+                        A::Sessions(SessionAction::Split) => d.child(icon("split")),
+                        A::Terminal(ShellAction::Toggle) | A::Terminal(ShellAction::New) => {
+                            d.child(icon("square-terminal"))
+                        }
+                        A::Refresh => d.child(icon("refresh")),
+                        A::Pick(Picker::Branches) | A::Git(_) => d.child(icon("branch")),
+                        A::Find | A::Pick(_) => d.child(icon("search")),
+                        A::Sessions(SessionAction::Pin(_)) => d.child(icon("star")),
+                        A::Sessions(SessionAction::Archive(_)) => d.child(icon("inbox")),
+                        A::Sessions(SessionAction::Stop(_)) => d.child(icon("circle-x")),
+                        _ => d.child(icon("chevron-right").size(px(13.))),
+                    })
+                    .child(div().flex_1().truncate().child(label))
+                    .child(dim(hint).text_size(px(12.)).max_w(relative(0.48))),
+            )
+        }
+        let popup = popup
+            .child(col().relative().child(results).when(long, |d| {
+                use gpui_component::scroll::{Scrollbar, ScrollbarShow};
+                d.child(
+                    Scrollbar::vertical(&self.picker.results_scroll)
+                        .scrollbar_show(ScrollbarShow::Always),
+                )
+            }))
+            .pb(px(6.))
+            .on_mouse_down_out(cx.listener(|v, _, w, cx| {
+                v.picker.mode = None;
+                v.focus_page(w, cx);
+                cx.notify()
+            }));
+        if compact && let Some(mut pos) = self.picker.anchor {
+            pos.y += px(14.);
+            return div().absolute().inset_0().occlude().child(
+                anchored()
+                    .position(pos)
+                    .snap_to_window_with_margin(px(8.))
+                    .child(appear(cx, "context-picker", popup)),
+            );
+        }
+        backdrop()
+            .items_start()
+            .pt(px(70.))
+            .child(appear(cx, "picker", popup))
+    }
+}

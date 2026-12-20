@@ -1,0 +1,157 @@
+use super::*;
+pub(super) fn row() -> Div {
+    div().flex().flex_row().items_center().min_w_0()
+}
+pub(super) fn col() -> Div {
+    div().flex().flex_col().min_h_0().min_w_0()
+}
+pub(super) fn panel() -> Div {
+    col()
+        .bg(tone(BG))
+        .border_1()
+        .border_color(tone(LINE))
+        .rounded(px(12.))
+        .overflow_hidden()
+}
+pub(super) fn strip() -> Div {
+    row()
+        .h(px(42.))
+        .px(px(12.))
+        .gap(px(5.))
+        .flex_none()
+        .border_b_1()
+        .border_color(tone(LINE))
+}
+pub(super) fn keycap(text: impl Into<SharedString>) -> Div {
+    dim(text)
+        .text_size(px(12.))
+        .px(px(5.))
+        .rounded(px(5.))
+        .border_1()
+        .border_color(tone(EDGE))
+}
+pub(super) fn motion(cx: &App, ms: u64) -> Duration {
+    if cx.global::<Preferences>().reduce_motion {
+        Duration::from_nanos(1)
+    } else {
+        Duration::from_millis(ms)
+    }
+}
+pub(super) fn appear(cx: &App, id: &'static str, view: Div) -> impl IntoElement {
+    view.relative().with_animation(
+        id,
+        Animation::new(motion(cx, 155)).with_easing(ease_out_quint()),
+        |d, t| d.opacity(0.35 + 0.65 * t).top(px((1. - t) * 6.)),
+    )
+}
+pub(super) fn backdrop() -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .flex()
+        .justify_center()
+        .items_center()
+        .occlude()
+        .bg(Hsla::from(tone(SCRIM)).opacity(0.54))
+}
+pub(super) fn spacer() -> Div {
+    div().flex_1()
+}
+pub(super) fn dim(s: impl Into<SharedString>) -> Div {
+    div().text_color(tone(MUTED)).truncate().child(s.into())
+}
+pub(super) fn heading(s: &'static str) -> Div {
+    div()
+        .text_size(px(13.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(s)
+}
+pub(super) fn icon(n: &str) -> Svg {
+    svg()
+        .path(format!("icons/{n}.svg"))
+        .size(px(15.))
+        .flex_none()
+        .text_color(tone(ICON))
+}
+pub(super) fn down() -> Svg {
+    icon("chevron-down").size(px(13.))
+}
+pub(super) fn agent(a: Agent) -> Svg {
+    icon(if a == Agent::Claude {
+        "claude"
+    } else {
+        "codex"
+    })
+}
+pub(super) fn badge(s: String, c: Token, sz: f32) -> Div {
+    row()
+        .justify_center()
+        .flex_none()
+        .rounded(px(2.))
+        .bg(tone(c))
+        .size(px(sz))
+        .text_color(tone(ON_ACCENT))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_size(px(sz * 0.62))
+        .child(s)
+}
+pub(super) fn keyboard_control(d: Stateful<Div>) -> Stateful<Div> {
+    d.tab_index(0)
+        .focus(|d| d.visible().border_1().border_color(tone(LINK)))
+}
+pub(super) fn click(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
+    keyboard_control(list_item(id, action, cx))
+}
+// Arrow-key lists have a single focus stop, independent of their length.
+pub(super) fn list_item(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
+    row()
+        .id(id)
+        .rounded(px(7.))
+        .cursor_pointer()
+        .active(|d| d.bg(tone(SELECTED)).opacity(0.82))
+        .hover(|d| d.bg(tone(HOVER)))
+        .on_click(cx.listener(move |v, e: &ClickEvent, w, cx| {
+            cx.stop_propagation();
+            if matches!(e, ClickEvent::Keyboard(_)) {
+                v.act(action.clone(), w, cx)
+            } else {
+                v.pointer_action(action.clone(), w, cx)
+            }
+        }))
+}
+pub(super) fn tool(n: &'static str, tip: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
+    let key = hint(&a, cx);
+    let title = if key.is_empty() {
+        tip.to_owned()
+    } else {
+        format!("{tip}   {key}")
+    };
+    click(tip, a, cx)
+        .justify_center()
+        .size(px(28.))
+        .rounded_full()
+        .flex_none()
+        .child(icon(n))
+        .tooltip(move |w, cx| Tooltip::new(title.clone()).build(w, cx))
+}
+pub(super) fn button(id: &'static str, label: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
+    click(id, a, cx)
+        .h(px(29.))
+        .bg(tone(RAISED))
+        .px(px(10.))
+        .gap(px(5.))
+        .border_1()
+        .border_color(tone(EDGE))
+        .child(label)
+}
+pub(super) fn code(field: &Field, cx: &App) -> Input {
+    Input::new(field)
+        .appearance(false)
+        .bordered(false)
+        .focus_bordered(false)
+        .h_full()
+        .p_0()
+        .text_size(px(13.))
+        .line_height(px(22.))
+        .font_family(Theme::global(cx).mono_font_family.clone())
+}

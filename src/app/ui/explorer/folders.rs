@@ -60,7 +60,7 @@ impl Ide {
         });
     }
 
-    pub(super) fn tick_folders(&mut self, w: &Window, cx: &Cx) {
+    pub(in crate::app::ui) fn tick_folders(&mut self, w: &Window, cx: &Cx) {
         if let Some(m) = &self.files.motion {
             if m.start.elapsed().as_secs_f32() >= FolderMotion::DURATION
                 || self.panel != Panel::Files
