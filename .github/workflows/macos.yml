@@ -1,0 +1,69 @@
+name: Relay for Apple Silicon
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.deleted == false
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: "0"
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      archive: ${{ steps.package.outputs.archive }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Set up Rust and Metal
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install locked language tools
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check formatting and file length
+        run: |
+          cargo fmt --all -- --check
+          make check-lines
+      - name: Audit npm dependencies (high and critical)
+        run: npm audit --audit-level=high
+      - name: Audit Rust dependencies (high and critical)
+        working-directory: ${{ runner.temp }}
+        run: |
+          tool=cargo-audit-aarch64-apple-darwin-v0.23.0
+          curl -fsSL --retry 3 -o "$tool.tgz" "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/$tool.tgz"
+          echo "84101204e5b8013c9a8d7251766aebdef3e7fa1a3ef040cde44d65b48b8c4056  $tool.tgz" | shasum -a 256 -c -
+          tar -xzf "$tool.tgz"
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/$tool/cargo-audit" audit --file Cargo.lock --no-yanked
+      - name: Typecheck
+        run: cargo check --locked --all-targets
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --locked
+      - name: Build and package Relay.app
+        id: package
+        run: |
+          make build PROFILE=release
+          test "$(lipo -archs dist/Relay.app/Contents/MacOS/Relay)" = arm64
+          version="$(make -s version)"
+          archive="Relay-$version-macos-arm64.zip"
+          ditto -c -k --keepParent dist/Relay.app "dist/$archive"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/${{ steps.package.outputs.archive }}
+          archive: false
+          if-no-files-found: error
