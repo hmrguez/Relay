@@ -30,7 +30,7 @@ impl Render for Markdown {
             .child(
                 list(self.list.clone(), render)
                     .size_full()
-                    .pt(px(44.))
+                    .pt(px(if self.compact.get() { 20. } else { 44. }))
                     .pb(px(120.)),
             )
             .vertical_scrollbar(&self.list)
@@ -48,7 +48,7 @@ impl Markdown {
         let base = row()
             .w_full()
             .max_w(px(830.))
-            .pr(px(42.))
+            .pr(px(if self.compact.get() { 12. } else { 42. }))
             .pl(px(4.))
             .items_start();
         let Some(block) = self.doc.blocks.get(i) else {
@@ -69,6 +69,7 @@ impl Markdown {
         };
         let edit = self.editing.as_ref().filter(|e| e.index == i);
         let (font, height, margin) = match block.kind {
+            Kind::Heading(1) if i == 0 && self.compact.get() => (28., 36., 0.),
             Kind::Heading(1) if i == 0 => (38., 48., 0.),
             Kind::Heading(1) => (29., 38., 20.),
             Kind::Heading(2) => (24., 33., 16.),

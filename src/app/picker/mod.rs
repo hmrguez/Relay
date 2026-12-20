@@ -10,6 +10,7 @@ pub enum Picker {
     Sources,
     Files,
     Recent,
+    FileActions,
     Text,
     Usages,
     Line,
@@ -58,6 +59,7 @@ impl Ide {
                 match mode {
                     Picker::Runs => "Choose run configuration…",
                     Picker::Agents => "Choose agent…",
+                    Picker::FileActions => "Editor actions…",
                     Picker::Session(_) => "Session actions…",
                     Picker::Sources => "Add data source…",
                     Picker::GitRevision(_) => "Commit actions…",

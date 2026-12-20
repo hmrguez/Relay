@@ -17,6 +17,7 @@ struct Editing {
 }
 
 pub(in crate::app) struct Markdown {
+    pub(super) compact: std::cell::Cell<bool>,
     raw: Field,
     doc: Document,
     list: ListState,
@@ -32,6 +33,7 @@ impl Markdown {
     pub(in crate::app) fn new(raw: Field, cx: &mut App) -> Entity<Self> {
         let doc = Document::parse(&raw.read(cx).value());
         cx.new(|_| Self {
+            compact: Default::default(),
             raw,
             list: ListState::new(doc.blocks.len() + 1, ListAlignment::Top, px(350.)),
             doc,

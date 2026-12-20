@@ -19,14 +19,17 @@ impl Ide {
             })
     }
 
-    pub(super) fn file_view(&self, path: &Path, cx: &Cx) -> Div {
+    pub(super) fn file_view(&self, path: &Path, width: f32, cx: &Cx) -> Div {
         let body = col()
             .flex_1()
             .size_full()
             .overflow_hidden()
             .bg(tone(EDITOR));
         match &self.editor.preview {
-            Some(Preview::Markdown(document)) => body.child(document.clone()),
+            Some(Preview::Markdown(document)) => {
+                document.read(cx).compact.set(width < 450.);
+                body.child(document.clone())
+            }
             Some(Preview::Image(picture, _) | Preview::Svg(picture)) => body.child(picture.clone()),
             None => body
                 .pt(px(8.))

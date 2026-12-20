@@ -102,6 +102,32 @@ impl Ide {
                     )
                 })
                 .collect(),
+            Picker::FileActions => {
+                let mut rows = vec![];
+                if let Page::File(p) = &self.page
+                    && PreviewKind::for_path(p).is_some_and(PreviewKind::editable)
+                {
+                    rows.push(choice(
+                        if self.editor.preview.is_some() {
+                            "Edit source"
+                        } else {
+                            "Show preview"
+                        },
+                        "",
+                        Editor(EditorAction::TogglePreview),
+                    ));
+                }
+                rows.push(choice(
+                    "Reveal in Project",
+                    "",
+                    Explorer(ExplorerAction::Reveal),
+                ));
+                rows.push(choice("Close Editor", "", Editor(EditorAction::Close)));
+                for (_, key, a) in &mut rows {
+                    *key = self.shortcut_hint(a, cx)
+                }
+                rows
+            }
             Picker::Recent => self.settings.recent.iter().map(file).collect(),
             Picker::Agents => vec![
                 choice(

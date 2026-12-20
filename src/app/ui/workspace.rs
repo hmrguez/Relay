@@ -1,6 +1,7 @@
 use super::*;
 impl Ide {
-    pub(in crate::app::ui) fn page_header(&self, cx: &Cx) -> Div {
+    pub(in crate::app::ui) fn page_header(&self, width: f32, cx: &Cx) -> Div {
+        let compact = width < 420.;
         let bar = strip()
             .pl(px(8.))
             .child(
@@ -19,44 +20,60 @@ impl Ide {
                         .px(px(6.))
                         .h(px(28.))
                         .child(file_icon(p))
-                        .child(div().truncate().child(name(p)))
+                        .flex_1()
+                        .max_w(px(360.))
+                        .child(fitted(name(p), true))
+                        .map(|d| full_label(d, p.display().to_string()))
                         .when(self.editor.buffers.get(p).is_some_and(|b| b.dirty()), |d| {
                             d.child(div().rounded_full().size(px(6.)).bg(tone(LINK)))
                         })
                         .child(down()),
                 )
-                .child(spacer())
-                .when_some(
-                    self.editor
-                        .raw_buffer(p)
-                        .and_then(|b| b.input.read(cx).diagnostics().map(|d| d.len()))
-                        .filter(|n| *n > 0),
-                    |d, n| {
-                        d.child(
-                            div()
-                                .mr(px(8.))
-                                .text_size(px(12.))
-                                .text_color(tone(DANGER))
-                                .child(format!("{n} diagnostic{}", if n == 1 { "" } else { "s" })),
-                        )
-                    },
-                )
-                .when(
-                    PreviewKind::for_path(p).is_some_and(PreviewKind::editable),
-                    |d| d.child(self.preview_toggle(cx)),
-                )
-                .child(tool(
-                    "target",
-                    "Reveal in Project",
-                    A::Explorer(ExplorerAction::Reveal),
-                    cx,
-                ))
-                .child(tool(
-                    "close",
-                    "Close Editor",
-                    A::Editor(EditorAction::Close),
-                    cx,
-                )),
+                .child(div().flex_grow())
+                .when(compact, |d| {
+                    d.child(tool(
+                        "ellipsis",
+                        "Editor Actions",
+                        A::Pick(Picker::FileActions),
+                        cx,
+                    ))
+                })
+                .when(!compact, |bar| {
+                    bar.when_some(
+                        self.editor
+                            .raw_buffer(p)
+                            .and_then(|b| b.input.read(cx).diagnostics().map(|d| d.len()))
+                            .filter(|n| *n > 0),
+                        |d, n| {
+                            d.child(
+                                div()
+                                    .mr(px(8.))
+                                    .text_size(px(12.))
+                                    .text_color(tone(DANGER))
+                                    .child(format!(
+                                        "{n} diagnostic{}",
+                                        if n == 1 { "" } else { "s" }
+                                    )),
+                            )
+                        },
+                    )
+                    .when(
+                        PreviewKind::for_path(p).is_some_and(PreviewKind::editable),
+                        |d| d.child(self.preview_toggle(cx)),
+                    )
+                    .child(tool(
+                        "target",
+                        "Reveal in Project",
+                        A::Explorer(ExplorerAction::Reveal),
+                        cx,
+                    ))
+                    .child(tool(
+                        "close",
+                        "Close Editor",
+                        A::Editor(EditorAction::Close),
+                        cx,
+                    ))
+                }),
             _ => bar
                 .child(icon("folder"))
                 .child(dim(name(&self.root)))
@@ -66,7 +83,7 @@ impl Ide {
                 .child(tool("history", "Recent Files", A::Pick(Picker::Recent), cx)),
         }
     }
-    pub(in crate::app::ui) fn home(&self, cx: &Cx) -> Div {
+    pub(in crate::app::ui) fn home(&self, width: f32, cx: &Cx) -> Div {
         let mut actions = col()
             .w(px(300.))
             .max_w(relative(0.95))
@@ -108,7 +125,7 @@ impl Ide {
                     .when(!key.is_empty(), |d| d.child(keycap(key))),
             );
         }
-        panel().flex_1().child(self.page_header(cx)).child(
+        panel().flex_1().child(self.page_header(width, cx)).child(
             col()
                 .flex_1()
                 .items_center()
@@ -128,12 +145,12 @@ impl Ide {
                 .gap(px(14.))
                 .child(dim(self.status.clone()))
                 .child(button("choose-folder", "Open Project…", A::Project, cx)),
-            Page::Empty => self.home(cx),
+            Page::Empty => self.home(width, cx),
             Page::File(p) => panel()
                 .flex_1()
                 .h_full()
-                .child(self.page_header(cx))
-                .child(self.file_view(p, cx)),
+                .child(self.page_header(width, cx))
+                .child(self.file_view(p, width, cx)),
             Page::DataSource => {
                 if let Some(bucket) = self.bucket() {
                     self.objects(bucket, cx)

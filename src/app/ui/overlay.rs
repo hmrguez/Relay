@@ -4,6 +4,7 @@ impl Ide {
         let title = match mode {
             Picker::Runs => return self.run_picker(w, cx),
             Picker::Files => "Search Everywhere",
+            Picker::FileActions => "Editor Actions",
             Picker::Recent => "Recent Files",
             Picker::Line => "Go to Line or Column",
             Picker::NewFile => "New File · path from project root",
@@ -29,7 +30,11 @@ impl Ide {
         let rows = ((f32::from(w.viewport_size().height) * 0.58 / 33.) as usize).clamp(1, 16);
         let compact = matches!(
             mode,
-            Picker::Agents | Picker::Session(_) | Picker::Sources | Picker::GitRevision(_)
+            Picker::FileActions
+                | Picker::Agents
+                | Picker::Session(_)
+                | Picker::Sources
+                | Picker::GitRevision(_)
         );
         let long = choices.len() > rows;
         let popup = col()
@@ -118,6 +123,9 @@ impl Ide {
                         }
                         A::Panel(Panel::Files) | A::Project => d.child(icon("folder")),
                         A::Panel(Panel::Commit) => d.child(icon("commit")),
+                        A::Editor(EditorAction::TogglePreview) => d.child(icon("eye")),
+                        A::Editor(EditorAction::Close) => d.child(icon("close")),
+                        A::Explorer(ExplorerAction::Reveal) => d.child(icon("target")),
                         A::Pick(Picker::Recent) => d.child(icon("history")),
                         A::Pick(Picker::NewFile) => d.child(icon("plus")),
                         A::Sql(DatabaseAction::Toggle) | A::Pick(Picker::Sources) => {
