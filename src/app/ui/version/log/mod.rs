@@ -14,20 +14,17 @@ impl Ide {
         let f = &g.filter;
         let width = f32::from(w.viewport_size().width);
         let mut head = strip()
-            .pl(px(13.))
+            .pl(px(12.))
             .gap(px(7.))
             .child(heading("Git"))
             .child(div().w(px(5.)));
         for (tab, on) in [("Log", false), ("Console", true)] {
-            head = head.child(
-                click(tab, A::Git(GitAction::Console(on)), cx)
-                    .px(px(9.))
-                    .h(px(27.))
-                    .rounded_full()
-                    .bg(tone(RAISED))
-                    .when(g.console == on, |d| d.bg(tone(SELECTED)))
-                    .child(tab),
-            )
+            head = head.child(compact_tab(
+                tab,
+                g.console == on,
+                A::Git(GitAction::Console(on)),
+                cx,
+            ))
         }
         head = head
             .child(tool("plus", "New Branch", A::Pick(Picker::NewBranch), cx))

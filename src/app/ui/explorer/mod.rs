@@ -98,7 +98,11 @@ impl Ide {
                 .pl(px(4. + *depth as f32 * 15.))
                 .gap(px(6.))
                 .text_color(tone(color))
-                .when(selected, |d| d.bg(tone(HOVER)))
+                .when(selected, |d| {
+                    d.bg(tone(HOVER))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(tone(LINK))
+                })
                 .when(
                     self.files.focus.is_focused(w)
                         && self
@@ -128,7 +132,9 @@ impl Ide {
                 } else {
                     file_icon(p)
                 })
-                .child(div().truncate().child(name(p)));
+                .pr(px(6.))
+                .child(fitted(name(p), true))
+                .map(|d| full_label(d, p.display().to_string()));
             rows.push(if visible < 1. {
                 col()
                     .relative()

@@ -31,19 +31,12 @@ impl Ide {
             && (g.amend || !g.checked.is_empty())
             && !g.message.read(cx).value().trim().is_empty();
         panel()
-            .child(
-                strip()
-                    .px(px(13.))
-                    .child(icon("commit"))
-                    .child(heading("Commit"))
-                    .child(spacer())
-                    .child(tool(
-                        "panel-left-close",
-                        "Hide Commit",
-                        A::Panel(Panel::Commit),
-                        cx,
-                    )),
-            )
+            .child(strip().child(heading("Commit")).child(spacer()).child(tool(
+                "panel-left-close",
+                "Hide Commit",
+                A::Panel(Panel::Commit),
+                cx,
+            )))
             .child(
                 tools
                     .child(tool("review", "Show Diff", A::Review, cx))

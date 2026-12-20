@@ -62,7 +62,8 @@ impl Ide {
                     )
                     .flex_none()
                     .h(px(22.))
-                    .pl(px(40.))
+                    .pl(px(18.))
+                    .pr(px(6.))
                     .gap(px(4.))
                     .when(f.branch == *b, |d| d.bg(tone(SELECTED)))
                     .child(
@@ -70,7 +71,8 @@ impl Ide {
                             .size(px(14.))
                             .text_color(tone(if self.branch == *b { WARNING } else { LINK })),
                     )
-                    .child(div().truncate().child(b.clone()))
+                    .child(fitted(b.clone(), true))
+                    .map(|d| full_label(d, b.clone()))
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(move |v, _, w, cx| {

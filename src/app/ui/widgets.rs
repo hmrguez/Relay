@@ -193,3 +193,29 @@ pub(super) fn code(field: &Field, cx: &App) -> Input {
         .line_height(px(22.))
         .font_family(Theme::global(cx).mono_font_family.clone())
 }
+
+pub(super) fn compact_tab(
+    label: &'static str,
+    selected: bool,
+    action: A,
+    cx: &Cx,
+) -> Stateful<Div> {
+    let d = if selected {
+        row().id(label)
+    } else {
+        click(label, action, cx)
+    };
+    d.px(px(11.))
+        .h(px(27.))
+        .rounded_full()
+        .flex_none()
+        .bg(tone(if selected { SELECTED } else { RAISED }))
+        .text_size(px(12.))
+        .text_color(tone(if selected { INK } else { MUTED }))
+        .border_1()
+        .border_color(tone(LINE))
+        .child(label)
+}
+pub(super) fn full_label(d: Stateful<Div>, label: String) -> Stateful<Div> {
+    d.tooltip(move |w, cx| Tooltip::new(label.clone()).build(w, cx))
+}

@@ -20,30 +20,16 @@ impl Ide {
             ));
         let bar = row()
             .h(px(46.))
-            .px(px(10.))
+            .px(px(12.))
             .gap(px(4.))
             .flex_none()
             .children([("Recent", false), ("Archived", true)].map(|(label, on)| {
-                let selected = on == self.sessions.show_archived;
-                row()
-                    .id(label)
-                    .px(px(11.))
-                    .h(px(27.))
-                    .rounded_full()
-                    .bg(tone(if selected { SELECTED } else { RAISED }))
-                    .text_size(px(12.))
-                    .text_color(tone(if selected { INK } else { MUTED }))
-                    .border_1()
-                    .border_color(tone(LINE))
-                    .when(!selected, |d| {
-                        keyboard_control(d)
-                            .cursor_pointer()
-                            .hover(|d| d.bg(tone(HOVER)))
-                            .on_click(cx.listener(|v, _, w, cx| {
-                                v.act(A::Sessions(SessionAction::ToggleArchived), w, cx)
-                            }))
-                    })
-                    .child(label)
+                compact_tab(
+                    label,
+                    on == self.sessions.show_archived,
+                    A::Sessions(SessionAction::ToggleArchived),
+                    cx,
+                )
             }));
         let indices: Vec<_> = self
             .sessions
@@ -85,6 +71,11 @@ impl Ide {
         let chat = &self.sessions.chats[i];
         let id = &chat.info.id;
         let title = self.settings.names.get(id).unwrap_or(&chat.info.title);
+        let title = if title.is_empty() {
+            "New Session".into()
+        } else {
+            title.clone()
+        };
         let selected = self.sessions.last_agent.as_ref() == Some(id);
         let live = chat.terminal.as_ref().is_some_and(|t| !t.read(cx).ended());
         let menu = A::Pick(Picker::Session(id.clone()));
@@ -98,18 +89,19 @@ impl Ide {
         .flex_none()
         .h(px(32.))
         .gap(px(8.))
-        .pl(px(9.))
+        .pl(px(5.))
         .pr(px(4.))
-        .when(selected, |d| d.bg(tone(HOVER)))
+        .when(selected, |d| {
+            d.bg(tone(HOVER))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(tone(LINK))
+        })
         .child(agent(chat.info.agent).when(live, |d| d.text_color(tone(SUCCESS))))
         .when(self.settings.pins.contains(id), |d| {
             d.child(icon("star").size(px(12.)).text_color(tone(WARNING)))
         })
-        .child(div().flex_1().truncate().child(if title.is_empty() {
-            "New Session".into()
-        } else {
-            title.clone()
-        }))
+        .child(fitted(title.clone(), false))
+        .map(|d| full_label(d, title))
         .child(
             dim(utils::age(chat.info.time))
                 .text_size(px(12.))
@@ -135,7 +127,7 @@ impl Ide {
         let top = strip()
             .id(("session-strip", self.picker.mode.is_some() as usize))
             .child(agent(self.settings.agent))
-            .child(div().truncate().flex_1().child(self.title(id)))
+            .child(fitted(self.title(id), false))
             .when(
                 self.sessions.split && matches!(self.page, Page::File(_)),
                 |d| {
