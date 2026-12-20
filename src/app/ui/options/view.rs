@@ -4,9 +4,17 @@ impl Ide {
         let o = &self.options;
         let width = (f32::from(w.viewport_size().width) - 44.).min(1020.);
         let height = (f32::from(w.viewport_size().height) - 68.).min(802.);
+        let top = if height < 560. {
+            22.
+        } else if height < 790. {
+            32.
+        } else {
+            48.
+        };
+        let footer = if height < 670. { 54. } else { 68. };
         let nav = self.settings_sidebar(width, height, cx);
         let content = match o.section {
-            Section::Appearance => self.appearance(height, cx),
+            Section::Appearance => self.appearance(height - top - footer - 2., cx),
             Section::General => self.general(cx),
             Section::Languages => self.languages(cx),
             Section::Keys => self.shortcuts(cx),
@@ -15,11 +23,11 @@ impl Ide {
             .h_full()
             .flex_1()
             .px(px(if width > 900. { 54. } else { 25. }))
-            .pt(px(if height < 790. { 32. } else { 48. }))
+            .pt(px(top))
             .child(content)
             .child(
                 row()
-                    .h(px(if height < 670. { 54. } else { 68. }))
+                    .h(px(footer))
                     .flex_none()
                     .gap(px(9.))
                     .child(

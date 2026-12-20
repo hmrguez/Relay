@@ -23,7 +23,7 @@ impl Ide {
                 last = s.group;
                 list = list.child(heading(last).mt(px(12.)).ml(px(6.)).flex_none());
             } else {
-                items = items.child(rule())
+                items = items.child(rule(15.))
             }
             let editing = o.recording == Some(i);
             items = items.child(
@@ -120,6 +120,6 @@ impl Ide {
                         ),
                     ),
             )
-            .child(scrolling(list, &o.key_scroll))
+            .child(scrolling(list, &o.key_scroll).mr(px(-12.)))
     }
 }

@@ -144,7 +144,7 @@ impl Ide {
                                     .position(|c| *c == k)
                                     .unwrap_or_default();
                                 opts.color_scroll.scroll_to_item(row);
-                                opts.appearance_scroll.scroll_to_item(3);
+
                                 Section::Appearance
                             }
                             Target::Key(name) => {

@@ -111,7 +111,7 @@ impl Ide {
         self.preview(cx);
         self.options.color.sync(w, cx);
     }
-    fn presets(&self, cx: &Cx) -> Div {
+    fn presets(&self, compact: bool, cx: &Cx) -> Div {
         let p = &self.options.draft.palette;
         row()
             .gap(px(8.))
@@ -126,7 +126,7 @@ impl Ide {
                     v.options.color.sync(w, cx);
                 })
                 .flex_1()
-                .h(px(48.))
+                .h(px(if compact { 32. } else { 48. }))
                 .gap(px(8.))
                 .justify_center()
                 .border_1()

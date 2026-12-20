@@ -141,8 +141,8 @@ fn toggle(
                 .child(div().size(px(14.)).rounded_full().bg(tone(ON_ACCENT))),
         )
 }
-fn rule() -> Div {
-    div().mx(px(15.)).h(px(1.)).bg(tone(EDGE)).flex_none()
+fn rule(inset: f32) -> Div {
+    div().mx(px(inset)).h(px(1.)).bg(tone(EDGE)).flex_none()
 }
 
 impl Ide {
@@ -150,7 +150,7 @@ impl Ide {
         let mut rows = group();
         for (i, &(label, name)) in language::SERVERS.iter().enumerate() {
             if i > 0 {
-                rows = rows.child(rule());
+                rows = rows.child(rule(20.));
             }
             let enabled = !self.options.draft.disabled_servers.contains(name);
             rows = rows.child(toggle(label, enabled, name, cx, move |p| {
@@ -179,7 +179,7 @@ impl Ide {
                     cx,
                     |p| p.open_shell ^= true,
                 ))
-                .child(rule())
+                .child(rule(20.))
                 .child(toggle(
                     "Double Shift",
                     !d.disable_double_shift,
@@ -187,7 +187,7 @@ impl Ide {
                     cx,
                     |p| p.disable_double_shift ^= true,
                 ))
-                .child(rule())
+                .child(rule(20.))
                 .child(toggle(
                     "Reduce motion",
                     d.reduce_motion,

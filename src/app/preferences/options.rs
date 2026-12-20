@@ -49,7 +49,6 @@ pub struct Options {
     pub index_scroll: ScrollHandle,
     pub color_scroll: ScrollHandle,
     pub key_scroll: ScrollHandle,
-    pub appearance_scroll: ScrollHandle,
     pub search: Field,
     pub focus: FocusHandle,
     pub open: bool,
@@ -82,7 +81,6 @@ impl Options {
             index_scroll: ScrollHandle::new(),
             color_scroll: ScrollHandle::new(),
             key_scroll: ScrollHandle::new(),
-            appearance_scroll: ScrollHandle::new(),
             search,
             focus: cx.focus_handle(),
             open: false,
@@ -110,16 +108,14 @@ impl Options {
         if !self.focus.contains_focused(w, cx) {
             w.focus(if reverse { &self.close_focus } else { &first });
         }
-        for (targets, scroll, color) in [
-            (&self.key_targets, &self.key_scroll, false),
-            (&self.index_targets, &self.index_scroll, false),
-            (&self.color_targets, &self.color_scroll, true),
+        for (targets, scroll) in [
+            (&self.key_targets, &self.key_scroll),
+            (&self.index_targets, &self.index_scroll),
+            (&self.color_targets, &self.color_scroll),
         ] {
             if let Some(target) = targets.iter().find(|t| t.focus.is_focused(w)) {
                 target.reveal(scroll);
-                if color {
-                    self.appearance_scroll.scroll_to_bottom()
-                }
+
                 break;
             }
         }

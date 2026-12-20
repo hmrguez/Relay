@@ -1,6 +1,6 @@
 use super::*;
 impl Ide {
-    pub(super) fn color_controls(&self, cx: &Cx) -> Div {
+    pub(super) fn color_controls(&self, compact: bool, cx: &Cx) -> Div {
         let e = &self.options.color;
         let key = e.selected;
         let color = value(key);
@@ -25,8 +25,8 @@ impl Ide {
         let mut edit = col()
             .h_full()
             .flex_1()
-            .gap(px(12.))
-            .p(px(16.))
+            .gap(px(if compact { 5. } else { 12. }))
+            .p(px(if compact { 9. } else { 16. }))
             .bg(tone(MENU))
             .rounded(px(11.))
             .border_1()
@@ -34,7 +34,7 @@ impl Ide {
             .child(
                 row()
                     .gap(px(7.))
-                    .child(heading(key.name()))
+                    .child(heading(key.name()).truncate())
                     .child(spacer())
                     .child(
                         control("reset-color", cx, move |v, w, cx| {
@@ -149,7 +149,11 @@ impl Ide {
         edit.child(div().h(px(1.)).bg(tone(EDGE)))
             .child(
                 row()
-                    .child(heading("Color harmonies"))
+                    .child(heading(if compact {
+                        "Harmonies"
+                    } else {
+                        "Color harmonies"
+                    }))
                     .child(spacer())
                     .child(
                         div()
@@ -159,12 +163,14 @@ impl Ide {
                     ),
             )
             .child(suggestions)
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .whitespace_normal()
-                    .text_color(tone(MUTED))
-                    .child("Analogous, triadic and complementary hues."),
-            )
+            .when(!compact, |d| {
+                d.child(
+                    div()
+                        .text_size(px(12.))
+                        .whitespace_normal()
+                        .text_color(tone(MUTED))
+                        .child("Analogous, triadic and complementary hues."),
+                )
+            })
     }
 }
