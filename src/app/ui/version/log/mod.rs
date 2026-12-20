@@ -178,9 +178,12 @@ fn commit_width(window: f32, branch: f32, fraction: f32, details: f32) -> f32 {
     window - 14. - 2. - RAIL - (branch + layout::GAP) * fraction - details - layout::GAP
 }
 #[cfg(test)]
-#[core::prelude::v1::test]
-fn log_density_accounts_for_both_dividers() {
-    assert_eq!(commit_width(1024., 215., 1., 205.), 542.);
-    assert_eq!(commit_width(1024., 215., 0., 205.), 763.);
-    assert_eq!(commit_width(1024., 150., 1., 210.), 602.);
+mod tests {
+    use super::commit_width;
+    #[test]
+    fn log_density_accounts_for_both_dividers() {
+        assert_eq!(commit_width(1024., 215., 1., 205.), 542.);
+        assert_eq!(commit_width(1024., 215., 0., 205.), 763.);
+        assert_eq!(commit_width(1024., 150., 1., 210.), 602.);
+    }
 }
