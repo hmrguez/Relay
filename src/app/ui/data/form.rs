@@ -16,48 +16,11 @@ impl Ide {
                 "Root prefix",
             ]
         };
-        let mut fields = col()
-            .px(px(16.))
-            .rounded(px(11.))
-            .bg(tone(MENU))
-            .border_1()
-            .border_color(tone(EDGE));
+        let mut fields = form_fields();
         for (i, label) in labels.iter().enumerate() {
-            fields = fields.child(
-                row()
-                    .h(px(43.))
-                    .gap(px(14.))
-                    .when(i > 0, |d| d.border_t_1().border_color(tone(EDGE)))
-                    .child(div().w(px(130.)).child(*label))
-                    .child(
-                        row()
-                            .flex_1()
-                            .h(px(30.))
-                            .bg(tone(RAISED))
-                            .border_1()
-                            .border_color(tone(EDGE))
-                            .in_focus(|d| d.border_color(tone(LINK)))
-                            .rounded(px(8.))
-                            .px(px(9.))
-                            .child(
-                                Input::new(&f.fields[i])
-                                    .appearance(false)
-                                    .p_0()
-                                    .bordered(false)
-                                    .text_size(px(13.)),
-                            ),
-                    ),
-            );
+            fields = fields.child(form_row(i, label, &f.fields[i], false, cx));
         }
-        let dialog = panel()
-            .track_focus(&f.focus)
-            .tab_group()
-            .w(px(588.))
-            .p(px(22.))
-            .gap(px(14.))
-            .bg(tone(RAISED))
-            .border_color(tone(EDGE))
-            .shadow_lg()
+        let dialog = form_panel(588., &f.focus)
             .child(
                 row()
                     .gap(px(9.))
@@ -68,8 +31,8 @@ impl Ide {
                         } else {
                             "S3 connection"
                         })
-                        .text_size(px(18.))
-                        .line_height(px(25.)),
+                        .text_size(px(17.))
+                        .line_height(px(23.)),
                     )
                     .child(spacer())
                     .child(
@@ -109,12 +72,7 @@ impl Ide {
                         cx,
                     ))
                     .child(spacer())
-                    .child(button(
-                        "cancel-conn",
-                        "Cancel",
-                        A::Data(SourceAction::Cancel),
-                        cx,
-                    ))
+                    .child(click("cancel-conn", A::Data(SourceAction::Cancel), cx).map(cancel))
                     .child(
                         primary_button(
                             "save-conn",

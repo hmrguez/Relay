@@ -44,9 +44,7 @@ impl Ide {
                     )
                     .child(
                         control("discard", cx, |v, w, cx| v.options_close(false, w, cx))
-                            .h(px(30.))
-                            .px(px(12.))
-                            .child("Cancel"),
+                            .map(cancel),
                     )
                     .child(
                         plain_control("apply", cx, |v, w, cx| v.options_close(true, w, cx))

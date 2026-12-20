@@ -63,31 +63,22 @@ impl Ide {
     }
 
     pub(super) fn run_form(&self, d: &Dialog, f: &RunForm, cx: &Cx) -> Div {
-        let mut content = panel()
-            .track_focus(&d.focus)
-            .tab_group()
-            .w(px(500.))
-            .bg(tone(RAISED))
-            .border_color(tone(EDGE))
-            .shadow_lg()
-            .p(px(18.))
-            .gap(px(14.))
-            .child(
-                row()
-                    .gap(px(8.))
-                    .child(icon("play").text_color(tone(SUCCESS)))
-                    .child(
-                        heading(if f.deleting {
-                            "Delete configuration?"
-                        } else if f.id.is_some() {
-                            "Edit run configuration"
-                        } else {
-                            "New run configuration"
-                        })
-                        .text_size(px(17.))
-                        .line_height(px(23.)),
-                    ),
-            );
+        let mut content = form_panel(500., &d.focus).child(
+            row()
+                .gap(px(8.))
+                .child(icon("play").text_color(tone(SUCCESS)))
+                .child(
+                    heading(if f.deleting {
+                        "Delete configuration?"
+                    } else if f.id.is_some() {
+                        "Edit run configuration"
+                    } else {
+                        "New run configuration"
+                    })
+                    .text_size(px(17.))
+                    .line_height(px(23.)),
+                ),
+        );
         let mut actions = row().gap(px(8.));
         if f.deleting {
             let name =
@@ -103,9 +94,7 @@ impl Ide {
                 .child(
                     control("keep-run", cx, |v, w, cx| v.toggle_delete(w, cx))
                         .track_focus(&d.cancel)
-                        .h(px(30.))
-                        .px(px(11.))
-                        .child("Cancel"),
+                        .map(cancel),
                 )
                 .child(
                     control("confirm-delete-run", cx, |v, w, cx| v.delete_run(w, cx))
@@ -117,46 +106,12 @@ impl Ide {
                         .child("Delete"),
                 );
         } else {
-            let mut fields = col()
-                .rounded(px(11.))
-                .bg(tone(MENU))
-                .px(px(12.))
-                .border_1()
-                .border_color(tone(EDGE));
+            let mut fields = form_fields();
             for (i, label) in ["Name", "Command", "Working directory"]
                 .into_iter()
                 .enumerate()
             {
-                fields = fields.child(
-                    row()
-                        .h(px(46.))
-                        .gap(px(10.))
-                        .when(i > 0, |d| d.border_t_1().border_color(tone(EDGE)))
-                        .child(div().w(px(116.)).child(label))
-                        .child(
-                            row()
-                                .flex_1()
-                                .bg(tone(RAISED))
-                                .h(px(30.))
-                                .border_1()
-                                .border_color(tone(EDGE))
-                                .in_focus(|s| s.border_color(tone(LINK)))
-                                .rounded(px(7.))
-                                .px(px(8.))
-                                .child(
-                                    Input::new(&f.fields[i])
-                                        .appearance(false)
-                                        .p_0()
-                                        .bordered(false)
-                                        .text_size(px(13.))
-                                        .when(i == 1, |s| {
-                                            s.font_family(
-                                                Theme::global(cx).mono_font_family.clone(),
-                                            )
-                                        }),
-                                ),
-                        ),
-                );
+                fields = fields.child(form_row(i, label, &f.fields[i], i == 1, cx));
             }
             content = content.child(fields).child(
                 dim("Saved locally for this project. Use a relative or absolute directory.")
@@ -183,9 +138,7 @@ impl Ide {
                 .child(
                     control("cancel-run", cx, |v, w, cx| v.close_dialog(false, w, cx))
                         .track_focus(&d.cancel)
-                        .h(px(30.))
-                        .px(px(10.))
-                        .child("Cancel"),
+                        .map(cancel),
                 )
                 .when(!active, |a| {
                     a.child(
@@ -206,12 +159,7 @@ impl Ide {
                             v.save_run(!active, w, cx)
                         }))
                         .track_focus(&d.accept)
-                        .h(px(30.))
-                        .px(px(12.))
-                        .gap(px(8.))
-                        .bg(tone(ACCENT))
-                        .hover(|s| s.bg(tone(ACCENT)).opacity(0.88))
-                        .text_color(tone(ON_ACCENT))
+                        .map(primary)
                         .child(if active { "Save" } else { "Save & Run" })
                         .child(div().text_size(px(12.)).opacity(0.85).child("⌘↵")),
                 );
