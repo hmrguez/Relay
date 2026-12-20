@@ -3,14 +3,25 @@ mod changes;
 use changes::check;
 impl Ide {
     pub(in crate::app::ui) fn commit_panel(&self, top: f32, cx: &Cx) -> Div {
-        let h = extent(self.settings.commit_height, 225., 120., top - 155.);
+        // Keep the group heading and multiple changes above the editor.
+        let h = extent(
+            self.settings.commit_height,
+            (top - 228.).min(225.),
+            104.,
+            top - 155.,
+        );
         let g = &self.vcs;
-        let mut tools = strip().px(px(8.)).gap(px(2.)).border_0().child(tool(
-            "refresh",
-            "Refresh Changes",
-            A::Git(GitAction::Refresh),
-            cx,
-        ));
+        let mut tools = strip()
+            .when(top < 400., |d| d.h(px(32.)))
+            .px(px(8.))
+            .gap(px(2.))
+            .border_0()
+            .child(tool(
+                "refresh",
+                "Refresh Changes",
+                A::Git(GitAction::Refresh),
+                cx,
+            ));
         if let Some(c) = g.repo.changes.iter().find(|c| {
             self.page == Page::Review
                 && g.revision.is_none()
@@ -25,18 +36,30 @@ impl Ide {
                 cx,
             ));
         } else {
-            tools = tools.child(div().px(px(4.)).child(icon("undo-2").opacity(0.35)))
+            tools = tools.child(
+                row()
+                    .size(px(28.))
+                    .flex_none()
+                    .justify_center()
+                    .child(icon("undo-2").opacity(0.35)),
+            )
         }
         let enabled = !g.busy
             && (g.amend || !g.checked.is_empty())
             && !g.message.read(cx).value().trim().is_empty();
         panel()
-            .child(strip().child(heading("Commit")).child(spacer()).child(tool(
-                "panel-left-close",
-                "Hide Commit",
-                A::Panel(Panel::Commit),
-                cx,
-            )))
+            .child(
+                strip()
+                    .child(heading("Commit"))
+                    .child(dim(g.repo.changes.len().to_string()))
+                    .child(spacer())
+                    .child(tool(
+                        "panel-left-close",
+                        "Hide Commit",
+                        A::Panel(Panel::Commit),
+                        cx,
+                    )),
+            )
             .child(
                 tools
                     .child(tool("review", "Show Diff", A::Review, cx))
@@ -113,7 +136,7 @@ impl Ide {
                     )
                     .child(
                         row()
-                            .h(px(46.))
+                            .h(px(if h < 130. { 36. } else { 46. }))
                             .gap(px(6.))
                             .flex_none()
                             .child({

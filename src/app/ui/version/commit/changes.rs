@@ -32,7 +32,6 @@ impl Ide {
             let label = if new { "Untracked" } else { "Changes" };
             list = list.child(
                 click(label, A::Git(GitAction::Fold(new)), cx)
-                    .gap(px(4.))
                     .h(px(28.))
                     .flex_none()
                     .bg(tone(RAISED))
@@ -81,24 +80,22 @@ impl Ide {
                     )
                     .h(px(29.))
                     .flex_none()
-                    .pl(px(17.))
+                    .pl(px(27.))
+                    .pr(px(6.))
                     .gap(px(5.))
                     .group("change")
                     .when(active, |d| d.bg(tone(SELECTED)))
                     .child(
                         click(("check", i), A::Git(GitAction::Check(c.path.clone())), cx)
+                            .flex_none()
                             .child(check(g.checked.contains(&c.path))),
                     )
                     .child(file_icon(p))
-                    .child(
-                        div()
-                            .truncate()
-                            .text_color(tone(color(&c.code)))
-                            .child(name(p)),
-                    )
-                    .child(dim(p.parent().unwrap_or(Path::new("")).display().to_string()).flex_1())
+                    .child(file_label(p).text_color(tone(color(&c.code))))
+                    .map(|d| full_label(d, c.path.clone()))
                     .child(
                         click(("stage", i), A::Git(GitAction::Execute(op)), cx)
+                            .flex_none()
                             .child(icon(if c.code.starts_with(' ') || new {
                                 "plus"
                             } else {
