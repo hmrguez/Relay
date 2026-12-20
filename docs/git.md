@@ -4,11 +4,11 @@
 
 ## Read the diff
 
-Press **⌘4** or **⇧⌘R**. Relay opens the Commit panel and shows the first changed file. Select a file to compare the working copy with `HEAD`. The list includes untracked files and changes made outside Relay.
+Press **⌘4** or **⇧⌘R**. Relay opens the Commit panel and shows the first changed file. Select a file to compare the working copy with `HEAD`. The count beside **Commit** includes tracked and untracked changes, even when some files are below the fold. Drag the divider above the message editor to resize it. Double-click to restore automatic sizing.
 
 ![Relay comparing two revisions of the sample departure board, with three files checked for commit](screenshots/review.png)
 
-- Switch between split and unified views with the layout button. Both revisions use the editor's syntax highlighting.
+- Narrow panes open in unified view. The layout button switches between split and unified views and keeps your choice as you resize the pane. A ↔ in the revision bar means you can scroll horizontally. Both revisions use the editor's syntax highlighting.
 - Move between differences with the toolbar arrows. Click a wavy divider to reveal hidden lines, or use the paired chevrons to expand or collapse all unchanged lines.
 - Scroll with the arrow keys, Page Up, Page Down, Home, and End. Escape returns from the diff.
 - Use the open-file arrow to edit the source or jump to a definition.

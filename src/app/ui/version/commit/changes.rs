@@ -13,7 +13,7 @@ pub(super) fn check(on: bool) -> Div {
         })
 }
 impl Ide {
-    pub(super) fn commit_changes(&self, cx: &Cx) -> Stateful<Div> {
+    pub(super) fn commit_changes(&self, compact: bool, cx: &Cx) -> Stateful<Div> {
         let g = &self.vcs;
         let mut list = col().id("changes").overflow_y_scroll().flex_1().px(px(7.));
         for new in [false, true] {
@@ -32,7 +32,7 @@ impl Ide {
             let label = if new { "Untracked" } else { "Changes" };
             list = list.child(
                 click(label, A::Git(GitAction::Fold(new)), cx)
-                    .h(px(28.))
+                    .h(px(if compact { 22. } else { 28. }))
                     .flex_none()
                     .bg(tone(RAISED))
                     .px(px(6.))
@@ -78,7 +78,7 @@ impl Ide {
                         A::Git(GitAction::Diff(c.path.clone(), None)),
                         cx,
                     )
-                    .h(px(29.))
+                    .h(px(if compact { 22. } else { 29. }))
                     .flex_none()
                     .pl(px(27.))
                     .pr(px(6.))

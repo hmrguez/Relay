@@ -6,7 +6,7 @@ impl Ide {
         // Keep the group heading and multiple changes above the editor.
         let h = extent(
             self.settings.commit_height,
-            (top - 228.).min(225.),
+            (top - 264.).min(225.),
             104.,
             top - 155.,
         );
@@ -91,7 +91,7 @@ impl Ide {
             .when(!g.error.is_empty(), |d| {
                 d.child(dim(g.error.clone()).px(px(10.)))
             })
-            .child(self.commit_changes(cx))
+            .child(self.commit_changes(top - h < 254., cx))
             .child(divider(Pane::Commit, h, cx))
             .child(
                 col()
