@@ -103,6 +103,8 @@ Open Data with **⌘8**. Open an existing SQLite file or create one. Click a tab
 
 ## Development
 
+See the [source guide](ARCHITECTURE.md) for panel ownership and instructions on adding actions or languages. `make check` enforces a maximum of 250 lines per Rust file, including tests and comments.
+
 Use a recent stable Rust compiler, Xcode with the Metal toolchain, Node.js 20+, and npm. The reference typeface is JetBrains Mono. Run the following in this directory.
 
 ```sh
