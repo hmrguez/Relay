@@ -23,3 +23,18 @@ void relay_install_reopen(void) {
         class_replaceMethod(cls, sel, (IMP)reopen, signature.types);
     }
 }
+
+// Re-evaluate the editor's hovered token without moving the system pointer.
+// Queue locally so GPUI finishes processing flagsChanged before hit-testing.
+void relay_refresh_pointer(bool command) {
+    NSWindow *window = NSApp.keyWindow;
+    if (!window || NSEvent.pressedMouseButtons) return;
+    NSPoint location = window.mouseLocationOutsideOfEventStream;
+    if (!NSPointInRect(location, window.contentLayoutRect)) return;
+    NSEventModifierFlags flags = NSEvent.modifierFlags & ~NSEventModifierFlagCommand;
+    if (command) flags |= NSEventModifierFlagCommand;
+    NSEvent *event = [NSEvent mouseEventWithType:NSEventTypeMouseMoved
+        location:location modifierFlags:flags timestamp:NSProcessInfo.processInfo.systemUptime
+        windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:0 pressure:0];
+    [NSApp postEvent:event atStart:NO];
+}

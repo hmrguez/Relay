@@ -1141,7 +1141,11 @@ impl Render for Ide {
             )
             .on_modifiers_changed(cx.listener(Self::modifiers))
             .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
-                v.docs.moved(e.position, cx);
+                if e.modifiers.platform {
+                    v.docs.dismiss(cx);
+                } else {
+                    v.docs.moved(e.position, cx);
+                }
                 if !e.dragging() {
                     v.drag = None;
                     return;

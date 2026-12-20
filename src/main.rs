@@ -188,6 +188,7 @@ struct Ide {
     search_id: u64,
     status: String,
     last_shift: Option<Instant>,
+    command_held: bool,
     shift: bool,
     load_id: u64,
     ready: bool,
@@ -277,6 +278,7 @@ impl Ide {
             search_id: 0,
             status: String::new(),
             last_shift: None,
+            command_held: false,
             shift: false,
             load_id: 0,
             ready: false,
@@ -506,6 +508,7 @@ impl Ide {
                     .provider(link.clone(), path.to_owned(), cx.weak_entity());
                 input.update(cx, |s, _| {
                     s.lsp.hover_provider = Some(provider);
+                    s.lsp.definition_provider = Some(link.clone());
                     s.lsp.completion_provider = Some(link.clone());
                 });
                 doc = Some(link)
@@ -1060,6 +1063,7 @@ fn main() {
 #[cfg(target_os = "macos")]
 unsafe extern "C" {
     fn relay_install_reopen();
+    fn relay_refresh_pointer(command: bool);
     #[cfg(test)]
     fn relay_test_reopen() -> i32;
 }

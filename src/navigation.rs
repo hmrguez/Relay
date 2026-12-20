@@ -740,6 +740,24 @@ impl Ide {
         cx.notify()
     }
     pub(super) fn modifiers(&mut self, e: &ModifiersChangedEvent, w: &mut Window, cx: &mut Cx) {
+        // Refresh the hover hit-test even when Command changes under a stationary mouse.
+        if self.command_held != e.modifiers.platform {
+            self.command_held = e.modifiers.platform;
+            if matches!(self.page, Page::File(_))
+                && self.picker.is_none()
+                && !self.options.open
+                && self.drag.is_none()
+            {
+                if self.command_held {
+                    self.docs.dismiss(cx);
+                }
+                // AppKit doesn't emit mouseMoved for modifier-only changes.
+                #[cfg(target_os = "macos")]
+                unsafe {
+                    relay_refresh_pointer(self.command_held)
+                }
+            }
+        }
         if self.options.open
             || self.data.form.is_some()
             || cx.global::<Preferences>().disable_double_shift
