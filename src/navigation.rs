@@ -129,12 +129,13 @@ impl Ide {
                 };
                 if self.panel == crate::Panel::Files {
                     w.focus(&self.tree_focus)
-                } else if self.tree_focus.is_focused(w) {
-                    self.focus_page(w, cx)
-                }
-                if self.panel == crate::Panel::Commit {
+                } else if self.panel == crate::Panel::Commit {
                     self.git_refresh(false, cx);
                     w.focus(&self.vcs.message.focus_handle(cx));
+                } else {
+                    // A removed input can still be the window's focused node.
+                    // Give the mounted page ownership of the next keystroke.
+                    self.focus_page(w, cx)
                 }
                 if self.panel == crate::Panel::Agents {
                     self.scan_chats(cx)
@@ -299,7 +300,10 @@ impl Ide {
                 self.git_refresh(true, cx);
                 self.focus_page(w, cx)
             }
-            Db => self.show_db = !self.show_db,
+            Db => {
+                self.show_db = !self.show_db;
+                self.focus_page(w, cx);
+            }
             Database(path) => {
                 self.connect(path, cx);
                 self.focus_page(w, cx)
