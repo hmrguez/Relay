@@ -27,7 +27,6 @@ pub(crate) enum Prompt {
     Create(String),
     Rename(String),
     Worktree(String),
-    Revision,
 }
 impl Prompt {
     fn title(&self) -> String {
@@ -35,7 +34,6 @@ impl Prompt {
             Self::Create(b) => format!("New branch from {b}"),
             Self::Rename(b) => format!("Rename {b}"),
             Self::Worktree(b) => format!("New worktree from {b}"),
-            Self::Revision => "Checkout tag or revision".into(),
         }
     }
     fn operation(&self, q: String) -> Op {
@@ -43,7 +41,6 @@ impl Prompt {
             Self::Create(b) => Op::CreateFrom(b.clone(), q),
             Self::Rename(b) => Op::Rename(b.clone(), q),
             Self::Worktree(b) => Op::Worktree(b.clone(), q),
-            Self::Revision => Op::Detach(q),
         }
     }
 }
@@ -62,6 +59,7 @@ pub(crate) struct BranchMenu {
 
 enum Kind {
     Action(A),
+    Quick(A),
     Group(String),
     Ref(String),
 }
@@ -75,13 +73,25 @@ struct Entry {
 }
 impl Entry {
     fn action(label: String, icon: &'static str, a: A) -> Self {
+        Self::command(label, icon, Kind::Action(a))
+    }
+    fn quick(label: &str, icon: &'static str, action: A) -> Self {
+        Self::command(label.into(), icon, Kind::Quick(action))
+    }
+    fn command(label: String, icon: &'static str, kind: Kind) -> Self {
         Self {
             label,
             icon,
-            kind: Kind::Action(a),
+            kind,
             line: false,
             level: 0,
             detail: String::new(),
+        }
+    }
+    fn detail(&self, cx: &App) -> String {
+        match &self.kind {
+            Kind::Action(a) | Kind::Quick(a) => hint(a, cx),
+            _ => self.detail.clone(),
         }
     }
     fn separated(mut self) -> Self {
@@ -210,20 +220,14 @@ fn actions(repo: &git::Repo, b: &str) -> Vec<Entry> {
 
 fn entries(repo: &git::Repo, folded: &HashSet<String>, q: &str) -> Vec<Entry> {
     let mut rows = vec![
-        Entry::action("Update Project…".into(), "arrow-down", run(Op::Pull)),
-        Entry::action("Commit…".into(), "commit", A::Panel(Panel::Commit)),
-        Entry::action("Push…".into(), "arrow-up", run(Op::Push)),
-        Entry::action("Fetch".into(), "refresh", A::Git(G::Execute(Op::Fetch))),
+        Entry::quick("Update", "arrow-down", run(Op::Pull)),
+        Entry::quick("Push", "arrow-up", run(Op::Push)),
+        Entry::quick("Fetch", "refresh", A::Git(G::Execute(Op::Fetch))),
         Entry::action("New Branch…".into(), "plus", A::Pick(Picker::NewBranch)).separated(),
         Entry::action(
             "New Worktree…".into(),
             "folder",
             prompt(Prompt::Worktree("HEAD".into())),
-        ),
-        Entry::action(
-            "Checkout Tag or Revision…".into(),
-            "tag",
-            prompt(Prompt::Revision),
         ),
     ];
     rows.retain(|e| project::fuzzy(&e.label, q).is_some());
@@ -289,9 +293,7 @@ fn entries(repo: &git::Repo, folded: &HashSet<String>, q: &str) -> Vec<Entry> {
         }
     }
     for e in [
-        Entry::action("Review Changes".into(), "review", A::Review).separated(),
-        Entry::action("Git Log".into(), "history", log(String::new())),
-        Entry::action("Stash Changes…".into(), "inbox", run(Op::Stash)),
+        Entry::action("Stash Changes…".into(), "inbox", run(Op::Stash)).separated(),
         Entry::action("Apply Latest Stash…".into(), "arrow-up", run(Op::Apply)),
     ] {
         if project::fuzzy(&e.label, q).is_some() {
@@ -301,7 +303,31 @@ fn entries(repo: &git::Repo, folded: &HashSet<String>, q: &str) -> Vec<Entry> {
     rows
 }
 
+// Quick actions are individual focus targets sharing one visual row.
+fn quick_count(rows: &[Entry]) -> usize {
+    rows.iter()
+        .take_while(|r| matches!(r.kind, Kind::Quick(_)))
+        .count()
+}
+fn visual_row(index: usize, quick: usize) -> usize {
+    index.saturating_sub(quick.saturating_sub(1))
+}
+fn vertical_step(i: usize, count: usize, quick: usize, down: bool) -> usize {
+    if down {
+        (i + 1).max(quick) % count
+    } else if i < quick.max(1) {
+        count - 1
+    } else if i == quick {
+        0
+    } else {
+        i - 1
+    }
+}
+
 impl BranchMenu {
+    pub(crate) fn collapse_local(&mut self) {
+        self.folded.insert("Local".into());
+    }
     pub(crate) fn reset(&mut self) {
         self.submenu = None;
         self.hover += 1;
@@ -375,7 +401,7 @@ impl Ide {
             return;
         };
         match row.kind {
-            Kind::Action(a) => self.act(a, w, cx),
+            Kind::Quick(a) | Kind::Action(a) => self.act(a, w, cx),
             Kind::Group(group) => {
                 self.branches.reset();
                 if !self.branches.folded.remove(&group) {
@@ -450,11 +476,15 @@ impl Ide {
             return true;
         }
         let i = index.min(n - 1);
+        let quick = quick_count(&rows);
         let next = match k {
             "home" => 0,
             "end" => n - 1,
-            "up" | "tab" if k == "up" || key.modifiers.shift => (i + n - 1) % n,
-            "down" | "tab" => (i + 1) % n,
+            "up" | "down" => vertical_step(i, n, quick, k == "down"),
+            "tab" if key.modifiers.shift => (i + n - 1) % n,
+            "tab" => (i + 1) % n,
+            "left" if i < quick && quick > 1 => (i + quick - 1) % quick,
+            "right" if i < quick && quick > 1 => (i + 1) % quick,
             "left" | "right" if !child && self.filter.read(cx).value().is_empty() => {
                 let right = k == "right";
                 let e = &rows[i];
@@ -480,7 +510,7 @@ impl Ide {
             }
             _ => return false,
         };
-        scroll.scroll_to_item(next);
+        scroll.scroll_to_item(visual_row(next, quick));
         if let Some((_, index)) = &mut self.branches.submenu {
             *index = next
         } else {
@@ -569,7 +599,48 @@ impl Ide {
             };
             list = list.child(dim(msg.to_owned()).p(px(10.)));
         }
-        for (i, e) in rows.into_iter().enumerate() {
+        let quick = quick_count(&rows);
+        if quick > 0 {
+            let mut bar = row().h(px(ROW)).flex_none().gap(px(4.));
+            for (i, e) in rows.iter().take(quick).enumerate() {
+                let shortcut = e.detail(cx);
+                let label = e.label.clone();
+                bar = bar.child(
+                    row()
+                        .id(("branch-quick", i))
+                        .flex_1()
+                        .h(px(26.))
+                        .justify_center()
+                        .gap(px(6.))
+                        .rounded(px(7.))
+                        .cursor_pointer()
+                        .bg(tone(if i == selected { SELECTED } else { RAISED }))
+                        .border_1()
+                        .border_color(tone(EDGE))
+                        .active(|d| d.opacity(0.7))
+                        .child(
+                            icon(e.icon)
+                                .size(px(14.))
+                                .when(i == selected, |d| d.text_color(tone(INK))),
+                        )
+                        .child(label.clone())
+                        .when(!shortcut.is_empty(), |d| {
+                            d.tooltip(move |w, cx| {
+                                Tooltip::new(format!("{label}   {shortcut}")).build(w, cx)
+                            })
+                        })
+                        .on_mouse_move(
+                            cx.listener(move |v, _, _, cx| v.hover_branch(i, false, None, cx)),
+                        )
+                        .on_click(cx.listener(move |v, _, w, cx| {
+                            cx.stop_propagation();
+                            v.branch_select(i, false, w, cx)
+                        })),
+                );
+            }
+            list = list.child(bar);
+        }
+        for (i, e) in rows.into_iter().enumerate().skip(quick) {
             let group = matches!(e.kind, Kind::Group(_));
             let branch = matches!(e.kind, Kind::Ref(_));
             let current = matches!(&e.kind,Kind::Ref(b) if b==&self.branch);
@@ -582,13 +653,7 @@ impl Ide {
             } else {
                 e.icon
             };
-            let detail = match &e.kind {
-                Kind::Action(A::Git(G::Filter(f))) if f.branch.is_empty() => {
-                    hint(&A::Git(G::Toggle), cx)
-                }
-                Kind::Action(a) => hint(a, cx),
-                _ => e.detail,
-            };
+            let detail = e.detail(cx);
             let reference = if let Kind::Ref(b) = e.kind {
                 Some(b)
             } else {
@@ -653,6 +718,7 @@ impl Ide {
         let prompt = matches!(mode, Picker::BranchPrompt(_) | Picker::NewBranch);
         let head = if title.is_some() { 72. } else { 44. };
         let rows = if prompt { vec![] } else { self.branch_rows(cx) };
+        let quick = quick_count(&rows);
         let limit = (height - 66. - head).min(ROW * 25.);
         let top = y
             .min(
@@ -661,7 +727,7 @@ impl Ide {
                     - (if prompt {
                         0.
                     } else {
-                        (rows.len().max(1) as f32 * ROW).min(limit)
+                        (visual_row(rows.len(), quick).max(1) as f32 * ROW).min(limit)
                     })
                     - 16.,
             )
@@ -748,8 +814,10 @@ impl Ide {
             } else {
                 (left - SUB + 2.).max(8.)
             };
-            let row_y =
-                top + head + ROW * self.selected as f32 + f32::from(self.results_scroll.offset().y);
+            let row_y = top
+                + head
+                + ROW * visual_row(self.selected, quick) as f32
+                + f32::from(self.results_scroll.offset().y);
             let flyout = menu()
                 .w(px(SUB))
                 .child(self.branch_list(items, true, h - 12., cx));
@@ -779,6 +847,48 @@ mod tests {
         }
     }
     #[test]
+    fn compact_actions_share_a_single_row_and_keep_their_commands() {
+        use super::{A, G, Op, quick_count, vertical_step, visual_row};
+        let repo = git::Repo::default();
+        let rows = entries(&repo, &Default::default(), "");
+        assert_eq!(
+            rows.iter().map(|e| e.label.as_str()).collect::<Vec<_>>(),
+            [
+                "Update",
+                "Push",
+                "Fetch",
+                "New Branch…",
+                "New Worktree…",
+                "Stash Changes…",
+                "Apply Latest Stash…"
+            ]
+        );
+        assert!(matches!(
+            rows[0].kind,
+            Kind::Quick(A::Git(G::Run(Op::Pull)))
+        ));
+        assert!(matches!(
+            rows[1].kind,
+            Kind::Quick(A::Git(G::Run(Op::Push)))
+        ));
+        assert!(matches!(
+            rows[2].kind,
+            Kind::Quick(A::Git(G::Execute(Op::Fetch)))
+        ));
+        let quick = quick_count(&rows);
+        assert_eq!(quick, 3);
+        for i in 0..quick {
+            assert_eq!(visual_row(i, quick), 0);
+            assert_eq!(vertical_step(i, rows.len(), quick, true), 3);
+            assert_eq!(vertical_step(i, rows.len(), quick, false), rows.len() - 1);
+        }
+        assert_eq!(visual_row(3, quick), 1);
+        assert_eq!(vertical_step(3, rows.len(), quick, false), 0);
+        let filtered = entries(&repo, &Default::default(), "push");
+        assert_eq!(quick_count(&filtered), 1);
+        assert_eq!(filtered[0].label, "Push");
+    }
+    #[test]
     fn search_reveals_nested_branches_and_keeps_actions_scoped() {
         let repo = git::Repo {
             branch: "main".into(),
@@ -786,14 +896,27 @@ mod tests {
             tags: vec!["v1".into()],
             ..Default::default()
         };
-        let folded = ["Local/ui".into()].into();
+        let mut menu = super::BranchMenu::default();
+        menu.collapse_local();
         let visible = |q| {
-            entries(&repo, &folded, q)
+            entries(&repo, &menu.folded, q)
                 .iter()
                 .any(|e| matches!(&e.kind,Kind::Ref(r) if r=="ui/review"))
         };
         assert!(!visible(""));
         assert!(visible("review"));
+        menu.folded.remove("Local");
+        assert!(
+            entries(&repo, &menu.folded, "")
+                .iter()
+                .any(|e| matches!(&e.kind,Kind::Ref(r) if r=="ui/review"))
+        );
+        menu.folded.insert("Local/ui".into());
+        assert!(
+            !entries(&repo, &menu.folded, "")
+                .iter()
+                .any(|e| matches!(&e.kind,Kind::Ref(r) if r=="ui/review"))
+        );
         for b in ["main", "v1"] {
             assert!(!actions(&repo, b).iter().any(|e| e.label == "Delete…"))
         }

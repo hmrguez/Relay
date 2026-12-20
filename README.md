@@ -75,7 +75,7 @@ Relay prefers the Codex CLI bundled with ChatGPT on macOS and falls back to `cod
 
 ## Git
 
-Click the branch name in the toolbar and type to search branches, tags and actions. Use ↑ and ↓ to select a row. Press → or Return to open a branch menu, then ← or Escape to go back. **Compare** opens the Git log with commits unique to either side. **Show Diff with Working Tree** lists tracked files that differ from the selected ref. Worktrees open at a detached revision and require an absolute path. Branch deletion uses Git’s merged-branch check.
+Click the branch name in the toolbar and type to search branches, tags and actions. **Local** starts collapsed. Search includes its branches. Use ↑ and ↓ to select a row and ← and → to move between **Update**, **Push** and **Fetch**. Press → or Return on a branch to open its menu, then ← or Escape to go back. **Compare** opens the Git log with commits unique to either side. **Show Diff with Working Tree** lists tracked files that differ from the selected ref. Worktrees open at a detached revision and require an absolute path. Branch deletion uses Git’s merged-branch check.
 
 Select a file in **Commit** to review its working copy. The layout button switches between split and unified views. Use the arrows to move between differences and the paired chevrons to expand or collapse unchanged lines. Click a wavy divider to reveal hidden lines. Each revision uses the editor’s syntax highlighter. Open the source file with the arrow button to edit it or use language-server navigation.
 

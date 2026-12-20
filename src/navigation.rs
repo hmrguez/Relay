@@ -374,6 +374,9 @@ impl Ide {
         };
         self.picker_anchor = None;
         self.branches.reset();
+        if mode == Picker::Branches {
+            self.branches.collapse_local();
+        }
         if let Picker::WorkingFiles(base) = &mode {
             self.working_files(base.clone(), cx);
         }
@@ -387,7 +390,6 @@ impl Ide {
                     Picker::BranchActions(_) => "Branch actions…",
                     Picker::Branches => "Search branches and actions…",
                     Picker::WorkingFiles(_) => "Filter changed files…",
-                    Picker::BranchPrompt(ui::branches::Prompt::Revision) => "Tag or commit…",
                     Picker::BranchPrompt(ui::branches::Prompt::Worktree(_)) => {
                         "Absolute path for the new worktree…"
                     }
