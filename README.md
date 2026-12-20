@@ -1,21 +1,23 @@
 # Relay
 
-A single-project macOS editor built in Rust with GPUI. Relay keeps the project tree, editor, agent sessions, terminal, and database console in one window.
+Relay is a native macOS IDE for prompting coding agents and reviewing their changes. Each window brings a local project, agent sessions, Git, code, a shell and data tools together.
 
 ## First session
 
 1. Open `dist/Relay.app` and press **⌘O** to select a project. Relay remembers your last folder and recent files. If macOS holds the window at “Opening…”, use **⌘O** and select that folder again.
-2. Open a file from the tree or press **⇧⌘O** and type part of a path.
+2. Relay opens Agent Sessions with **New session** and **Review changes** when there is no recent file. Otherwise it restores the latest available file. Use **⌘1** for the project tree or **⇧⌘O** to search by path.
 3. Press **⌥⇧Return** and select Codex or Claude Code. The terminal starts in the project directory with your existing CLI configuration. Complete any sign-in or trust prompt there.
 4. Press **⌘\\** to put the last editor and session side by side. Use the **+** button in the session header to paste the current file path and line into the prompt. Review it before pressing Return.
-5. Press **⌘2** to switch sessions. Right-click a session to rename, pin, archive, or stop its terminal. The sliders show archived sessions. Green icons indicate a running process.
-6. **Review Code** opens the Commit tool window and the first changed file. Click another file to compare it with HEAD, including untracked files. Changes belong to the shared working directory. Every running session uses the same checkout.
+5. Press **⌘2** to switch sessions. Right-click a session to rename, pin, archive, or stop its terminal. Use **Archived** for older sessions. Green icons indicate a running process.
+6. **Review changes** (⇧⌘R) opens the Commit tool window and the first changed file. Click another file to compare it with HEAD, including untracked files. Changes belong to the shared working directory. Every running session uses the same checkout.
 
 ## Keyboard navigation
 
 | Shortcut | Action |
 | --- | --- |
-| ⌘1 / ⌘2 | Toggle Project or Agent Sessions |
+| ⌘, | Settings |
+| ⌘1 / ⌘2 / ⌘3 | Toggle Project, Agent Sessions or Data |
+| ⇧⌘R | Review changes |
 | Double Shift, ⇧⌘O or ⌘P | Search files by path |
 | ⌘E | Recent files |
 | ⌘F / ⇧⌘F | Find in the editor or across files |
@@ -35,7 +37,17 @@ A single-project macOS editor built in Rust with GPUI. Relay keeps the project t
 | ⌃Return | Add a data source while Database is open |
 | ⌘Return | Commit checked files from the message field or run the SQL console |
 
-Use arrows and Return in the Project tree and search results. Escape returns focus to the editor. Drag the dividers to resize the sidebar and bottom terminal.
+Use arrows and Return in the Project tree and search results. Escape returns focus to the editor. Hover over toolbar icons for their names and current shortcuts.
+
+## Layout and settings
+
+Drag a gap between panels to resize them. Double-click the divider to restore its default. Relay saves pane dimensions per project, including SQL results, Git sections and the agent split. When space gets tight, the agent moves below the file or diff.
+
+Open **Settings** with **⌘,** or the gear in the toolbar. Search by option, command or color name. **⌘Return** saves your preferences across projects. Cancel or Escape discards the preview.
+
+- **General** controls the startup shell, Double Shift and reduced motion. The shell opens on demand by default.
+- **Appearance** offers Graphite, Dusk, Grove and Paper. Choosing a preset clears custom colors in the draft. Select a color to edit its hex value or move the hue, saturation and lightness sliders. The code preview reflects changes as you edit. Click a suggested hue to apply it or Reset to restore that color. Terminal settings cover the foreground, background and 16 ANSI colors. Programs can still request explicit RGB or extended terminal colors.
+- **Shortcuts** lets you select a command and press a new combination. Delete clears the binding and Escape stops recording. Duplicate combinations are flagged, except for the context-specific SQL and commit actions. Common text editing combinations are reserved. Use the undo icon for a single binding or **Reset all** for the default keymap.
 
 ## Editing and language services
 
@@ -59,21 +71,21 @@ Checkboxes select whole files. The plus or minus control on hover stages or unst
 
 ## Database
 
-Use the cylinder on the right, then **+**. Data sources are saved per project. Removing a connection leaves the underlying data in place.
+Press **⌘3** or click the cylinder in the toolbar, then click **+** in Data. Data sources are saved per project. Removing a connection leaves the underlying data in place.
 
 ### PostgreSQL
 
-Requires `psql` with CSV support. Set the host, port, user, database and SSL mode. Passwords entered in the form last for this Relay session. Leave the password blank for libpq authentication such as `~/.pgpass`. Test the connection before saving. Expand a schema, click a table to preview 200 rows, or click **Columns** to inspect its definition. Refresh the tree after DDL.
+Requires `psql` with CSV support. Set the host, port, user, database and SSL mode. Passwords entered in the form last for this Relay session. Leave the password blank for libpq authentication such as `~/.pgpass`. Test the connection before saving. Expand a schema, click a table to preview 200 rows, or click the **Columns** icon at the end of its row to inspect the definition. Refresh the tree after DDL.
 
 Run one SQL statement at a time. Each run starts a separate psql process with a 30-second statement timeout. Use a read-only database role to enforce access restrictions. The UI starts with PostgreSQL's read-only transaction default, which SQL can override. The grid displays at most 500 rows after the command finishes. Use LIMIT for large results. SQL is passed as a command argument, so keep secrets out of queries.
 
 ### S3 and compatible storage
 
-Requires AWS CLI v2. Enter a bucket, region, optional prefix (include the trailing slash for folders), and an AWS profile configured locally. Leave the endpoint blank for AWS or set your provider's endpoint URL. The default CLI credential chain applies when the profile is blank. Browse prefixes and click an object to download it to a new file. The upload button sends a single file to the current prefix after confirmation. An upload can replace an object of the same name. The browser requests 500 keys at a time.
+Requires AWS CLI v2. Enter a bucket, region, optional prefix (include the trailing slash for folders), and an AWS profile configured locally. Leave the endpoint blank for AWS or set your provider's endpoint URL. The default CLI credential chain applies when the profile is blank. Open the bucket to browse folders. Use the folder tree or the up arrow to change prefixes. Click the copy icon for an S3 URI or the object row to download it to a new file. The upload button sends a single file to the current prefix after confirmation. An upload can replace an object of the same name. The browser requests 500 keys at a time.
 
 ### SQLite
 
-Click the database cylinder on the right. Open an existing SQLite file or create one. Click a table or view to preview 200 rows. Run one SQL statement at a time. Connections start read-only. Click **Read-only** to explicitly enable writes. Successful writes commit immediately. A result grid shows at most 500 rows, with 2,048 characters per text cell. Click a row to copy its displayed cells as tab-separated text. Disconnecting leaves the database file in place.
+Open Data with **⌘3**. Open an existing SQLite file or create one. Click a table or view to preview 200 rows. Run one SQL statement at a time. Connections start read-only. Click **Read-only** to explicitly enable writes. Successful writes commit immediately. A result grid shows at most 500 rows, with 2,048 characters per text cell. Click a row to copy its displayed cells as tab-separated text. Disconnecting leaves the database file in place.
 
 ## Development
 
