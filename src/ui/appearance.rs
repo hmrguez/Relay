@@ -1,4 +1,4 @@
-use super::options::{control, title};
+use super::options::{control, scrolling, title};
 use super::*;
 use gpui_component::slider::{Slider, SliderEvent, SliderState};
 use palette::{ALL, PRESETS, harmony, hex, pack, parse, value};
@@ -151,8 +151,8 @@ impl Ide {
             ))
             .flex_1()
             .gap(px(1.))
-            .overflow_y_scroll()
-            .p(px(7.));
+            .p(px(7.))
+            .pr(px(12.));
         for &k in ALL.iter().filter(|k| k.group() == selected.group()) {
             list = list.child(
                 control(("token", k as usize), cx, move |v, w, cx| {
@@ -182,7 +182,7 @@ impl Ide {
             .rounded(px(11.))
             .border_1()
             .border_color(tone(EDGE))
-            .child(list)
+            .child(scrolling(list, &self.options.color_scroll))
     }
     fn color_controls(&self, cx: &Cx) -> Div {
         let e = &self.options.color;
@@ -321,6 +321,7 @@ impl Ide {
     }
     pub(super) fn appearance(&self, height: f32, cx: &Cx) -> Div {
         let key = self.options.color.selected;
+        let extra = matches!(key.group(), "Terminal" | "Git" | "File icons");
         let preview = col()
             .flex_none()
             .rounded(px(10.))
@@ -342,7 +343,9 @@ impl Ide {
             )
             .child(
                 div()
-                    .h(px((height - 590.).clamp(78., 164.)))
+                    .h(px(
+                        (height - if extra { 639. } else { 589. }).clamp(78., 164.)
+                    ))
                     .pt(px(6.))
                     .child(
                         code(&self.options.color.sample)
@@ -350,13 +353,12 @@ impl Ide {
                             .line_height(px(21.)),
                     ),
             );
-        col().flex_1().child(
+        scrolling(
             col()
                 .id("appearance")
                 .flex_1()
-                .overflow_y_scroll()
                 .gap(px(if height < 670. { 9. } else { 14. }))
-                .pr(px(6.))
+                .pr(px(12.))
                 .child(
                     row()
                         .flex_none()
@@ -447,6 +449,7 @@ impl Ide {
                         .child(self.color_list(cx))
                         .child(self.color_controls(cx)),
                 ),
+            &self.options.appearance_scroll,
         )
     }
 }

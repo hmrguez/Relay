@@ -1,4 +1,51 @@
 use super::*;
+use gpui_component::scroll::{Scrollbar, ScrollbarShow};
+
+pub(super) fn scrolling(list: Stateful<Div>, handle: &ScrollHandle) -> Div {
+    col()
+        .relative()
+        .flex_1()
+        .child(list.track_scroll(handle).overflow_y_scroll())
+        .child(Scrollbar::vertical(handle).scrollbar_show(ScrollbarShow::Always))
+}
+
+#[derive(Clone, Copy)]
+enum Target {
+    Page(Section),
+    Color(Token),
+    Key(&'static str),
+}
+
+fn search_index(query: &str) -> Vec<(&'static str, Target)> {
+    let names = [
+        ("General", Section::General),
+        ("Terminal on startup", Section::General),
+        ("Double Shift", Section::General),
+        ("Reduce motion", Section::General),
+        ("Appearance", Section::Appearance),
+        ("Keyboard shortcuts", Section::Keys),
+    ];
+    let matches = |s: &str| s.to_lowercase().contains(query);
+    names
+        .into_iter()
+        .filter(|(name, _)| matches(name))
+        .map(|(name, section)| (name, Target::Page(section)))
+        .chain(
+            palette::ALL
+                .iter()
+                .copied()
+                .filter(|k| matches(k.name()) || matches(k.group()))
+                .map(|k| (k.name(), Target::Color(k))),
+        )
+        .chain(
+            SHORTCUTS
+                .iter()
+                .filter(|s| matches(s.name) || matches(s.group))
+                .map(|s| (s.name, Target::Key(s.name))),
+        )
+        .collect()
+}
+
 use preferences::{SHORTCUTS, Section, display};
 
 pub(super) fn control(
@@ -106,12 +153,7 @@ impl Ide {
     fn shortcuts(&self, cx: &Cx) -> Div {
         let o = &self.options;
         let q = o.search.read(cx).value().trim().to_lowercase();
-        let mut list = col()
-            .id("bindings")
-            .flex_1()
-            .overflow_y_scroll()
-            .gap(px(10.))
-            .pr(px(6.));
+        let mut list = col().id("bindings").flex_1().gap(px(10.)).pr(px(12.));
         let mut last = "";
         let mut items = group();
         for (i, s) in SHORTCUTS.iter().enumerate() {
@@ -224,78 +266,174 @@ impl Ide {
                         ),
                     ),
             )
-            .child(list)
+            .child(scrolling(list, &o.key_scroll))
     }
     pub(super) fn options_view(&self, w: &Window, cx: &Cx) -> Div {
         let o = &self.options;
         let width = (f32::from(w.viewport_size().width) - 44.).min(1020.);
-        let height = (f32::from(w.viewport_size().height) - 80.).min(802.);
-        let mut nav = col()
+        let height = (f32::from(w.viewport_size().height) - 68.).min(802.);
+        let sidebar = col()
             .w(px(width * 0.23))
             .h_full()
             .bg(tone(BG))
             .rounded_l(px(12.))
             .px(px(15.))
-            .pt(px(45.))
+            .pt(px(if height < 560. { 25. } else { 40. }))
             .border_r_1()
             .border_color(tone(LINE))
-            .child(dim("Preferences").text_size(px(12.)).ml(px(10.)).mb(px(8.)));
-        for (section, label, n) in [
-            (Section::General, "General", "settings-2"),
-            (Section::Appearance, "Appearance", "palette"),
-            (Section::Keys, "Shortcuts", "keyboard"),
-        ] {
-            nav = nav.child(
-                control(label, cx, move |v, w, _| {
-                    v.options.recording = None;
-                    v.options.message.clear();
-                    v.options.section = section;
-                    w.focus(&v.options.focus)
-                })
-                .h(px(30.))
-                .px(px(10.))
-                .gap(px(9.))
-                .when(section == o.section, |d| d.bg(tone(HOVER)))
-                .text_color(tone(if section == o.section { INK } else { MUTED }))
-                .child(icon(n))
-                .child(label),
-            )
-        }
-        if o.section == Section::Appearance {
+            .child(
+                row()
+                    .flex_none()
+                    .h(px(30.))
+                    .rounded_full()
+                    .bg(tone(MENU))
+                    .border_1()
+                    .border_color(tone(EDGE))
+                    .gap(px(7.))
+                    .px(px(10.))
+                    .mb(px(16.))
+                    .child(icon("search").size(px(14.)))
+                    .child(
+                        div().flex_1().child(
+                            Input::new(&o.index)
+                                .appearance(false)
+                                .p_0()
+                                .bordered(false)
+                                .text_size(px(13.)),
+                        ),
+                    )
+                    .when(!o.index.read(cx).value().is_empty(), |d| {
+                        d.child(
+                            control("clear-index", cx, |v, w, cx| {
+                                v.options.index.update(cx, |f, cx| f.set_value("", w, cx));
+                            })
+                            .child(icon("close").size(px(13.))),
+                        )
+                    }),
+            );
+        let q = o.index.read(cx).value().trim().to_lowercase();
+        let mut nav = col().id("options-index").flex_1().pb(px(12.));
+        if q.is_empty() {
             nav = nav.child(
                 div()
-                    .text_size(px(12.))
+                    .child("Preferences")
                     .text_color(tone(MUTED))
+                    .text_size(px(12.))
                     .ml(px(10.))
-                    .mt(px(24.))
-                    .mb(px(8.))
-                    .child("Colors"),
+                    .mb(px(8.)),
             );
-            for (key, n) in [
-                (ACCENT, "layout-dashboard"),
-                (EDITOR, "file"),
-                (KEYWORD, "frame"),
-                (ADDED, "branch"),
-                (REACT, "folder"),
-                (TERM_BG, "square-terminal"),
+            for (section, label, n) in [
+                (Section::General, "General", "settings-2"),
+                (Section::Appearance, "Appearance", "palette"),
+                (Section::Keys, "Shortcuts", "keyboard"),
             ] {
-                let selected = o.color.selected.group() == key.group();
                 nav = nav.child(
-                    control(key.group(), cx, move |v, w, cx| {
-                        v.options.color.selected = key;
-                        v.options.color.sync(w, cx);
+                    control(label, cx, move |v, w, _| {
+                        v.options.recording = None;
+                        v.options.message.clear();
+                        v.options.section = section;
                         w.focus(&v.options.focus)
                     })
                     .h(px(30.))
                     .px(px(10.))
                     .gap(px(9.))
-                    .when(selected, |d| d.bg(tone(HOVER)))
-                    .text_color(tone(if selected { INK } else { MUTED }))
+                    .when(section == o.section, |d| d.bg(tone(HOVER)))
+                    .text_color(tone(if section == o.section { INK } else { MUTED }))
                     .child(icon(n))
-                    .child(key.group()),
+                    .child(label),
                 )
             }
+            if o.section == Section::Appearance {
+                nav = nav.child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(tone(MUTED))
+                        .ml(px(10.))
+                        .mt(px(24.))
+                        .mb(px(8.))
+                        .child("Colors"),
+                );
+                for (key, n) in [
+                    (ACCENT, "layout-dashboard"),
+                    (EDITOR, "file"),
+                    (KEYWORD, "frame"),
+                    (ADDED, "branch"),
+                    (REACT, "folder"),
+                    (TERM_BG, "square-terminal"),
+                ] {
+                    let selected = o.color.selected.group() == key.group();
+                    nav = nav.child(
+                        control(key.group(), cx, move |v, w, cx| {
+                            v.options.color_scroll.scroll_to_item(0);
+                            v.options.color.selected = key;
+                            v.options.color.sync(w, cx);
+                            w.focus(&v.options.focus)
+                        })
+                        .h(px(30.))
+                        .px(px(10.))
+                        .gap(px(9.))
+                        .when(selected, |d| d.bg(tone(HOVER)))
+                        .text_color(tone(if selected { INK } else { MUTED }))
+                        .child(icon(n))
+                        .child(key.group()),
+                    )
+                }
+            }
+        } else {
+            let hits = search_index(&q);
+            if hits.is_empty() {
+                nav = nav.child(
+                    div()
+                        .child("No matching settings")
+                        .text_color(tone(MUTED))
+                        .whitespace_normal()
+                        .ml(px(8.)),
+                );
+            }
+            for (i, (label, target)) in hits.into_iter().enumerate() {
+                let symbol = match target {
+                    Target::Page(_) => icon("settings-2"),
+                    Target::Color(k) => icon("palette").text_color(tone(k)),
+                    Target::Key(_) => icon("keyboard"),
+                };
+                nav = nav.child(
+                    control(("setting", i), cx, move |v, w, cx| {
+                        let opts = &mut v.options;
+                        opts.recording = None;
+                        opts.message.clear();
+                        opts.index.update(cx, |f, cx| f.set_value("", w, cx));
+                        opts.section = match target {
+                            Target::Page(s) => s,
+                            Target::Color(k) => {
+                                opts.color.selected = k;
+                                opts.color.sync(w, cx);
+                                let row = palette::ALL
+                                    .iter()
+                                    .filter(|c| c.group() == k.group())
+                                    .position(|c| *c == k)
+                                    .unwrap_or_default();
+                                opts.color_scroll.scroll_to_item(row);
+                                opts.appearance_scroll.scroll_to_item(3);
+                                Section::Appearance
+                            }
+                            Target::Key(name) => {
+                                opts.search.update(cx, |f, cx| f.set_value(name, w, cx));
+                                Section::Keys
+                            }
+                        };
+                        w.focus(&opts.focus);
+                    })
+                    .h(px(30.))
+                    .flex_none()
+                    .gap(px(8.))
+                    .px(px(8.))
+                    .child(symbol)
+                    .child(div().truncate().child(label))
+                    .tooltip(move |w, cx| Tooltip::new(label).build(w, cx)),
+                );
+            }
         }
+        let nav = sidebar.child(scrolling(nav, &o.index_scroll));
         let content = match o.section {
             Section::Appearance => self.appearance(height, cx),
             Section::General => self.general(cx),
@@ -305,7 +443,7 @@ impl Ide {
             .h_full()
             .flex_1()
             .px(px(if width > 900. { 54. } else { 25. }))
-            .pt(px(if height < 670. { 32. } else { 48. }))
+            .pt(px(if height < 790. { 32. } else { 48. }))
             .child(content)
             .child(
                 row()
@@ -363,5 +501,21 @@ impl Ide {
                 .child(icon("close")),
             );
         backdrop().child(appear(cx, "preferences", dialog))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::search_index;
+    #[test]
+    fn search_includes_individual_colors_commands_and_options() {
+        for (query, label) in [
+            ("keyw", "Keywords"),
+            ("syntax", "Functions"),
+            ("motion", "Reduce motion"),
+            ("sql", "Run SQL query"),
+        ] {
+            assert!(search_index(query).iter().any(|(name, _)| *name == label));
+        }
     }
 }

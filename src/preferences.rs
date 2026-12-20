@@ -208,6 +208,11 @@ pub struct Options {
     pub section: Section,
     pub recording: Option<usize>,
     pub message: String,
+    pub index: Field,
+    pub index_scroll: ScrollHandle,
+    pub color_scroll: ScrollHandle,
+    pub key_scroll: ScrollHandle,
+    pub appearance_scroll: ScrollHandle,
     pub search: Field,
     pub focus: FocusHandle,
     pub open: bool,
@@ -215,14 +220,28 @@ pub struct Options {
 impl Options {
     pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
         let search = cx.new(|cx| InputState::new(w, cx).placeholder("Search shortcuts…"));
-        cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify())
-            .detach();
+        let index = cx.new(|cx| InputState::new(w, cx).placeholder("Search…"));
+        cx.subscribe(&index, |v, _, _: &InputEvent, cx| {
+            v.options.index_scroll.scroll_to_item(0);
+            cx.notify()
+        })
+        .detach();
+        cx.subscribe(&search, |v, _, _: &InputEvent, cx| {
+            v.options.key_scroll.scroll_to_item(0);
+            cx.notify()
+        })
+        .detach();
         Self {
             color: ui::appearance::ColorEditor::new(w, cx),
             draft: cx.global::<Preferences>().clone(),
             section: Section::General,
             recording: None,
             message: String::new(),
+            index,
+            index_scroll: ScrollHandle::new(),
+            color_scroll: ScrollHandle::new(),
+            key_scroll: ScrollHandle::new(),
+            appearance_scroll: ScrollHandle::new(),
             search,
             focus: cx.focus_handle(),
             open: false,
@@ -241,6 +260,9 @@ impl Options {
 impl Ide {
     pub fn options_open(&mut self, w: &mut Window, cx: &mut Cx) {
         self.options.open = true;
+        self.options
+            .index
+            .update(cx, |v, cx| v.set_value("", w, cx));
         self.options.color.sync(w, cx);
         self.options.draft = cx.global::<Preferences>().clone();
         self.options
