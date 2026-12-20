@@ -154,7 +154,8 @@ impl Ide {
                         A::Run(RunAction::Edit(_) | RunAction::EditSelected) => {
                             d.child(icon("compose"))
                         }
-                        A::Run(_) | A::Pick(Picker::Runs) => d.child(icon("play")),
+                        A::Pick(Picker::Runs) => d.child(icon("settings-2")),
+                        A::Run(_) => d.child(icon("play")),
                         A::Refresh => d.child(icon("refresh")),
                         A::Pick(Picker::Branches) | A::Git(_) => d.child(icon("branch")),
                         A::Editor(EditorAction::Find) | A::Pick(_) => d.child(icon("search")),
