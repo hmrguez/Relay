@@ -58,6 +58,9 @@ impl Ide {
             s.set_placeholder(
                 match mode {
                     Picker::Runs => "Choose run configuration…",
+                    Picker::Line => "42 or 42:8",
+                    Picker::Files => "File name or path…",
+                    Picker::Text => "Search project text…",
                     Picker::Agents => "Choose agent…",
                     Picker::FileActions => "Editor actions…",
                     Picker::Session(_) => "Session actions…",
@@ -79,6 +82,7 @@ impl Ide {
             s.focus(w, cx)
         });
         self.picker.hits.clear();
+        self.picker.searching = false;
         self.picker.search_id += 1;
         self.picker.results_scroll = ScrollHandle::new();
         self.picker.selected = 0;
@@ -93,8 +97,14 @@ impl Ide {
         self.picker.search_id += 1;
         let id = self.picker.search_id;
         let q = self.picker.filter.read(cx).value().to_string();
-        let paths = self.files.paths.clone();
+
         self.picker.hits.clear();
+        self.picker.searching = false;
+        if q.is_empty() {
+            return;
+        }
+        self.picker.searching = true;
+        let paths = self.files.paths.clone();
         cx.spawn(async move |weak, cx| {
             Timer::after(Duration::from_millis(180)).await;
             if weak
@@ -107,6 +117,7 @@ impl Ide {
                     .await;
                 let _ = weak.update(cx, |v, cx| {
                     if v.picker.search_id == id {
+                        v.picker.searching = false;
                         v.picker.hits = hits;
                         cx.notify()
                     }

@@ -198,17 +198,17 @@ impl Ide {
             ],
             Picker::Sources => vec![
                 choice(
-                    "PostgreSQL",
-                    "Data Source",
+                    "Connect to PostgreSQL…",
+                    "",
                     Data(SourceAction::Form(sources::Kind::Postgres, None)),
                 ),
                 choice(
-                    "Amazon S3",
-                    "S3-compatible",
+                    "Connect to Amazon S3…",
+                    "",
                     Data(SourceAction::Form(sources::Kind::S3, None)),
                 ),
-                choice("SQLite…", "Open File", Sql(DatabaseAction::Connect)),
-                choice("New SQLite Database…", "", Sql(DatabaseAction::Create)),
+                choice("Open SQLite file…", "", Sql(DatabaseAction::Connect)),
+                choice("Create SQLite database…", "", Sql(DatabaseAction::Create)),
             ],
             Picker::GitRevision(_) | Picker::Messages | Picker::GitFilter(_) => {
                 self.git_choices(mode)

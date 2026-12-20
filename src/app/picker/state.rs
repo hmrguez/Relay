@@ -7,6 +7,7 @@ pub(in crate::app) struct PickerState {
     pub(in crate::app) selected: usize,
     pub(in crate::app) results_scroll: ScrollHandle,
     pub(in crate::app) hits: Vec<(PathBuf, usize, String)>,
+    pub(in crate::app) searching: bool,
     pub(in crate::app) search_id: u64,
 }
 impl PickerState {
@@ -32,6 +33,7 @@ impl PickerState {
             selected: 0,
             results_scroll: ScrollHandle::new(),
             hits: vec![],
+            searching: false,
             search_id: 0,
         }
     }

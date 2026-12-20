@@ -3,7 +3,7 @@ impl Ide {
     pub(in crate::app::ui) fn overlay(&self, mode: &Picker, w: &Window, cx: &Cx) -> Div {
         let title = match mode {
             Picker::Runs => return self.run_picker(w, cx),
-            Picker::Files => "Search Everywhere",
+            Picker::Files => "Go to File",
             Picker::FileActions => "Editor Actions",
             Picker::Recent => "Recent Files",
             Picker::Line => "Go to Line or Column",
@@ -37,6 +37,10 @@ impl Ide {
                 | Picker::GitRevision(_)
         );
         let long = choices.len() > rows;
+        let direct = matches!(mode, Picker::NewFile | Picker::Line | Picker::Name(_));
+        let empty_search =
+            matches!(mode, Picker::Text) && self.picker.filter.read(cx).value().is_empty();
+        let show_results = !direct && !empty_search;
         let popup = col()
             .w(px(if compact { 284. } else { 590. }))
             .rounded(px(12.))
@@ -60,10 +64,15 @@ impl Ide {
                     .px(px(12.))
                     .gap(px(8.))
                     .h(px(38.))
-                    .border_b_1()
+                    .when(show_results, |d| d.border_b_1())
                     .border_color(tone(EDGE))
                     .when(!compact, |d| d.bg(tone(RAISED)))
-                    .child(icon("search"))
+                    .child(icon(match mode {
+                        Picker::Line => "target",
+                        Picker::NewFile => "plus",
+                        Picker::Name(_) => "compose",
+                        _ => "search",
+                    }))
                     .child(
                         div().flex_1().child(
                             Input::new(&self.picker.filter)
@@ -82,13 +91,15 @@ impl Ide {
             .overflow_y_scroll()
             .max_h(px(rows as f32 * 33.))
             .mt(px(5.));
-        if choices.is_empty()
-            && !matches!(
-                mode,
-                Picker::NewFile | Picker::Line | Picker::Name(_) | Picker::Text
-            )
-        {
-            results = results.child(dim("No matches").p(px(12.)));
+        if choices.is_empty() && show_results {
+            results = results.child(
+                dim(if self.picker.searching {
+                    "Searching…"
+                } else {
+                    "No matches"
+                })
+                .p(px(12.)),
+            );
         }
         for (i, (label, hint, a)) in choices.into_iter().enumerate() {
             results = results.child(
@@ -136,6 +147,11 @@ impl Ide {
                         A::Terminal(ShellAction::Toggle) | A::Terminal(ShellAction::New) => {
                             d.child(icon("square-terminal"))
                         }
+                        A::Run(RunAction::Stop | RunAction::StopTab(_)) => d.child(icon("stop")),
+                        A::Run(RunAction::New) => d.child(icon("plus")),
+                        A::Run(RunAction::Edit(_) | RunAction::EditSelected) => {
+                            d.child(icon("compose"))
+                        }
                         A::Run(_) | A::Pick(Picker::Runs) => d.child(icon("play")),
                         A::Refresh => d.child(icon("refresh")),
                         A::Pick(Picker::Branches) | A::Git(_) => d.child(icon("branch")),
@@ -150,14 +166,16 @@ impl Ide {
             )
         }
         let popup = popup
-            .child(col().relative().child(results).when(long, |d| {
-                use gpui_component::scroll::{Scrollbar, ScrollbarShow};
-                d.child(
-                    Scrollbar::vertical(&self.picker.results_scroll)
-                        .scrollbar_show(ScrollbarShow::Always),
-                )
-            }))
-            .pb(px(6.))
+            .when(show_results, |d| {
+                d.child(col().relative().child(results).when(long, |d| {
+                    use gpui_component::scroll::{Scrollbar, ScrollbarShow};
+                    d.child(
+                        Scrollbar::vertical(&self.picker.results_scroll)
+                            .scrollbar_show(ScrollbarShow::Always),
+                    )
+                }))
+                .pb(px(6.))
+            })
             .on_mouse_down_out(cx.listener(|v, _, w, cx| {
                 v.picker.mode = None;
                 v.focus_page(w, cx);
