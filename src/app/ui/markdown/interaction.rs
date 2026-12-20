@@ -86,6 +86,47 @@ fn edits_update_the_markdown_buffer(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui::test]
+fn partially_visible_heading_remains_clickable_after_scrolling(cx: &mut TestAppContext) {
+    use gpui::{ScrollDelta, ScrollWheelEvent, point, px, size};
+
+    cx.update(gpui_component::init);
+    for compact in [false, true] {
+        let mut document = None;
+        let (_root, cx) = cx.add_window_view(|w, cx| {
+            let source = format!("# Plan\n\n{}", "Next\n\n".repeat(20));
+            let raw = code_input("markdown", source.into(), w, cx);
+            let doc = Markdown::new(raw, cx);
+            doc.read(cx).compact.set(compact);
+            document = Some(doc.clone());
+            gpui_component::Root::new(doc, w, cx)
+        });
+        let doc = document.unwrap();
+        cx.simulate_resize(size(px(if compact { 400. } else { 680. }), px(480.)));
+        cx.run_until_parked();
+
+        // Leave the bottom 12 pixels of the heading in the viewport.
+        let heading = cx.debug_bounds("read-0").unwrap();
+        let next = cx.debug_bounds("read-1").unwrap();
+        let delta = px(12.) - heading.bottom();
+        cx.simulate_mouse_move(heading.center(), None, Modifiers::default());
+        cx.simulate_event(ScrollWheelEvent {
+            position: heading.center(),
+            delta: ScrollDelta::Pixels(point(px(0.), delta)),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("read-1").unwrap().top(), next.top() + delta);
+
+        let target = point(heading.center().x, px(6.));
+        cx.simulate_mouse_move(target, None, Modifiers::default());
+        cx.simulate_click(target, Modifiers::default());
+        cx.run_until_parked();
+        let edited = cx.update(|_, cx| doc.read(cx).editing.as_ref().map(|edit| edit.index));
+        assert_eq!(edited, Some(0), "compact={compact}");
+    }
+}
+
 #[test]
 fn unicode_edits_stay_on_character_boundaries() {
     for (old, new) in [

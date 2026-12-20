@@ -27,12 +27,7 @@ impl Render for Markdown {
         div()
             .size_full()
             .relative()
-            .child(
-                list(self.list.clone(), render)
-                    .size_full()
-                    .pt(px(if self.compact.get() { 20. } else { 44. }))
-                    .pb(px(120.)),
-            )
+            .child(list(self.list.clone(), render).size_full().pb(px(120.)))
             .vertical_scrollbar(&self.list)
     }
 }
@@ -41,6 +36,10 @@ impl Markdown {
     fn block(&self, i: usize, w: &mut Window, cx: &mut ContextMd) -> Div {
         let shell = row()
             .w_full()
+            // GPUI uses item heights alone to decide when a block has scrolled out.
+            .when(i == 0, |row| {
+                row.pt(px(if self.compact.get() { 20. } else { 44. }))
+            })
             .justify_center()
             .whitespace_normal()
             .text_size(px(16.))
