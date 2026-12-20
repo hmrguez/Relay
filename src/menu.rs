@@ -55,6 +55,7 @@ pub fn install(cx: &mut App) {
                 item("Database"),
                 item("Terminal"),
                 item("Split Editor and Session"),
+                item("Maximize or Restore Pane"),
             ],
         ),
         menu(
@@ -124,6 +125,7 @@ impl Ide {
             "Database" => Db,
             "Terminal" => Shell,
             "Split Editor and Session" => Split,
+            "Maximize or Restore Pane" => Maximize,
             "Back" => Back,
             "Forward" => Forward,
             "Go to File…" => Pick(Picker::Files),

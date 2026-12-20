@@ -59,6 +59,7 @@ shortcuts! {
     "Workspace" => [
         actions:"Find action", A::Pick(Picker::Actions),"cmd-shift-a";
         preferences:"Settings",A::Preferences,"cmd-,";
+        maximize:"Maximize or restore focused pane",A::Maximize,"cmd-shift-m";
         cycle:"Focus next pane",A::CycleFocus(false),"f6";
         reverse_cycle:"Focus previous pane",A::CycleFocus(true),"shift-f6";
         project:"Open project",A::Project,"cmd-o";

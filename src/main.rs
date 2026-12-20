@@ -75,6 +75,7 @@ enum Picker {
 enum CommandId {
     Preferences,
     CycleFocus(bool),
+    Maximize,
     Find,
     Data(D),
     Git(G),
@@ -167,6 +168,10 @@ struct Ide {
     shell: usize,
     show_shell: bool,
     exits: ui::layout::Exits,
+    zoom: Option<ui::layout::Area>,
+    last_area: ui::layout::Area,
+    shell_focus: FocusHandle,
+    split_focus: FocusHandle,
     drag: Option<ui::layout::Drag>,
     docs: ui::docs::Documentation,
     editor_origin: Point<Pixels>,
@@ -257,6 +262,10 @@ impl Ide {
             shell: 0,
             show_shell: false,
             exits: Default::default(),
+            zoom: None,
+            last_area: ui::layout::Area::Workspace,
+            shell_focus: cx.focus_handle(),
+            split_focus: cx.focus_handle(),
             drag: None,
             docs: Default::default(),
             editor_origin: Default::default(),
@@ -341,6 +350,8 @@ impl Ide {
     }
     fn load(&mut self, root: PathBuf, w: &mut Window, cx: &mut Cx) {
         self.exits = Default::default();
+        self.zoom = None;
+        self.last_area = ui::layout::Area::Workspace;
         self.docs.dismiss(cx);
         self.load_id += 1;
         self.root = root;

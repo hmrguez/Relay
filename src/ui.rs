@@ -63,6 +63,7 @@ impl AssetSource for Assets {
             "icons/unified.svg" => {
                 r#"<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8h10M7 12h10M7 16h6"/>"#
             }
+            "icons/restore-pane.svg" => r#"<path d="M9 3v6H3M15 3v6h6M3 15h6v6M21 15h-6v6"/>"#,
             "icons/split.svg" => {
                 r#"<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 4v16"/>"#
             }
@@ -339,6 +340,12 @@ impl Ide {
                     .justify_end()
                     .gap(px(3.))
                     .child(drag())
+                    .when(self.zoom.is_some(), |d| {
+                        d.child(
+                            tool("restore-pane", "Restore Panes", A::Maximize, cx)
+                                .text_color(tone(LINK)),
+                        )
+                    })
                     .child(tool("search", "Go to File", A::Pick(Picker::Files), cx))
                     .child(tool(
                         "ellipsis",
@@ -935,6 +942,7 @@ impl Ide {
             .child(tool("minus", "Hide Terminal", A::Shell, cx));
         let t = self.shells[self.shell].clone();
         panel()
+            .track_focus(&self.shell_focus)
             .h(px(height))
             .flex_none()
             .child(header)

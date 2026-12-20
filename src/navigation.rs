@@ -46,7 +46,38 @@ impl Ide {
             self.focus_page(w, cx)
         }
         use CommandId::*;
+        if matches!(
+            a,
+            Panel(_)
+                | Db
+                | Shell
+                | Split
+                | Reveal
+                | Review
+                | CycleFocus(_)
+                | Git(G::Toggle | G::Filter(_) | G::CommitFile | G::History(_))
+        ) || self
+            .zoom
+            .is_some_and(|area| area != ui::layout::Area::Workspace)
+            && matches!(
+                a,
+                Open(..)
+                    | Usage(..)
+                    | Session(_)
+                    | New(_)
+                    | Back
+                    | Forward
+                    | Close
+                    | Database(_)
+                    | Table(_)
+                    | Data(D::Open(_) | D::Folder(_) | D::Preview(_) | D::Console)
+                    | Git(G::Diff(..))
+            )
+        {
+            self.zoom = None;
+        }
         match a {
+            Maximize => self.toggle_maximized(w, cx),
             Preferences => self.options_open(w, cx),
             CycleFocus(reverse) => self.cycle_focus(reverse, w, cx),
             Find => w.dispatch_action(Box::new(gpui_component::input::Search), cx),
@@ -145,6 +176,7 @@ impl Ide {
                     self.focus_page(w, cx)
                 }
                 if self.panel == crate::Panel::Agents {
+                    w.focus(&self.sidebar_focus);
                     self.scan_chats(cx)
                 }
             }
@@ -310,7 +342,11 @@ impl Ide {
             }
             Db => {
                 self.show_db = !self.show_db;
-                self.focus_page(w, cx);
+                if self.show_db {
+                    w.focus(&self.data_focus)
+                } else {
+                    self.focus_page(w, cx)
+                }
             }
             Database(path) => {
                 self.connect(path, cx);
@@ -799,7 +835,7 @@ impl Ide {
             && let Some(t) = self.last_agent.as_deref().and_then(|id| self.terminal(id))
         {
             let f = t.read(cx).focus.clone();
-            panes.push((f.clone(), Some(f)));
+            panes.push((self.split_focus.clone(), Some(f)));
         }
         if self.show_db {
             panes.push((self.data_focus.clone(), None));
@@ -810,7 +846,7 @@ impl Ide {
             && let Some(t) = self.shells.get(self.shell)
         {
             let f = t.read(cx).focus.clone();
-            panes.push((f.clone(), Some(f)));
+            panes.push((self.shell_focus.clone(), Some(f)));
         }
         let current = panes
             .iter()

@@ -205,9 +205,117 @@ pub(super) fn clip(view: Div, pane: Pane, extent: f32, fraction: f32) -> Div {
     mask.child(view).child(div().absolute().inset_0().occlude())
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Area {
+    Workspace,
+    Sidebar,
+    Data,
+    Session,
+    Git,
+    Shell,
+}
+
 impl Ide {
+    fn focused_area(&self, w: &Window, cx: &App) -> Option<Area> {
+        [
+            (&self.sidebar_focus, Area::Sidebar),
+            (&self.data_focus, Area::Data),
+            (&self.split_focus, Area::Session),
+            (&self.vcs.log_focus, Area::Git),
+            (&self.shell_focus, Area::Shell),
+            (&self.workspace_focus, Area::Workspace),
+        ]
+        .into_iter()
+        .find_map(|(f, area)| (f.is_focused(w) || f.contains_focused(w, cx)).then_some(area))
+    }
+
+    pub(crate) fn toggle_maximized(&mut self, w: &mut Window, cx: &App) {
+        self.exits = Exits::default();
+        self.drag = None;
+        let area = self.focused_area(w, cx);
+        if let Some(old) = self.zoom.take() {
+            if area.is_none() {
+                match old {
+                    Area::Workspace => self.focus_page(w, cx),
+                    Area::Sidebar if self.panel == Panel::Files => w.focus(&self.tree_focus),
+                    Area::Sidebar if self.panel == Panel::Commit => {
+                        w.focus(&self.vcs.message.focus_handle(cx))
+                    }
+                    Area::Sidebar => w.focus(&self.sidebar_focus),
+                    Area::Data => w.focus(&self.data_focus),
+                    Area::Git => w.focus(&self.vcs.log_focus),
+                    Area::Shell => w.focus(&self.shells[self.shell].read(cx).focus),
+                    Area::Session => {
+                        if let Some(t) = self.last_agent.as_deref().and_then(|id| self.terminal(id))
+                        {
+                            w.focus(&t.read(cx).focus)
+                        }
+                    }
+                }
+            }
+        } else {
+            self.zoom = Some(area.unwrap_or(self.last_area));
+        }
+    }
+
+    fn sidebar(&self, panel: Panel, height: f32, w: &Window, cx: &Cx) -> Div {
+        match panel {
+            Panel::Commit => self.commit_panel(height, cx),
+            Panel::Files => self.project_panel(w, cx),
+            _ => self.agent_panel(cx),
+        }
+        .track_focus(&self.sidebar_focus)
+    }
+
+    // Render only the selected surface. Pane visibility, terminal entities and
+    // stored divider positions remain untouched until the layout is restored.
+    fn maximized(
+        &mut self,
+        area: Area,
+        width: f32,
+        height: f32,
+        w: &Window,
+        cx: &Cx,
+    ) -> Option<Div> {
+        let view = match area {
+            Area::Sidebar if self.panel != Panel::Hidden => self.sidebar(self.panel, height, w, cx),
+            Area::Workspace => {
+                self.editor_origin = point(px(7.), px(97.));
+                self.workspace(height, cx)
+                    .track_focus(&self.workspace_focus)
+            }
+            Area::Data if self.show_db => self.db_panel(width, cx).track_focus(&self.data_focus),
+            Area::Session if self.split_visible() => self
+                .session_page(self.last_agent.as_ref()?, cx)
+                .track_focus(&self.split_focus),
+            Area::Git if self.vcs.visible => {
+                self.log_panel(height, if self.vcs.branches { 1. } else { 0. }, w, cx)
+            }
+            Area::Shell if self.show_shell && self.shell < self.shells.len() => {
+                self.bottom(height, cx)
+            }
+            _ => return None,
+        };
+        Some(
+            col()
+                .flex_1()
+                .h_full()
+                .child(appear(cx, "maximized", view.size_full())),
+        )
+    }
+
     pub(super) fn panes(&mut self, w: &Window, cx: &Cx) -> Div {
         let size = w.viewport_size();
+        let height = f32::from(size.height) - 46. - 7.;
+        if let Some(area) = self.focused_area(w, cx) {
+            self.last_area = area;
+        }
+        if let Some(area) = self.zoom {
+            if let Some(view) = self.maximized(area, f32::from(size.width) - 14., height, w, cx) {
+                return view;
+            }
+            self.zoom = None;
+        }
         let (left, side_fraction) =
             self.exits
                 .left
@@ -220,7 +328,6 @@ impl Ide {
             right.is_some(),
         );
         self.editor_origin = point(px(7. + (sidebar + GAP) * side_fraction), px(97.));
-        let height = f32::from(size.height) - 46. - 7.;
         let active = if self.vcs.visible {
             Some(Pane::Git)
         } else if self.show_shell && !self.shells.is_empty() {
@@ -241,19 +348,13 @@ impl Ide {
         let top = height - (h + GAP) * dock_fraction;
         let mut middle = div().flex().flex_row().min_w_0().flex_1().min_h_0();
         if let Some(panel) = left {
-            let view = match panel {
-                Panel::Commit => self.commit_panel(top, cx),
-                Panel::Files => self.project_panel(w, cx),
-                _ => self.agent_panel(cx),
-            };
+            let view = self.sidebar(panel, top, w, cx);
             middle = middle
                 .child(appear(
                     cx,
                     "sidebar",
                     clip(
-                        view.track_focus(&self.sidebar_focus)
-                            .w(px(sidebar))
-                            .flex_none(),
+                        view.w(px(sidebar)).flex_none(),
                         Pane::Sidebar,
                         sidebar,
                         side_fraction,
@@ -308,7 +409,12 @@ impl Ide {
                 .child(appear(
                     cx,
                     "split-session",
-                    clip(session, pane, n, split_fraction),
+                    clip(
+                        session.track_focus(&self.split_focus),
+                        pane,
+                        n,
+                        split_fraction,
+                    ),
                 ))
         }
         if self.page == Page::Review {
