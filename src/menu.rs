@@ -152,7 +152,11 @@ impl Ide {
             "Refresh Project" => Refresh,
             _ => return,
         };
-        if self.options.open && a == Close {
+        if self.dialog.is_some() {
+            if a == Close {
+                self.close_dialog(false, w, cx)
+            }
+        } else if self.options.open && a == Close {
             self.options_close(false, w, cx)
         } else if (!self.options.open && self.data.form.is_none()) || a == Quit {
             self.act(a, w, cx)

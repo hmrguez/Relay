@@ -16,6 +16,11 @@ pub enum D {
     Schema(String),
     Console,
 }
+pub(crate) struct Transfer {
+    pub source: Source,
+    pub key: String,
+    pub path: PathBuf,
+}
 pub struct Form {
     pub focus: FocusHandle,
     pub close: FocusHandle,
@@ -220,34 +225,45 @@ impl Ide {
                     return;
                 };
                 let key = format!("{prefix}{}", name(&path));
-                let prompt = format!("Upload to s3://{}/{key}?", s.database);
-                let Ok(rx) = weak.update_in(cx, |_, w, cx| {
-                    w.prompt(
-                        PromptLevel::Warning,
-                        &prompt,
-                        Some("An existing object with this key will be replaced."),
-                        &["Cancel", "Upload"],
-                        cx,
-                    )
-                }) else {
-                    return;
-                };
-                if rx.await != Ok(1) {
-                    return;
-                }
                 (path, key, true)
             };
-            let Ok(task) = weak.update(cx, |v, cx| {
-                v.data.feedback = "Transferring…".into();
-                cx.notify();
-                cx.background_executor()
-                    .spawn(async move { s.transfer(&key, &path, upload) })
-            }) else {
-                return;
-            };
+            let _ = weak.update_in(cx, |v, w, cx| {
+                if v.load_id != id {
+                    return;
+                }
+                let transfer = Transfer {
+                    source: s,
+                    key,
+                    path,
+                };
+                if upload {
+                    v.show_dialog(ui::dialogs::Body::Upload(Box::new(transfer)), w, cx)
+                } else {
+                    v.start_transfer(transfer, false, w, cx)
+                }
+            });
+        })
+        .detach()
+    }
+    pub(crate) fn start_transfer(
+        &mut self,
+        transfer: Transfer,
+        upload: bool,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) {
+        let id = (self.load_id, self.data.id);
+        self.data.feedback = "Transferring…".into();
+        cx.notify();
+        let task = cx.background_executor().spawn(async move {
+            transfer
+                .source
+                .transfer(&transfer.key, &transfer.path, upload)
+        });
+        cx.spawn_in(w, async move |weak, cx| {
             let result = task.await;
             let _ = weak.update_in(cx, |v, w, cx| {
-                if v.load_id == id {
+                if (v.load_id, v.data.id) == id {
                     match result {
                         Ok(()) if upload => v.data_action(D::Refresh, w, cx),
                         Ok(()) => v.data.feedback = "Downloaded".into(),

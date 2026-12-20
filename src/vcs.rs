@@ -565,27 +565,7 @@ impl Ide {
                     self.execute_git(op, w, cx)
                 }
             }
-            Run(op) => {
-                let label = op.label();
-                let id = self.load_id;
-                let rx = w.prompt(
-                    PromptLevel::Warning,
-                    &format!("{label}?"),
-                    Some(&format!("{} · {}", name(&self.root), self.branch)),
-                    &["Cancel", "Continue"],
-                    cx,
-                );
-                cx.spawn_in(w, async move |weak, cx| {
-                    if rx.await == Ok(1) {
-                        let _ = weak.update_in(cx, |v, w, cx| {
-                            if v.load_id == id {
-                                v.act(CommandId::Git(Execute(op)), w, cx)
-                            }
-                        });
-                    }
-                })
-                .detach()
-            }
+            Run(op) => self.show_dialog(ui::dialogs::Body::Git(op), w, cx),
             Execute(op) => self.execute_git(op, w, cx),
             CloseMenu => g.menu = None,
             Menu(anchor) => {

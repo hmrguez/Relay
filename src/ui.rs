@@ -3,6 +3,7 @@ pub(crate) mod layout;
 use layout::{Pane, divider, extent};
 pub(crate) mod branches;
 mod data;
+pub(crate) mod dialogs;
 pub(crate) mod docs;
 mod file_icons;
 mod folders;
@@ -234,7 +235,8 @@ fn code(field: &Field, cx: &App) -> Input {
 }
 impl Ide {
     fn history_button(&mut self, back: bool, w: &mut Window, cx: &mut Cx) {
-        if self.options.open
+        if self.dialog.is_some()
+            || self.options.open
             || self.data.form.is_some()
             || self.picker.is_some()
             || self.vcs.menu.is_some()
@@ -1185,7 +1187,10 @@ impl Render for Ide {
             // Invalidate pending hover tooltips when an overlay takes the pointer.
             .child(self.toolbar(cx).track_focus(&self.toolbar_focus).id((
                 "toolbar",
-                (self.picker.is_some() || self.options.open || self.data.form.is_some()) as usize,
+                (self.picker.is_some()
+                    || self.options.open
+                    || self.data.form.is_some()
+                    || self.dialog.is_some()) as usize,
             )))
             .child(row().flex_1().min_h_0().px(px(7.)).pb(px(7.)).child(center))
             .when(
@@ -1228,5 +1233,8 @@ impl Render for Ide {
             .when_some(self.vcs.menu, |d, p| d.child(self.git_menu(p, w, cx)))
             .when_some(self.picker.as_ref(), |d, m| d.child(self.overlay(m, w, cx)))
             .when(self.options.open, |d| d.child(self.options_view(w, cx)))
+            .when_some(self.dialog.as_ref(), |d, dialog| {
+                d.child(self.dialog_view(dialog, cx))
+            })
     }
 }

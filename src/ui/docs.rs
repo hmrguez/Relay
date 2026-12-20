@@ -253,6 +253,7 @@ impl Ide {
             || self.picker.is_some()
             || self.data.form.is_some()
             || self.vcs.menu.is_some()
+            || self.dialog.is_some()
             || self.options.open
         {
             return;

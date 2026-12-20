@@ -729,6 +729,7 @@ impl Ide {
             self.command_held = e.modifiers.platform;
             if matches!(self.page, Page::File(_))
                 && self.picker.is_none()
+                && self.dialog.is_none()
                 && !self.options.open
                 && self.drag.is_none()
             {
@@ -742,7 +743,8 @@ impl Ide {
                 }
             }
         }
-        if self.options.open
+        if self.dialog.is_some()
+            || self.options.open
             || self.data.form.is_some()
             || cx.global::<Preferences>().disable_double_shift
         {
@@ -817,6 +819,9 @@ impl Ide {
 
     pub(super) fn keys(&mut self, key: &Keystroke, w: &mut Window, cx: &mut Cx) {
         self.last_shift = None;
+        if self.dialog.is_some() {
+            return self.dialog_key(key, w, cx);
+        }
         if self.docs.key(key, cx) {
             cx.stop_propagation();
             w.prevent_default();

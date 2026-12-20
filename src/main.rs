@@ -139,6 +139,7 @@ struct Ide {
     root: PathBuf,
     settings: Settings,
     options: preferences::Options,
+    dialog: Option<ui::dialogs::Dialog>,
     branch: String,
     branches: ui::branches::BranchMenu,
     focus: FocusHandle,
@@ -235,6 +236,7 @@ impl Ide {
             root: root.clone(),
             settings: Settings::default(),
             options: preferences::Options::new(w, cx),
+            dialog: None,
             branch: String::new(),
             branches: Default::default(),
             focus,
@@ -354,6 +356,7 @@ impl Ide {
         v
     }
     fn load(&mut self, root: PathBuf, w: &mut Window, cx: &mut Cx) {
+        self.dialog = None;
         self.exits = Default::default();
         self.zoom = None;
         self.last_area = ui::layout::Area::Workspace;
