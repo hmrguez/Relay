@@ -1,0 +1,171 @@
+use super::*;
+use editor::markdown::{Block, Document, Kind};
+mod commands;
+mod history;
+#[cfg(test)]
+mod interaction;
+mod popup;
+mod view;
+
+type ContextMd<'a> = Context<'a, Markdown>;
+struct Editing {
+    index: usize,
+    input: Field,
+    _sub: Subscription,
+    _selection: Subscription,
+    selected: bool,
+}
+
+pub(in crate::app) struct Markdown {
+    raw: Field,
+    doc: Document,
+    list: ListState,
+    editing: Option<Editing>,
+    menu: Option<usize>,
+    slash: bool,
+    undo: Vec<String>,
+    redo: Vec<String>,
+    typing: Option<Instant>,
+}
+
+impl Markdown {
+    pub(in crate::app) fn new(raw: Field, cx: &mut App) -> Entity<Self> {
+        let doc = Document::parse(&raw.read(cx).value());
+        cx.new(|_| Self {
+            raw,
+            list: ListState::new(doc.blocks.len() + 1, ListAlignment::Top, px(350.)),
+            doc,
+            editing: None,
+            menu: None,
+            slash: false,
+            undo: vec![],
+            redo: vec![],
+            typing: None,
+        })
+    }
+
+    fn edit(&mut self, i: usize, offset: usize, w: &mut Window, cx: &mut ContextMd) {
+        let block = &self.doc.blocks[i];
+        let input = cx.new(|cx| {
+            InputState::new(w, cx)
+                .auto_grow(1, 60)
+                .soft_wrap(true)
+                .placeholder(if i == 0 && block.kind == Kind::Heading(1) {
+                    "Untitled"
+                } else {
+                    "Type '/' for commands"
+                })
+                .default_value(block.body.clone())
+        });
+        let sub = cx.subscribe_in(&input, w, move |v, input, event: &InputEvent, w, cx| {
+            if v.editing.as_ref().is_none_or(|e| e.input != *input) {
+                return;
+            }
+            match event {
+                InputEvent::Change => {
+                    let body = input.read(cx).value();
+                    let b = &mut v.doc.blocks[i];
+                    v.slash = (b.body.is_empty() || v.slash)
+                        && body.starts_with('/')
+                        && !body.contains('\n')
+                        && b.kind != Kind::Code;
+                    b.body = body.to_string();
+                    v.menu = v.slash.then_some(0);
+                    if let Some(kind) = commands::shortcut(&body)
+                        && (b.kind == Kind::Text
+                            || (b.kind == Kind::Bullet && kind == Kind::Task(false)))
+                    {
+                        b.body.clear();
+                        v.choose(commands::Command::Turn(kind), w, cx);
+                        return;
+                    }
+                    v.sync(true, w, cx);
+                }
+                InputEvent::Blur => {
+                    v.raw.update(cx, |_, cx| cx.emit(InputEvent::Blur));
+                    v.finish(cx);
+                }
+                _ => {}
+            }
+        });
+        self.slash = false;
+        self.menu = None;
+        self.typing = None;
+        input.update(cx, |state, cx| {
+            let pos = state
+                .text()
+                .offset_to_position(offset.min(block.body.len()));
+            state.set_cursor_position(pos, w, cx);
+        });
+        let selection = cx.observe_in(&input, w, |v, input, w, cx| {
+            let Some(edit) = &mut v.editing else { return };
+            if edit.input != input {
+                return;
+            }
+            let selected = input.update(cx, |s, cx| {
+                s.selected_text_range(false, w, cx)
+                    .is_some_and(|r| !r.range.is_empty())
+            });
+            if edit.selected != selected {
+                edit.selected = selected;
+                cx.notify();
+            }
+        });
+        self.editing = Some(Editing {
+            _selection: selection,
+            selected: false,
+            index: i,
+            input,
+            _sub: sub,
+        });
+        self.reveal(i, w, cx);
+        cx.notify();
+    }
+
+    fn reveal(&self, i: usize, w: &mut Window, cx: &mut ContextMd) {
+        let weak = cx.weak_entity();
+        w.on_next_frame(move |_, cx| {
+            let _ = weak.update(cx, |v, cx| {
+                if v.editing.as_ref().is_some_and(|e| e.index == i) {
+                    v.list.scroll_to_reveal_item(i);
+                    cx.notify();
+                }
+            });
+        });
+    }
+
+    fn finish(&mut self, cx: &mut ContextMd) {
+        self.slash = false;
+        self.menu = None;
+        self.editing = None;
+        self.typing = None;
+        cx.notify();
+    }
+
+    fn insert(&mut self, after: usize, w: &mut Window, cx: &mut ContextMd) {
+        self.doc.insert(after + 1, Block::text(""));
+        self.sync(false, w, cx);
+        self.edit(after + 1, 0, w, cx);
+    }
+
+    fn reorder(&mut self, from: usize, to: usize, w: &mut Window, cx: &mut ContextMd) {
+        if from == to || from >= self.doc.blocks.len() {
+            return;
+        }
+        self.finish(cx);
+        self.doc.move_to(from, to);
+        self.sync(false, w, cx);
+    }
+
+    fn check(&mut self, i: usize, w: &mut Window, cx: &mut ContextMd) {
+        let block = &mut self.doc.blocks[i];
+        if let Kind::Task(checked) = block.kind {
+            block.kind = Kind::Task(!checked);
+            let mark = block.prefix.len() - 3;
+            block
+                .prefix
+                .replace_range(mark..mark + 1, if checked { " " } else { "x" });
+            self.sync(false, w, cx);
+        }
+    }
+}

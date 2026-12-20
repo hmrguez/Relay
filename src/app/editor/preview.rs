@@ -2,7 +2,7 @@ use super::*;
 use picture::Picture;
 
 pub(in crate::app) enum Preview {
-    Markdown(SharedString),
+    Markdown(Entity<ui::markdown::Markdown>),
     Svg(Entity<Picture>),
     Image(Entity<Picture>, Option<SystemTime>),
 }
@@ -24,11 +24,12 @@ impl Editor {
                 Some(Preview::Image(picture, modified))
             }
             Some(kind) if !raw => {
-                let text = self.buffers[path].input.read(cx).value();
+                let raw = self.buffers[path].input.clone();
                 Some(if kind == PreviewKind::Svg {
+                    let text = raw.read(cx).value();
                     Preview::Svg(Picture::load(move || picture::svg(&text), cx))
                 } else {
-                    Preview::Markdown(text)
+                    Preview::Markdown(ui::markdown::Markdown::new(raw, cx))
                 })
             }
             _ => None,

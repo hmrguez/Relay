@@ -1,4 +1,5 @@
 use super::*;
+pub(super) mod markdown;
 mod picture;
 mod preview;
 pub(super) use picture::Picture;

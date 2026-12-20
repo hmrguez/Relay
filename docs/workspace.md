@@ -28,7 +28,7 @@ RELAY_CODEX="$(command -v codex)" dist/Relay.app/Contents/MacOS/Relay "/path/to/
 ```
 
 1. Open a file with **⌘P**. Press **⌥⇧Return** to choose an agent. The terminal starts in the project folder.
-2. Press **⌘5** to see the file and session together. Use **+** in the session header to insert the file path and line. Check the prompt before pressing Return.
+2. Press **⌘5** to see the file and session together. Use **+** in the session header to insert the file path. In the source editor, Relay also includes the line number. Check the prompt before pressing Return.
 3. Use **⌘1** to switch sessions, **⌘7** for a local shell, or **⌘4** to [review the working tree](git.md).
 
 Sessions keep running as you navigate. They share the same files, branch, and Git index. To work on independent changes, use separate checkouts or worktrees. Switching projects or quitting Relay ends the running terminals.
@@ -52,6 +52,16 @@ Relay saves about a second after you stop typing, when the editor loses focus, o
 If an agent changes a file with no unsaved edits, Relay reloads it. If you also have unsaved edits, copy your draft before reloading so you can reconcile the two versions.
 
 The editor reads UTF-8 files up to 5 MB. File search respects ignore rules and indexes up to 100,000 files. Content search skips files over 2 MB and returns up to 100 matching lines.
+
+## Write in Markdown
+
+Click a paragraph, heading, or list item to edit it in place. Inline Markdown marks appear while you edit the block. **Raw** shows the entire source, and **Preview** returns to the document. Both views use the same file and autosave rules.
+
+- Type `/` at the start of an empty block and filter by name, such as `/todo` or `/code`. Use the arrows and Return to choose a block type.
+- Press Return to start another block and Shift-Return for a line break. Return continues a list. Press it again on an empty item to leave the list.
+- Hover beside a block and click **+** to add one below. Drag the six-dot handle to reorder blocks, or click it to change the type, duplicate, or delete.
+- Select text in the active block for bold, italics, strikethrough, or inline code. **⌘B** and **⌘I** apply bold and italics while editing a block.
+- Click a checkbox to complete or reopen a task. For nested lists and tables, use **Raw** for precise control over the Markdown.
 
 ## Set up code navigation
 

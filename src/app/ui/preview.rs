@@ -1,6 +1,5 @@
 use super::*;
 use editor::{Picture, Preview};
-use gpui_component::text::{TextView, TextViewStyle};
 
 impl Ide {
     pub(super) fn preview_toggle(&self, cx: &Cx) -> Stateful<Div> {
@@ -27,10 +26,7 @@ impl Ide {
             .overflow_hidden()
             .bg(tone(EDITOR));
         match &self.editor.preview {
-            Some(Preview::Markdown(text)) => body.items_center().child(Markdown {
-                id: self.editor.buffers[path].input.entity_id(),
-                text: text.clone(),
-            }),
+            Some(Preview::Markdown(document)) => body.child(document.clone()),
             Some(Preview::Image(picture, _) | Preview::Svg(picture)) => body.child(picture.clone()),
             None => body
                 .pt(px(8.))
@@ -54,55 +50,6 @@ impl Ide {
                     }),
                 ),
         }
-    }
-}
-
-#[derive(IntoElement)]
-struct Markdown {
-    id: EntityId,
-    text: SharedString,
-}
-
-impl RenderOnce for Markdown {
-    fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
-        let style = TextViewStyle::default()
-            .paragraph_gap(rems(0.85))
-            .heading_font_size(|level, _| {
-                px(match level {
-                    1 => 24.,
-                    2 => 20.,
-                    3 => 17.,
-                    _ => 15.,
-                })
-            })
-            .code_block(
-                StyleRefinement::default()
-                    .rounded(px(7.))
-                    .bg(tone(RAISED))
-                    .p(px(12.))
-                    .font_family(Theme::global(cx).mono_font_family.clone())
-                    .text_size(px(13.))
-                    .line_height(px(22.)),
-            );
-        div()
-            .size_full()
-            .max_w(px(840.))
-            .p(px(24.))
-            .whitespace_normal()
-            .text_size(px(14.))
-            .line_height(px(22.))
-            .when_else(
-                self.text.is_empty(),
-                |d| d.child(dim("Empty Markdown file")),
-                |d| {
-                    d.child(
-                        TextView::markdown(("markdown", self.id), self.text, w, cx)
-                            .style(style)
-                            .selectable(true)
-                            .scrollable(true),
-                    )
-                },
-            )
     }
 }
 

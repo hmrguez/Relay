@@ -6,6 +6,7 @@ pub(super) mod docs;
 mod explorer;
 mod file_icons;
 pub(super) mod layout;
+pub(super) mod markdown;
 pub(super) mod options;
 mod overlay;
 mod preview;

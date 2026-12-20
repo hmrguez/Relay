@@ -56,6 +56,11 @@ impl Ide {
             }
             cx.notify()
         } else if self.picker.mode.is_none()
+            && let Some(crate::app::editor::Preview::Markdown(doc)) = &self.editor.preview
+            && doc.update(cx, |md, cx| md.key(key, w, cx))
+        {
+            cx.notify();
+        } else if self.picker.mode.is_none()
             && let Some(a) = self.shortcut(key, w, cx)
         {
             self.act(a, w, cx)
