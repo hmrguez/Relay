@@ -17,6 +17,9 @@ pub enum D {
     Console,
 }
 pub struct Form {
+    pub focus: FocusHandle,
+    pub close: FocusHandle,
+    pub save: FocusHandle,
     pub kind: Kind,
     pub index: Option<usize>,
     pub fields: Vec<Field>,
@@ -278,6 +281,9 @@ impl Ide {
                     .collect::<Vec<_>>();
                 w.focus(&fields[0].focus_handle(cx));
                 self.data.form = Some(crate::connections::Form {
+                    focus: cx.focus_handle(),
+                    close: cx.focus_handle().tab_stop(true),
+                    save: cx.focus_handle().tab_stop(true),
                     fields,
                     kind,
                     index,

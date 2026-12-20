@@ -148,7 +148,13 @@ impl Ide {
                 _ => self.agent_panel(cx),
             };
             middle = middle
-                .child(appear(cx, "sidebar", view.w(px(sidebar)).flex_none()))
+                .child(appear(
+                    cx,
+                    "sidebar",
+                    view.track_focus(&self.sidebar_focus)
+                        .w(px(sidebar))
+                        .flex_none(),
+                ))
                 .child(divider(Pane::Sidebar, sidebar, cx))
         }
         let mut work = div()
@@ -200,7 +206,7 @@ impl Ide {
             middle = middle.child(divider(Pane::Data, data, cx)).child(appear(
                 cx,
                 "data-pane",
-                self.db_panel(data, cx),
+                self.db_panel(data, cx).track_focus(&self.data_focus),
             ))
         }
         let mut center = col().flex_1().h_full().child(middle);

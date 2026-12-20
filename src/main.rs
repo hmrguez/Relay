@@ -73,6 +73,7 @@ enum Picker {
 #[derive(Clone, PartialEq)]
 enum CommandId {
     Preferences,
+    CycleFocus(bool),
     Find,
     Data(D),
     Git(G),
@@ -137,6 +138,9 @@ struct Ide {
     focus: FocusHandle,
     panel: Panel,
     tree_focus: FocusHandle,
+    toolbar_focus: FocusHandle,
+    sidebar_focus: FocusHandle,
+    data_focus: FocusHandle,
     tree_scroll: ScrollHandle,
     tree_index: usize,
     usages: Vec<(PathBuf, Position)>,
@@ -219,6 +223,9 @@ impl Ide {
             focus,
             panel: Panel::Files,
             tree_focus: cx.focus_handle(),
+            toolbar_focus: cx.focus_handle(),
+            sidebar_focus: cx.focus_handle(),
+            data_focus: cx.focus_handle(),
             tree_scroll: ScrollHandle::new(),
             tree_index: 0,
             usages: vec![],
@@ -264,6 +271,16 @@ impl Ide {
             load_id: 0,
             ready: false,
         };
+        // The Root and Input keymaps dispatch before Div key-down listeners.
+        // Route Relay bindings and modal Tab first, even between focus changes.
+        let weak = cx.weak_entity();
+        let window = w.window_handle();
+        cx.intercept_keystrokes(move |event, w, cx| {
+            if w.window_handle() == window {
+                let _ = weak.update(cx, |v, cx| v.keys(&event.keystroke, w, cx));
+            }
+        })
+        .detach();
         v.load(root, w, cx);
         let weak = cx.weak_entity();
         w.on_window_should_close(cx, move |w, cx| {
@@ -572,8 +589,8 @@ impl Ide {
             });
         }
     }
-    fn focus_page(&self, w: &mut Window, cx: &App) {
-        let handle = match &self.page {
+    fn page_handle(&self, cx: &App) -> FocusHandle {
+        match &self.page {
             Page::File(p) => self.buffers[p].input.focus_handle(cx),
             Page::DataSource if self.bucket().is_some() => self.focus.clone(),
             Page::DataSource => self.sql.focus_handle(cx),
@@ -583,8 +600,10 @@ impl Ide {
                 .map(|t| t.read(cx).focus.clone())
                 .unwrap_or(self.focus.clone()),
             Page::Empty => self.focus.clone(),
-        };
-        w.focus(&handle)
+        }
+    }
+    fn focus_page(&self, w: &mut Window, cx: &App) {
+        w.focus(&self.page_handle(cx))
     }
     fn navigate(&mut self, back: bool, w: &mut Window, cx: &mut Cx) {
         let stack = if back {

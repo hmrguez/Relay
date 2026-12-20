@@ -2,7 +2,7 @@ pub(crate) mod appearance;
 pub(crate) mod layout;
 use layout::{Pane, divider, extent};
 mod data;
-mod options;
+pub(crate) mod options;
 mod version;
 use super::*;
 use CommandId as A;
@@ -182,6 +182,16 @@ fn file_icon(p: &Path) -> Div {
         _ => d.child(icon("file").size(px(14.)).text_color(tone(MUTED))),
     }
 }
+fn keyboard_control(d: Stateful<Div>) -> Stateful<Div> {
+    d.tab_index(0).focus(|d| {
+        d.shadow(vec![BoxShadow {
+            color: tone(LINK).into(),
+            offset: point(px(0.), px(0.)),
+            blur_radius: px(0.),
+            spread_radius: px(1.),
+        }])
+    })
+}
 fn click(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
     row()
         .id(id)
@@ -189,9 +199,13 @@ fn click(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
         .cursor_pointer()
         .active(|d| d.bg(tone(SELECTED)).opacity(0.82))
         .hover(|d| d.bg(tone(HOVER)))
-        .on_click(cx.listener(move |v, _, w, cx| {
+        .on_click(cx.listener(move |v, e: &ClickEvent, w, cx| {
             cx.stop_propagation();
-            v.pointer_action(action.clone(), w, cx)
+            if matches!(e, ClickEvent::Keyboard(_)) {
+                v.act(action.clone(), w, cx)
+            } else {
+                v.pointer_action(action.clone(), w, cx)
+            }
         }))
 }
 fn tool(n: &'static str, tip: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
@@ -201,7 +215,7 @@ fn tool(n: &'static str, tip: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
     } else {
         format!("{tip}   {key}")
     };
-    click(tip, a, cx)
+    keyboard_control(click(tip, a, cx))
         .justify_center()
         .size(px(28.))
         .rounded_full()
@@ -210,7 +224,7 @@ fn tool(n: &'static str, tip: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
         .tooltip(move |w, cx| Tooltip::new(title.clone()).build(w, cx))
 }
 fn button(id: &'static str, label: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
-    click(id, a, cx)
+    keyboard_control(click(id, a, cx))
         .h(px(29.))
         .bg(tone(RAISED))
         .px(px(10.))
@@ -426,7 +440,7 @@ impl Ide {
         ] {
             let key = hint(&a, cx);
             actions = actions.child(
-                click(label, a, cx)
+                keyboard_control(click(label, a, cx))
                     .h(px(36.))
                     .gap(px(10.))
                     .px(px(12.))
@@ -571,7 +585,7 @@ impl Ide {
             let live = chat.terminal.as_ref().is_some_and(|t| !t.read(cx).ended());
             let menu = A::Pick(Picker::Session(id.clone()));
             list = list.child(
-                click(("chat", i), A::Session(id.clone()), cx)
+                keyboard_control(click(("chat", i), A::Session(id.clone()), cx))
                     .group("chat")
                     .flex_none()
                     .h(px(32.))
@@ -1139,7 +1153,6 @@ impl Render for Ide {
             .bg(tone(FRAME))
             .whitespace_nowrap()
             .on_action(cx.listener(Self::menu))
-            .capture_key_down(cx.listener(Self::keys))
             .on_mouse_down(
                 MouseButton::Navigate(NavigationDirection::Back),
                 cx.listener(|v, _, w, cx| v.history_button(true, w, cx)),
@@ -1167,7 +1180,7 @@ impl Render for Ide {
                 }),
             )
             // Invalidate pending hover tooltips when an overlay takes the pointer.
-            .child(self.toolbar(cx).id((
+            .child(self.toolbar(cx).track_focus(&self.toolbar_focus).id((
                 "toolbar",
                 (self.picker.is_some() || self.options.open || self.data.form.is_some()) as usize,
             )))

@@ -47,6 +47,7 @@ impl Ide {
         use CommandId::*;
         match a {
             Preferences => self.options_open(w, cx),
+            CycleFocus(reverse) => self.cycle_focus(reverse, w, cx),
             Find => w.dispatch_action(Box::new(gpui_component::input::Search), cx),
             Data(a) => self.data_action(a, w, cx),
             Project => self.prompt(false, w, cx),
@@ -757,27 +758,84 @@ impl Ide {
         }
         self.shift = e.modifiers.shift
     }
-    pub(super) fn keys(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Cx) {
+    fn cycle_focus(&self, reverse: bool, w: &mut Window, cx: &App) {
+        let mut panes = vec![(self.toolbar_focus.clone(), None)];
+        if self.panel != Panel::Hidden {
+            let target = match self.panel {
+                Panel::Commit => Some(self.vcs.message.focus_handle(cx)),
+                Panel::Files => Some(self.tree_focus.clone()),
+                _ => None,
+            };
+            panes.push((self.sidebar_focus.clone(), target));
+        }
+        let page = self.page_handle(cx);
+        panes.push((page.clone(), Some(page)));
+        if self.split_visible()
+            && let Some(t) = self.last_agent.as_deref().and_then(|id| self.terminal(id))
+        {
+            let f = t.read(cx).focus.clone();
+            panes.push((f.clone(), Some(f)));
+        }
+        if self.show_db {
+            panes.push((self.data_focus.clone(), None));
+        }
+        if self.vcs.visible {
+            panes.push((self.vcs.log_focus.clone(), Some(self.vcs.log_focus.clone())));
+        } else if self.show_shell
+            && let Some(t) = self.shells.get(self.shell)
+        {
+            let f = t.read(cx).focus.clone();
+            panes.push((f.clone(), Some(f)));
+        }
+        let current = panes.iter().position(|(f, _)| f.is_focused(w)).or_else(|| {
+            panes
+                .iter()
+                .position(|(f, _)| f != &self.focus && f.contains_focused(w, cx))
+        });
+        let n = panes.len();
+        let next = current.map_or(0, |i| {
+            if reverse {
+                (i + n - 1) % n
+            } else {
+                (i + 1) % n
+            }
+        });
+        let (group, target) = &panes[next];
+        w.focus(target.as_ref().unwrap_or(group));
+        if target.is_none() {
+            w.focus_next();
+        }
+    }
+
+    pub(super) fn keys(&mut self, key: &Keystroke, w: &mut Window, cx: &mut Cx) {
         self.last_shift = None;
         if self.options.open {
-            return self.options_key(e, w, cx);
+            return self.options_key(key, w, cx);
         }
-        let k = e.keystroke.key.as_str();
-        let m = e.keystroke.modifiers;
+        let k = key.key.as_str();
+        let m = key.modifiers;
         if let Some(form) = &self.data.form {
             match k {
                 "escape" => self.act(CommandId::Data(D::Cancel), w, cx),
-                "enter" => self.act(CommandId::Data(D::Save(false)), w, cx),
+                "enter"
+                    if m.platform
+                        || form.fields.iter().any(|f| f.focus_handle(cx).is_focused(w)) =>
+                {
+                    self.act(CommandId::Data(D::Save(false)), w, cx)
+                }
                 "tab" => {
-                    let n = if form.kind == sources::Kind::S3 { 6 } else { 7 };
-                    let i = form
-                        .fields
-                        .iter()
-                        .position(|f| f.focus_handle(cx).is_focused(w))
-                        .unwrap_or(0);
-                    w.focus(
-                        &form.fields[(i + if m.shift { n - 1 } else { 1 }) % n].focus_handle(cx),
-                    )
+                    if m.shift {
+                        w.focus_prev()
+                    } else {
+                        w.focus_next()
+                    }
+                    if !form.focus.contains_focused(w, cx) {
+                        if m.shift {
+                            w.focus(&form.save);
+                        } else {
+                            w.focus(&form.close)
+                        }
+                    }
                 }
                 _ => return,
             }
@@ -791,9 +849,18 @@ impl Ide {
             }
             cx.notify()
         } else if self.picker.is_none()
-            && let Some(a) = self.shortcut(&e.keystroke, w, cx)
+            && let Some(a) = self.shortcut(key, w, cx)
         {
             self.act(a, w, cx)
+        } else if k == "tab"
+            && self.picker.is_none()
+            && let Some(t) = self
+                .shells
+                .iter()
+                .chain(self.chats.iter().filter_map(|c| c.terminal.as_ref()))
+                .find(|t| t.read(cx).focus.is_focused(w))
+        {
+            t.read(cx).send_tab(m.shift)
         } else if self.vcs.visible
             && self.vcs.log_focus.is_focused(w)
             && matches!(k, "up" | "down" | "enter")
@@ -862,7 +929,8 @@ impl Ide {
                     self.picker = None;
                     self.focus_page(w, cx)
                 }
-                "down" => {
+                "tab" if m.shift => self.selected = self.selected.saturating_sub(1),
+                "down" | "tab" => {
                     self.selected =
                         (self.selected + 1).min(self.choices(cx).len().saturating_sub(1))
                 }
@@ -876,10 +944,10 @@ impl Ide {
             if k == "escape" && self.page == Page::Review && self.focus.is_focused(w) {
                 self.act(CommandId::Back, w, cx)
             } else if self.picker.is_some()
-                && let Some(a) = self.shortcut(&e.keystroke, w, cx)
+                && let Some(a) = self.shortcut(key, w, cx)
             {
                 self.act(a, w, cx)
-            } else if preferences::chord(&e.keystroke) != "cmd-f" {
+            } else if preferences::chord(key) != "cmd-f" {
                 return;
             }
         }

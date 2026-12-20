@@ -16,6 +16,9 @@ enum Target {
     Key(&'static str),
 }
 
+pub(crate) fn search_index_len() -> usize {
+    search_index("").len()
+}
 fn search_index(query: &str) -> Vec<(&'static str, Target)> {
     let names = [
         ("General", Section::General),
@@ -53,8 +56,7 @@ pub(super) fn control(
     cx: &Cx,
     action: impl Fn(&mut Ide, &mut Window, &mut Cx) + 'static,
 ) -> Stateful<Div> {
-    row()
-        .id(id)
+    keyboard_control(row().id(id))
         .cursor_pointer()
         .rounded(px(7.))
         .hover(|d| d.bg(tone(SELECTED)))
@@ -184,20 +186,22 @@ impl Ide {
                     .child(spacer())
                     .when(value != s.default, |d| {
                         d.child(
-                            control(("restore", i), cx, move |v, _, _| {
+                            control(("restore", i), cx, move |v, w, _| {
+                                w.focus(&v.options.key_targets[2 * i].focus);
                                 v.options.set_key(i, s.default.into())
                             })
+                            .map(|d| o.key_targets[2 * i + 1].track(d))
                             .p(px(5.))
                             .child(icon("undo-2"))
                             .tooltip(|w, cx| Tooltip::new("Restore default").build(w, cx)),
                         )
                     })
                     .child(
-                        control(("record", i), cx, move |v, w, _| {
+                        control(("record", i), cx, move |v, _, _| {
                             v.options.message.clear();
                             v.options.recording = Some(i);
-                            w.focus(&v.options.focus)
                         })
+                        .map(|d| o.key_targets[2 * i].track(d))
                         .px(px(10.))
                         .h(px(27.))
                         .bg(tone(RAISED))
@@ -255,6 +259,7 @@ impl Ide {
                     .gap(px(8.))
                     .border_1()
                     .border_color(tone(EDGE))
+                    .in_focus(|d| d.border_color(tone(LINK)))
                     .child(icon("search"))
                     .child(
                         div().flex_1().child(
@@ -292,6 +297,7 @@ impl Ide {
                     .gap(px(7.))
                     .px(px(10.))
                     .mb(px(16.))
+                    .in_focus(|d| d.border_color(tone(LINK)))
                     .child(icon("search").size(px(14.)))
                     .child(
                         div().flex_1().child(
@@ -328,11 +334,10 @@ impl Ide {
                 (Section::Keys, "Shortcuts", "keyboard"),
             ] {
                 nav = nav.child(
-                    control(label, cx, move |v, w, _| {
+                    control(label, cx, move |v, _, _| {
                         v.options.recording = None;
                         v.options.message.clear();
                         v.options.section = section;
-                        w.focus(&v.options.focus)
                     })
                     .h(px(30.))
                     .px(px(10.))
@@ -367,7 +372,6 @@ impl Ide {
                             v.options.color_scroll.scroll_to_item(0);
                             v.options.color.selected = key;
                             v.options.color.sync(w, cx);
-                            w.focus(&v.options.focus)
                         })
                         .h(px(30.))
                         .px(px(10.))
@@ -423,6 +427,7 @@ impl Ide {
                         };
                         w.focus(&opts.focus);
                     })
+                    .map(|d| o.index_targets[i].track(d))
                     .h(px(30.))
                     .flex_none()
                     .gap(px(8.))
@@ -479,6 +484,7 @@ impl Ide {
             );
         let dialog = row()
             .relative()
+            .tab_group()
             .track_focus(&o.focus)
             .w(px(width))
             .h(px(height))
@@ -494,6 +500,7 @@ impl Ide {
                 control("close-settings", cx, |v, w, cx| {
                     v.options_close(false, w, cx)
                 })
+                .track_focus(&o.close_focus)
                 .absolute()
                 .top(px(12.))
                 .right(px(12.))

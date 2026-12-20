@@ -158,8 +158,8 @@ impl Ide {
                 control(("token", k as usize), cx, move |v, w, cx| {
                     v.options.color.selected = k;
                     v.options.color.sync(w, cx);
-                    w.focus(&v.options.focus)
                 })
+                .map(|d| self.options.color_targets[k as usize].track(d))
                 .flex_none()
                 .h(px(31.))
                 .gap(px(8.))
@@ -236,6 +236,7 @@ impl Ide {
                             .border_1()
                             .border_color(tone(if e.valid(cx) { EDGE } else { DANGER }))
                             .px(px(10.))
+                            .in_focus(|d| d.border_color(tone(LINK)))
                             .child(
                                 Input::new(&e.input)
                                     .appearance(false)
@@ -261,7 +262,31 @@ impl Ide {
         {
             let n = slider.read(cx).value().start();
             edit = edit.child(
-                row()
+                keyboard_control(row().id(("color-slider", i)))
+                    .rounded(px(5.))
+                    .on_key_down(cx.listener(move |v, event: &KeyDownEvent, w, cx| {
+                        let step = if event.keystroke.modifiers.shift {
+                            10.
+                        } else {
+                            1.
+                        };
+                        let max = if i == 0 { 360. } else { 100. };
+                        let value = match event.keystroke.key.as_str() {
+                            "left" | "down" => n - step,
+                            "right" | "up" => n + step,
+                            "home" => 0.,
+                            "end" => max,
+                            _ => return,
+                        };
+                        v.options.color.sliders[i]
+                            .update(cx, |s, cx| s.set_value(value.clamp(0., max), w, cx));
+                        let color = v.options.color.slider_color(cx);
+                        v.options.draft.palette.set(v.options.color.selected, color);
+                        v.options.color.set_hex(color, w, cx);
+                        v.preview(cx);
+                        cx.stop_propagation();
+                        w.prevent_default();
+                    }))
                     .gap(px(11.))
                     .h(px(23.))
                     .child(dim(label).w(px(74.)))

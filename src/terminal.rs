@@ -206,6 +206,12 @@ impl Terminal {
     pub fn ended(&self) -> bool {
         self.process.exited.load(Ordering::Acquire)
     }
+    pub fn send_tab(&self, reverse: bool) {
+        let _ = self
+            .process
+            .input
+            .send(if reverse { "\x1b[Z" } else { "\t" }.into());
+    }
     pub fn paste(&self, mut text: String) {
         if self
             .process
