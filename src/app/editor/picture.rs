@@ -42,7 +42,7 @@ impl Picture {
 // Both Core Graphics and tiny-skia return premultiplied RGBA. GPUI wants straight BGRA.
 fn bgra(width: u32, height: u32, mut bytes: Vec<u8>) -> RgbaImage {
     bytes.truncate(width as usize * height as usize * 4);
-    for pixel in bytes.chunks_exact_mut(4) {
+    for pixel in bytes.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
         let alpha = pixel[3] as u32;
         if alpha != 0 && alpha != 255 {
