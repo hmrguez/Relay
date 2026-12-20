@@ -232,6 +232,17 @@ pub fn git(root: &Path, args: &[&str]) -> String {
         .map(|o| String::from_utf8_lossy(&o.stdout).trim_end().to_owned())
         .unwrap_or_default()
 }
+pub fn auto_reveal(root: &Path, file: &Path) -> bool {
+    file.strip_prefix(root).is_ok_and(|relative| {
+        !relative.ancestors().skip(1).any(|p| {
+            excluded(p)
+                || matches!(
+                    p.file_name().and_then(|n| n.to_str()),
+                    Some("vendor" | ".venv" | "site-packages" | ".pnpm" | ".yarn" | "Pods")
+                )
+        })
+    })
+}
 pub fn excluded(path: &Path) -> bool {
     matches!(
         path.file_name().and_then(|s| s.to_str()),
@@ -431,4 +442,22 @@ mod tests {
         assert!(fuzzy("src/App.tsx", "app") < fuzzy("src/application.ts", "app"));
         assert!(fuzzy("src/main.ts", "smt").is_some())
     }
+}
+
+#[test]
+fn reveal_skips_dependency_trees_relative_to_the_open_project() {
+    let root = Path::new("/app");
+    for relative in [
+        "node_modules/pkg/src/a.js",
+        "web/node_modules/x/index.d.ts",
+        "vendor/lib/main.go",
+        "target/debug/main.rs",
+    ] {
+        assert!(!auto_reveal(root, &root.join(relative)));
+    }
+    assert!(auto_reveal(root, &root.join("src/nested/lib.ts")));
+    assert!(auto_reveal(
+        Path::new("/app/node_modules/pkg"),
+        Path::new("/app/node_modules/pkg/index.ts")
+    ));
 }

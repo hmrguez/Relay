@@ -118,7 +118,7 @@ impl Ide {
             Reveal => {
                 self.panel = crate::Panel::Files;
                 w.focus(&self.tree_focus);
-                self.reveal()
+                self.reveal(true)
             }
             Collapse => {
                 let root_closed = !self.dirs.contains(&self.root);

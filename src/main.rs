@@ -564,15 +564,18 @@ impl Ide {
         self.settings.recent.insert(0, path.clone());
         self.settings.recent.truncate(80);
         self.persist();
-        self.reveal();
+        self.reveal(false);
         self.focus_page(w, cx);
         if let Some(pos) = pos {
             self.jump(pos, w, cx)
         }
     }
-    fn reveal(&mut self) {
+    fn reveal(&mut self, force: bool) {
         self.tree_motion = None;
         if let Page::File(path) = &self.page {
+            if !force && !project::auto_reveal(&self.root, path) {
+                return;
+            }
             for p in path
                 .ancestors()
                 .skip(1)
@@ -636,7 +639,7 @@ impl Ide {
                 self.history.push(loc)
             }
             self.page = page;
-            self.reveal();
+            self.reveal(false);
             self.focus_page(w, cx);
             self.jump(pos, w, cx);
             if let Page::Agent(id) = &self.page {
