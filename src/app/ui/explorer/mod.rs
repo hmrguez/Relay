@@ -6,8 +6,18 @@ impl Ide {
         let header = strip()
             .child(heading("Project"))
             .child(spacer())
-            .child(tool("target", "Select Opened File", A::Reveal, cx))
-            .child(tool("chevrons-up-down", "Collapse All", A::Collapse, cx))
+            .child(tool(
+                "target",
+                "Select Opened File",
+                A::Explorer(ExplorerAction::Reveal),
+                cx,
+            ))
+            .child(tool(
+                "chevrons-up-down",
+                "Collapse All",
+                A::Explorer(ExplorerAction::Collapse),
+                cx,
+            ))
             .child(tool("plus", "New File", A::Pick(Picker::NewFile), cx))
             .child(tool(
                 "panel-left-close",
@@ -50,9 +60,9 @@ impl Ide {
             let selected = matches!(&self.page,Page::File(path) if path==p);
             let color = if excluded { MUTED } else { INK };
             let action = if *folder {
-                A::Toggle(p.clone())
+                A::Explorer(ExplorerAction::Toggle(p.clone()))
             } else {
-                A::Open(p.clone(), None)
+                A::Editor(EditorAction::Open(p.clone(), None))
             };
             let item = list_item(("file", i), action, cx)
                 .h(px(29.))

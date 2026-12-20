@@ -43,7 +43,12 @@ impl Ide {
                     A::Data(SourceAction::Refresh),
                     cx,
                 ))
-                .child(tool("panel-right-close", "Hide Database", A::Db, cx)),
+                .child(tool(
+                    "panel-right-close",
+                    "Hide Database",
+                    A::Sql(DatabaseAction::Toggle),
+                    cx,
+                )),
         );
         if self.settings.databases.is_empty() && self.settings.sources.is_empty() {
             return panel.child(

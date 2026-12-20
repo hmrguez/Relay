@@ -1,7 +1,11 @@
-use super::*;
+use super::{Cx, Ide, IdeAction};
+use crate::app::Page;
+use gpui::Window;
+use std::path::PathBuf;
 
 #[derive(Clone, PartialEq)]
 pub enum DatabaseAction {
+    Toggle,
     Connect,
     Create,
     Forget(PathBuf),
@@ -14,6 +18,14 @@ impl IdeAction for DatabaseAction {
     fn perform(self, ide: &mut Ide, w: &mut Window, cx: &mut Cx) {
         use DatabaseAction::*;
         match self {
+            Toggle => {
+                ide.console.visible = !ide.console.visible;
+                if ide.console.visible {
+                    w.focus(&ide.console.focus)
+                } else {
+                    ide.focus_page(w, cx)
+                }
+            }
             Connect => ide.prompt(true, w, cx),
             Create => {
                 let rx = cx.prompt_for_new_path(&ide.root, Some("local.sqlite"));

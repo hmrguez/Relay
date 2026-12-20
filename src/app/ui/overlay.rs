@@ -101,7 +101,8 @@ impl Ide {
                         }
                     }))
                     .map(|d| match a {
-                        A::Open(p, _) | A::Usage(p, _) => d.child(file_icon(&p)),
+                        A::Editor(EditorAction::Open(p, _))
+                        | A::Editor(EditorAction::Usage(p, _)) => d.child(file_icon(&p)),
                         A::Sessions(SessionAction::New(provider)) => d.child(agent(provider)),
                         A::Data(SourceAction::Form(sources::Kind::S3, _)) => d.child(icon("inbox")),
                         A::Data(_)
@@ -116,7 +117,9 @@ impl Ide {
                         A::Panel(Panel::Commit) => d.child(icon("commit")),
                         A::Pick(Picker::Recent) => d.child(icon("history")),
                         A::Pick(Picker::NewFile) => d.child(icon("plus")),
-                        A::Db | A::Pick(Picker::Sources) => d.child(icon("db")),
+                        A::Sql(DatabaseAction::Toggle) | A::Pick(Picker::Sources) => {
+                            d.child(icon("db"))
+                        }
                         A::Review => d.child(icon("review")),
                         A::Sessions(SessionAction::Split) => d.child(icon("split")),
                         A::Terminal(ShellAction::Toggle) | A::Terminal(ShellAction::New) => {
@@ -124,7 +127,7 @@ impl Ide {
                         }
                         A::Refresh => d.child(icon("refresh")),
                         A::Pick(Picker::Branches) | A::Git(_) => d.child(icon("branch")),
-                        A::Find | A::Pick(_) => d.child(icon("search")),
+                        A::Editor(EditorAction::Find) | A::Pick(_) => d.child(icon("search")),
                         A::Sessions(SessionAction::Pin(_)) => d.child(icon("star")),
                         A::Sessions(SessionAction::Archive(_)) => d.child(icon("inbox")),
                         A::Sessions(SessionAction::Stop(_)) => d.child(icon("circle-x")),

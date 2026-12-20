@@ -1,4 +1,8 @@
-use super::*;
+use super::{
+    Cx, ExplorerAction, GitAction, Ide, IdeAction, IdeCommand, Panel, SourceAction, chord,
+};
+use crate::app::Page;
+use gpui::{Focusable, Keystroke, Window};
 impl Ide {
     pub(crate) fn keys(&mut self, key: &Keystroke, w: &mut Window, cx: &mut Cx) {
         self.last_shift = None;
@@ -153,7 +157,9 @@ impl Ide {
                         self.files.index = i
                     }
                 }
-                "enter" | "left" | "right" if dir => self.act(IdeCommand::Toggle(path), w, cx),
+                "enter" | "left" | "right" if dir => {
+                    self.act(IdeCommand::Explorer(ExplorerAction::Toggle(path)), w, cx)
+                }
                 _ => return,
             }
             self.files.scroll.scroll_to_item(self.files.index);

@@ -1,7 +1,10 @@
-use super::*;
+use super::{Cx, GitAction, Ide, Panel, Picker, SourceAction};
+use gpui::Window;
 
 mod database;
 mod dispatch;
+mod editor;
+mod explorer;
 mod focus;
 mod keyboard;
 pub mod menu;
@@ -10,6 +13,8 @@ mod session;
 mod shell;
 mod shortcuts;
 pub use database::DatabaseAction;
+pub use editor::EditorAction;
+pub use explorer::ExplorerAction;
 pub use registry::{SHORTCUTS, Shortcut, searchable};
 pub use session::SessionAction;
 pub use shell::ShellAction;
@@ -26,32 +31,19 @@ pub enum IdeCommand {
     Preferences,
     CycleFocus(bool),
     Maximize,
-    Find,
+    Editor(EditorAction),
+    Explorer(ExplorerAction),
     Data(SourceAction),
     Git(GitAction),
     Pick(Picker),
-    Open(PathBuf, Option<Position>),
-    Usage(PathBuf, Position),
     Project,
-
     Sessions(SessionAction),
     Terminal(ShellAction),
     Sql(DatabaseAction),
     Panel(Panel),
-    Db,
-    Toggle(PathBuf),
-    Collapse,
-    Reveal,
     Review,
-    Close,
     Back,
     Forward,
-    Save,
-    Reload(PathBuf),
-    CopyDraft(PathBuf),
     Refresh,
-    Documentation,
-    Definition,
-    FindUsages,
     Quit,
 }

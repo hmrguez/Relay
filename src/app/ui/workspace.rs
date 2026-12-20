@@ -43,8 +43,18 @@ impl Ide {
                         )
                     },
                 )
-                .child(tool("target", "Reveal in Project", A::Reveal, cx))
-                .child(tool("close", "Close Editor", A::Close, cx)),
+                .child(tool(
+                    "target",
+                    "Reveal in Project",
+                    A::Explorer(ExplorerAction::Reveal),
+                    cx,
+                ))
+                .child(tool(
+                    "close",
+                    "Close Editor",
+                    A::Editor(EditorAction::Close),
+                    cx,
+                )),
             _ => bar
                 .child(icon("folder"))
                 .child(dim(name(&self.root)))

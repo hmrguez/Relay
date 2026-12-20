@@ -59,7 +59,12 @@ impl Ide {
                         A::Git(GitAction::Filter(Default::default())),
                         cx,
                     ))
-                    .child(tool("target", "Select Opened File", A::Reveal, cx))
+                    .child(tool(
+                        "target",
+                        "Select Opened File",
+                        A::Explorer(ExplorerAction::Reveal),
+                        cx,
+                    ))
                     .child(tool(
                         "chevrons-up-down",
                         "Collapse Changes",

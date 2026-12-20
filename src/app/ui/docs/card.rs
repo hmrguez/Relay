@@ -53,7 +53,7 @@ impl Documentation {
                         let key = if card.pinned {
                             "esc".into()
                         } else {
-                            hint(&A::Documentation, cx)
+                            hint(&A::Editor(EditorAction::Documentation), cx)
                         };
                         d.when(!key.is_empty(), |d| d.child(keycap(key)))
                     }),

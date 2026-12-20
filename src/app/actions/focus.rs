@@ -1,4 +1,9 @@
-use super::*;
+use super::{Cx, Ide, Panel, Picker};
+#[cfg(target_os = "macos")]
+use crate::app::startup;
+use crate::app::{Page, Preferences};
+use gpui::{App, Focusable, ModifiersChangedEvent, Window};
+use std::time::{Duration, Instant};
 impl Ide {
     pub(crate) fn modifiers(&mut self, e: &ModifiersChangedEvent, w: &mut Window, cx: &mut Cx) {
         // Refresh the hover hit-test even when Command changes under a stationary mouse.

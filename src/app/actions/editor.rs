@@ -1,0 +1,58 @@
+use super::{Cx, Ide, IdeAction};
+use crate::app::Page;
+use gpui::{ClipboardItem, Window};
+use gpui_component::input::Position;
+use std::path::PathBuf;
+
+#[derive(Clone, PartialEq)]
+pub enum EditorAction {
+    Find,
+    Open(PathBuf, Option<Position>),
+    Usage(PathBuf, Position),
+    Close,
+    Save,
+    Reload(PathBuf),
+    CopyDraft(PathBuf),
+    Documentation,
+    Definition,
+    FindUsages,
+}
+impl IdeAction for EditorAction {
+    fn perform(self, ide: &mut Ide, w: &mut Window, cx: &mut Cx) {
+        use EditorAction::*;
+        match self {
+            Find => w.dispatch_action(Box::new(gpui_component::input::Search), cx),
+            Open(path, pos) => ide.open(path, pos, w, cx),
+            Usage(path, pos) => ide.open_symbol(path, pos, w, cx),
+            Close => {
+                if !ide.save_all(w, cx) {
+                    return;
+                }
+                let closed = ide.page.clone();
+                if let Page::File(ref path) = closed {
+                    ide.editor.buffers.remove(path);
+                    ide.settings.recent.retain(|p| p != path);
+                }
+                ide.history.retain(|x| x.0 != closed);
+                ide.forward.clear();
+                ide.page = Page::Empty;
+                ide.navigate(true, w, cx);
+                ide.forward.clear();
+                ide.focus_page(w, cx)
+            }
+            Save => {
+                ide.save_all(w, cx);
+            }
+            CopyDraft(path) => {
+                cx.write_to_clipboard(ClipboardItem::new_string(
+                    ide.editor.buffers[&path].input.read(cx).value().to_string(),
+                ));
+                ide.status = "Draft copied".into()
+            }
+            Reload(path) => ide.reload_draft(&path, w, cx),
+            Documentation => ide.documentation(cx),
+            Definition => ide.definition(w, cx),
+            FindUsages => ide.usages(w, cx),
+        }
+    }
+}

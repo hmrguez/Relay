@@ -41,7 +41,7 @@ impl Ide {
                         d.child(tool(
                             "external-link",
                             "Open File",
-                            A::Open(self.root.join(&path), None),
+                            A::Editor(EditorAction::Open(self.root.join(&path), None)),
                             cx,
                         ))
                     })

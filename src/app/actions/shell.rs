@@ -1,4 +1,5 @@
-use super::*;
+use super::{Cx, Ide, IdeAction};
+use gpui::Window;
 
 #[derive(Clone, PartialEq)]
 pub enum ShellAction {

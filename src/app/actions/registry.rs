@@ -1,4 +1,8 @@
-use super::*;
+use super::{
+    DatabaseAction, EditorAction, ExplorerAction, GitAction, IdeCommand, Panel, Picker,
+    SessionAction, ShellAction,
+};
+use crate::{git, project::Agent};
 use IdeCommand as A;
 pub struct Shortcut {
     pub id: &'static str,
@@ -34,7 +38,7 @@ shortcuts! {
         Split "split" => "Split editor and session", A::Sessions(SessionAction::Split), "cmd-5";
         Log "log" => "Git log", A::Git(GitAction::Toggle), "cmd-6";
         Terminal "terminal" => "Terminal", A::Terminal(ShellAction::Toggle), "cmd-7";
-        Database "database" => "Database", A::Db, "cmd-8";
+        Database "database" => "Database", A::Sql(DatabaseAction::Toggle), "cmd-8";
     ]
     "Workspace" => [
         Actions "actions" => "Find action", A::Pick(Picker::Actions), "cmd-shift-a";
@@ -65,20 +69,20 @@ shortcuts! {
         Open "open" => "Go to file", A::Pick(Picker::Files), "cmd-shift-o";
         OpenAlt "open_alt" => "Go to file (alternate)", A::Pick(Picker::Files), "cmd-p";
         Recent "recent" => "Recent files", A::Pick(Picker::Recent), "cmd-e";
-        Find "find" => "Find in editor", A::Find, "cmd-f";
+        Find "find" => "Find in editor", A::Editor(EditorAction::Find), "cmd-f";
         Search "search" => "Find in files", A::Pick(Picker::Text), "cmd-shift-f";
         Line "line" => "Go to line", A::Pick(Picker::Line), "cmd-l";
-        Docs "docs" => "Show documentation", A::Documentation, "cmd-i";
-        Definition "definition" => "Go to definition", A::Definition, "cmd-b";
-        Usages "usages" => "Find usages", A::FindUsages, "alt-f7";
-        Reveal "reveal" => "Select opened file", A::Reveal, "";
+        Docs "docs" => "Show documentation", A::Editor(EditorAction::Documentation), "cmd-i";
+        Definition "definition" => "Go to definition", A::Editor(EditorAction::Definition), "cmd-b";
+        Usages "usages" => "Find usages", A::Editor(EditorAction::FindUsages), "alt-f7";
+        Reveal "reveal" => "Select opened file", A::Explorer(ExplorerAction::Reveal), "";
         Back "back" => "Back", A::Back, "alt-cmd-left";
         Forward "forward" => "Forward", A::Forward, "alt-cmd-right";
         BackAlt "back_alt" => "Back (alternate)", A::Back, "cmd-[";
         ForwardAlt "forward_alt" => "Forward (alternate)", A::Forward, "cmd-]";
         NewFile "new_file" => "New file", A::Pick(Picker::NewFile), "cmd-n";
-        Save "save" => "Save all", A::Save, "cmd-s";
-        Close "close" => "Close editor", A::Close, "cmd-w";
+        Save "save" => "Save all", A::Editor(EditorAction::Save), "cmd-s";
+        Close "close" => "Close editor", A::Editor(EditorAction::Close), "cmd-w";
     ]
     "Git" => [
         CommitAlt "commit_alt" => "Commit panel (alternate)", A::Panel(Panel::Commit), "cmd-k";

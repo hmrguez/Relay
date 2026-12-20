@@ -15,7 +15,7 @@ impl Ide {
                     .unwrap_or(Path::new(""))
                     .display()
                     .to_string(),
-                Open(p.clone(), None),
+                Editor(EditorAction::Open(p.clone(), None)),
             )
         };
         let mut choices = match mode {
@@ -59,7 +59,10 @@ impl Ide {
                         (
                             s.clone(),
                             format!("{}:{}", name(p), line + 1),
-                            Open(p.clone(), Some(Position::new(*line as u32, 0))),
+                            Editor(EditorAction::Open(
+                                p.clone(),
+                                Some(Position::new(*line as u32, 0)),
+                            )),
                         )
                     })
                     .collect();
@@ -77,7 +80,7 @@ impl Ide {
                     (
                         file,
                         format!("{}:{}", pos.line + 1, pos.character + 1),
-                        Usage(p.clone(), *pos),
+                        Editor(EditorAction::Usage(p.clone(), *pos)),
                     )
                 })
                 .collect(),
@@ -138,11 +141,15 @@ impl Ide {
                 rows
             }
             Picker::Conflict(p) => vec![
-                choice("Copy my draft to clipboard", "", CopyDraft(p.clone())),
+                choice(
+                    "Copy my draft to clipboard",
+                    "",
+                    Editor(EditorAction::CopyDraft(p.clone())),
+                ),
                 choice(
                     "Discard my draft and reload from disk",
                     "",
-                    Reload(p.clone()),
+                    Editor(EditorAction::Reload(p.clone())),
                 ),
             ],
             Picker::Sources => vec![

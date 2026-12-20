@@ -1,5 +1,7 @@
-use super::*;
+use super::{DatabaseAction, GitAction, Ide, IdeCommand, Panel, Picker, SHORTCUTS};
+use crate::app::{Page, Preferences};
 use IdeCommand as A;
+use gpui::{App, Focusable, Keystroke, Window};
 pub fn chord(k: &Keystroke) -> String {
     let mut key = k.clone();
     key.modifiers.function = false;

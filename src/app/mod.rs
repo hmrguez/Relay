@@ -14,7 +14,9 @@ mod vcs;
 mod window;
 
 use crate::{database, git, language, palette, project, sources, terminal, utils};
-use actions::{DatabaseAction, IdeAction, IdeCommand, SessionAction, ShellAction};
+use actions::{
+    DatabaseAction, EditorAction, ExplorerAction, IdeAction, IdeCommand, SessionAction, ShellAction,
+};
 use connections::SourceAction;
 use editor::code_input;
 use gpui::{prelude::*, *};
@@ -22,11 +24,9 @@ use gpui_component::{
     Theme,
     input::{InputEvent, InputState, Position, RopeExt},
 };
-use language::to_editor;
 use picker::Picker;
 use preferences::Preferences;
 use project::{Agent, Session, Settings};
-use sessions::Chat;
 pub use startup::run;
 use std::{
     collections::{HashMap, HashSet},

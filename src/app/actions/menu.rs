@@ -1,5 +1,6 @@
 use super::registry::ActionId;
-use super::*;
+use super::{Cx, EditorAction, Ide, IdeCommand};
+use gpui::{App, Menu, MenuItem, Window};
 use gpui_component::input;
 
 #[derive(gpui::Action, Clone, PartialEq, Eq, serde::Deserialize)]
@@ -113,10 +114,10 @@ impl Ide {
         use IdeCommand::*;
         let a = run.0.command();
         if self.dialog.is_some() {
-            if a == Close {
+            if a == Editor(EditorAction::Close) {
                 self.close_dialog(false, w, cx)
             }
-        } else if self.options.open && a == Close {
+        } else if self.options.open && a == Editor(EditorAction::Close) {
             self.options_close(false, w, cx)
         } else if (!self.options.open && self.data.form.is_none()) || a == Quit {
             self.act(a, w, cx)

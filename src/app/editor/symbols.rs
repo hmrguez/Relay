@@ -1,5 +1,22 @@
 use super::*;
+use crate::language::to_editor;
 impl Ide {
+    /// Locations returned by a server use UTF-16 columns in the destination file.
+    pub(in crate::app) fn open_symbol(
+        &mut self,
+        path: PathBuf,
+        pos: Position,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) {
+        if let Err(e) = self.buffer(&path, w, cx) {
+            self.status = e.to_string();
+            return;
+        }
+        let pos = to_editor(self.editor.buffers[&path].input.read(cx).text(), pos);
+        self.open(path, Some(pos), w, cx)
+    }
+
     pub(in crate::app) fn diagnostics(&mut self, cx: &mut Cx) {
         while let Some(event) = self.editor.languages.next_event() {
             match event {
@@ -73,14 +90,7 @@ impl Ide {
                     return;
                 }
                 match result {
-                    Ok((path, pos)) => {
-                        if let Err(e) = v.buffer(&path, w, cx) {
-                            v.status = e.to_string()
-                        } else {
-                            let pos = to_editor(v.editor.buffers[&path].input.read(cx).text(), pos);
-                            v.open(path, Some(pos), w, cx)
-                        }
-                    }
+                    Ok((path, pos)) => v.open_symbol(path, pos, w, cx),
                     Err(e) => v.status = e.to_string(),
                 }
                 cx.notify()

@@ -1,4 +1,11 @@
-use super::*;
+use super::{Cx, Ide, IdeAction, Picker};
+use crate::{
+    app::{Page, sessions::Chat},
+    project::{self, Agent},
+    utils,
+};
+use gpui::Window;
+use std::collections::HashSet;
 fn toggle(set: &mut HashSet<String>, id: String) {
     if !set.remove(&id) {
         set.insert(id);

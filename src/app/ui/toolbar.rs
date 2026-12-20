@@ -109,7 +109,10 @@ impl Ide {
                 )
                 .when(self.shells.visible, active),
             )
-            .child(tool("db", "Database", A::Db, cx).when(self.console.visible, active))
+            .child(
+                tool("db", "Database", A::Sql(DatabaseAction::Toggle), cx)
+                    .when(self.console.visible, active),
+            )
             .child(
                 row()
                     .flex_1()
