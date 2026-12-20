@@ -56,6 +56,16 @@ Run the checks relevant to the feature you changed. Each language test needs the
 | `sh tests/postgres.sh` | Temporary PostgreSQL cluster on a private Unix socket. Requires `initdb`, `pg_ctl`, and `psql` |
 | `python3 tests/s3.py` | AWS CLI v2 upload, list, and download against a loopback server with test credentials |
 
+## Apple Silicon builds and releases
+
+The [macOS workflow](.github/workflows/macos.yml) runs on every branch and tag push. It checks formatting, file lengths, types and Clippy warnings, runs tests, and audits both lockfiles for high and critical vulnerabilities. Each successful build uploads `Relay-<version>-macos-arm64.zip` to the Actions run. The app is signed ad hoc and has no Apple notarization.
+
+**Any branch can publish a release.** To release, bump `[package].version` in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and commit both files. Use `make version` to see the version that will ship. The build sets the app's numeric version before signing.
+
+The first successful push publishes the first release. After that, the workflow publishes only if the version exceeds every published SemVer tag, including prereleases. It accepts tags with or without a leading `v` and ignores drafts. For example, `1.2.0-rc.1` publishes as a prerelease, and `1.2.0` can follow it. GitHub creates the `v<version>` tag on the pushed commit. If that tag already points elsewhere, publishing fails.
+
+Run `node --test .github/scripts/release.test.cjs` after `npm ci --ignore-scripts` to test the version checks locally.
+
 ## Prepare a pull request
 
 1. Work on a branch in your fork. Use the [source guide](ARCHITECTURE.md) to locate the view, state, and tests for the feature.
