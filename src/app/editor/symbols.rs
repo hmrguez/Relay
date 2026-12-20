@@ -1,0 +1,91 @@
+use super::*;
+impl Ide {
+    pub(in crate::app) fn diagnostics(&mut self, cx: &mut Cx) {
+        while let Some(event) = self.editor.languages.next_event() {
+            match event {
+                language::Event::Ready => {}
+                language::Event::Error(s) => self.status = s,
+                language::Event::Diagnostics(d) => {
+                    if let Some(path) = language::file(d.uri.as_str())
+                        && let Some(b) = self.editor.buffers.get(&path)
+                    {
+                        b.input.update(cx, |state, cx| {
+                            let text = state.text().clone();
+                            if let Some(set) = state.diagnostics_mut() {
+                                set.reset(&text);
+                                for mut error in d.diagnostics {
+                                    for pos in [&mut error.range.start, &mut error.range.end] {
+                                        *pos = to_editor(&text, *pos)
+                                    }
+                                    set.push(error)
+                                }
+                            }
+                            cx.notify()
+                        });
+                    }
+                }
+            }
+            cx.notify()
+        }
+    }
+    pub(in crate::app) fn usages(&mut self, w: &mut Window, cx: &mut Cx) {
+        let Page::File(path) = &self.page else { return };
+        let b = &self.editor.buffers[path];
+        let Some(doc) = &b.doc else {
+            self.status = "Find Usages is unavailable for this file".into();
+            return;
+        };
+        let input = b.input.read(cx);
+        let task = doc.usages(input.text(), input.cursor());
+        let source = self.page.clone();
+        self.editor.usages.clear();
+        self.pick(Picker::Usages, w, cx);
+        self.status = "Searching…".into();
+        cx.spawn_in(w, async move |weak, cx| {
+            let result = task.await;
+            let _ = weak.update_in(cx, |v, _, cx| {
+                if v.page != source || v.picker.mode != Some(Picker::Usages) {
+                    return;
+                }
+                v.status = match result {
+                    Ok(locations) => {
+                        v.editor.usages = locations;
+                        format!("{} locations", v.editor.usages.len())
+                    }
+                    Err(e) => e.to_string(),
+                };
+                cx.notify()
+            });
+        })
+        .detach()
+    }
+    pub(in crate::app) fn definition(&mut self, w: &mut Window, cx: &mut Cx) {
+        let Page::File(path) = &self.page else { return };
+        let b = &self.editor.buffers[path];
+        let Some(doc) = &b.doc else { return };
+        let input = b.input.read(cx);
+        let task = doc.definition(input.text(), input.cursor());
+        let source = self.page.clone();
+        cx.spawn_in(w, async move |weak, cx| {
+            let result = task.await;
+            let _ = weak.update_in(cx, |v, w, cx| {
+                if v.page != source {
+                    return;
+                }
+                match result {
+                    Ok((path, pos)) => {
+                        if let Err(e) = v.buffer(&path, w, cx) {
+                            v.status = e.to_string()
+                        } else {
+                            let pos = to_editor(v.editor.buffers[&path].input.read(cx).text(), pos);
+                            v.open(path, Some(pos), w, cx)
+                        }
+                    }
+                    Err(e) => v.status = e.to_string(),
+                }
+                cx.notify()
+            });
+        })
+        .detach();
+    }
+}
