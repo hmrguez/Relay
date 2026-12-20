@@ -147,7 +147,7 @@ impl Ide {
                 .child(toggle(
                     "Reduce motion",
                     d.reduce_motion,
-                    "Skip opening animations for panels and menus.",
+                    "Skip animations for panels, menus and folders.",
                     cx,
                     |p| p.reduce_motion ^= true,
                 )),

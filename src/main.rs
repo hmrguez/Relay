@@ -32,6 +32,7 @@ use std::{
 use terminal::Terminal;
 
 type Cx<'a> = Context<'a, Ide>;
+type TreeEntry = (PathBuf, usize, bool);
 type Field = Entity<InputState>;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Panel {
@@ -146,7 +147,8 @@ struct Ide {
     tree_index: usize,
     usages: Vec<(PathBuf, Position)>,
     dirs: HashSet<PathBuf>,
-    tree: Vec<(PathBuf, usize, bool)>,
+    tree: Vec<TreeEntry>,
+    tree_motion: Option<ui::FolderMotion>,
     files: Arc<Vec<PathBuf>>,
     page: Page,
     history: Vec<(Page, Position)>,
@@ -234,6 +236,7 @@ impl Ide {
             usages: vec![],
             dirs: Default::default(),
             tree: vec![],
+            tree_motion: None,
             files: Default::default(),
             page: Page::Empty,
             history: vec![],
@@ -359,6 +362,7 @@ impl Ide {
         self.dirs = HashSet::from([self.root.clone(), self.root.join("src")]);
         self.files = Default::default();
         self.tree.clear();
+        self.tree_motion = None;
         self.show_shell = false;
         self.ready = false;
         self.status = format!("Opening {}…", name(&self.root));
@@ -565,6 +569,7 @@ impl Ide {
         }
     }
     fn reveal(&mut self) {
+        self.tree_motion = None;
         if let Page::File(path) = &self.page {
             for p in path
                 .ancestors()

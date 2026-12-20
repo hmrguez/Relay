@@ -109,10 +109,11 @@ impl Ide {
                     .position(|(path, _, _)| *path == p)
                     .unwrap_or_default();
                 w.focus(&self.tree_focus);
-                if !self.dirs.remove(&p) {
-                    self.dirs.insert(p);
+                let opening = !self.dirs.remove(&p);
+                if opening {
+                    self.dirs.insert(p.clone());
                 }
-                self.tree = project::tree(&self.root, &self.dirs)
+                self.refresh_folders(Some(p), opening, cx);
             }
             Reveal => {
                 self.panel = crate::Panel::Files;
@@ -120,8 +121,12 @@ impl Ide {
                 self.reveal()
             }
             Collapse => {
+                let root_closed = !self.dirs.contains(&self.root);
                 self.dirs = HashSet::from([self.root.clone()]);
-                self.tree = project::tree(&self.root, &self.dirs)
+                self.tree_index = 0;
+                self.tree_scroll.scroll_to_item(0);
+                w.focus(&self.tree_focus);
+                self.refresh_folders(root_closed.then(|| self.root.clone()), root_closed, cx);
             }
             Panel(p) => {
                 self.panel = if p == self.panel {

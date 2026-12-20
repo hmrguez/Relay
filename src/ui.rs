@@ -4,7 +4,9 @@ use layout::{Pane, divider, extent};
 mod data;
 pub(crate) mod docs;
 mod file_icons;
+mod folders;
 use file_icons::file_icon;
+pub(crate) use folders::FolderMotion;
 pub(crate) mod options;
 mod version;
 use super::*;
@@ -462,7 +464,30 @@ impl Ide {
             .track_scroll(&self.tree_scroll)
             .flex_1()
             .overflow_y_scroll();
-        for (i, (p, depth, folder)) in self.tree.iter().enumerate() {
+        let motion = self.tree_motion.as_ref();
+        let tree = motion
+            .and_then(|m| m.outgoing.as_ref())
+            .unwrap_or(&self.tree);
+        let fraction = motion.map_or(1., |m| m.fraction(Instant::now()));
+        let mut child = 0;
+        for (i, (p, depth, folder)) in tree.iter().enumerate() {
+            let visible = if let Some(m) = motion.filter(|m| m.affects(p, *depth)) {
+                let amount = m.visible(child, fraction);
+                child += 1;
+                if amount <= 0. {
+                    continue;
+                }
+                amount
+            } else {
+                1.
+            };
+            let open = if motion.is_some_and(|m| m.rotating(p, *depth, tree.get(i + 1))) {
+                fraction
+            } else if self.dirs.contains(p) {
+                1.
+            } else {
+                0.
+            };
             let excluded = project::excluded(p);
             let selected = matches!(&self.page,Page::File(path) if path==p);
             let color = if excluded { MUTED } else { INK };
@@ -479,9 +504,11 @@ impl Ide {
                 .gap(px(6.))
                 .text_color(tone(color))
                 .when(selected, |d| d.bg(tone(HOVER)))
-                .when(self.tree_focus.is_focused(w) && self.tree_index == i, |d| {
-                    d.bg(tone(SELECTED))
-                })
+                .when(
+                    self.tree_focus.is_focused(w)
+                        && self.tree.get(self.tree_index).is_some_and(|e| e.0 == *p),
+                    |d| d.bg(tone(SELECTED)),
+                )
                 .when(*depth == 0, |d| d.font_weight(FontWeight::SEMIBOLD))
                 .child(
                     row()
@@ -489,14 +516,9 @@ impl Ide {
                         .justify_center()
                         .flex_none()
                         .when(*folder, |d| {
-                            d.child(
-                                icon(if self.dirs.contains(p) {
-                                    "chevron-down"
-                                } else {
-                                    "chevron-right"
-                                })
-                                .size(px(13.)),
-                            )
+                            d.child(icon("chevron-right").size(px(13.)).with_transformation(
+                                Transformation::rotate(radians(std::f32::consts::FRAC_PI_2 * open)),
+                            ))
                         }),
                 )
                 .child(if *folder {
@@ -508,7 +530,20 @@ impl Ide {
                     file_icon(p)
                 })
                 .child(div().truncate().child(name(p)));
-            list = list.child(item)
+            list = if visible < 1. {
+                list.child(
+                    col()
+                        .relative()
+                        .flex_none()
+                        .h(px(visible * 29.))
+                        .overflow_hidden()
+                        .opacity(visible)
+                        .child(item)
+                        .child(div().absolute().inset_0().occlude()),
+                )
+            } else {
+                list.child(item)
+            }
         }
         panel().h_full().child(header).child(list)
     }
@@ -1126,6 +1161,7 @@ impl Ide {
 }
 impl Render for Ide {
     fn render(&mut self, w: &mut Window, cx: &mut Cx) -> impl IntoElement {
+        self.tick_folders(w, cx);
         let center = self.panes(w, cx);
         let docs = self.docs.view(w, cx);
         col()
