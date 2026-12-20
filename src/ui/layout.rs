@@ -220,7 +220,7 @@ impl Ide {
             right.is_some(),
         );
         self.editor_origin = point(px(7. + (sidebar + GAP) * side_fraction), px(97.));
-        let height = f32::from(size.height) - 72.;
+        let height = f32::from(size.height) - 46. - 7.;
         let active = if self.vcs.visible {
             Some(Pane::Git)
         } else if self.show_shell && !self.shells.is_empty() {

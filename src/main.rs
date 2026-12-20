@@ -158,7 +158,7 @@ struct Ide {
     server: Option<Arc<language::Server>>,
     events: mpsc::Receiver<language::Event>,
     sender: mpsc::Sender<language::Event>,
-    lsp_status: String,
+    status_since: Option<(String, Instant)>,
     chats: Vec<Chat>,
     last_agent: Option<String>,
     show_archived: bool,
@@ -247,7 +247,7 @@ impl Ide {
             server: None,
             events,
             sender,
-            lsp_status: String::new(),
+            status_since: None,
             chats: vec![],
             last_agent: None,
             show_archived: false,
@@ -304,6 +304,16 @@ impl Ide {
                 if weak
                     .update_in(cx, |v, w, cx| {
                         v.diagnostics(cx);
+                        if let Some((message, started)) = &v.status_since
+                            && message == &v.status
+                            && started.elapsed() > Duration::from_secs(6)
+                            && v.ready
+                            && !v.vcs.busy
+                            && v.picker.is_none()
+                        {
+                            v.status.clear();
+                            cx.notify();
+                        }
                         if tick % 5 == 0 {
                             v.reload_clean(w, cx)
                         }
@@ -350,7 +360,7 @@ impl Ide {
         self.forward.clear();
         self.buffers.clear();
         self.server = None;
-        self.lsp_status.clear();
+        self.status_since = None;
         (self.sender, self.events) = mpsc::channel();
         self.shells.clear();
         self.chats.clear();
@@ -442,8 +452,8 @@ impl Ide {
     fn diagnostics(&mut self, cx: &mut Cx) {
         while let Ok(event) = self.events.try_recv() {
             match event {
-                language::Event::Ready => self.lsp_status = "TypeScript".into(),
-                language::Event::Error(s) => self.lsp_status = s,
+                language::Event::Ready => {}
+                language::Event::Error(s) => self.status = s,
                 language::Event::Diagnostics(d) => {
                     if let Some(path) = language::file(d.uri.as_str())
                         && let Some(b) = self.buffers.get(&path)
@@ -480,9 +490,8 @@ impl Ide {
                 match language::Server::spawn(&self.root, self.sender.clone()) {
                     Ok(server) => {
                         self.server = Some(server);
-                        self.lsp_status = "Starting TypeScript…".into()
                     }
-                    Err(e) => self.lsp_status = format!("TypeScript unavailable · {e}"),
+                    Err(e) => self.status = format!("TypeScript unavailable · {e}"),
                 }
             }
             if let Some(server) = &self.server {

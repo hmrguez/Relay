@@ -381,6 +381,23 @@ impl Ide {
                         .child(down()),
                 )
                 .child(spacer())
+                .when_some(
+                    self.buffers[p]
+                        .input
+                        .read(cx)
+                        .diagnostics()
+                        .map(|d| d.len())
+                        .filter(|n| *n > 0),
+                    |d, n| {
+                        d.child(
+                            div()
+                                .mr(px(8.))
+                                .text_size(px(12.))
+                                .text_color(tone(DANGER))
+                                .child(format!("{n} diagnostic{}", if n == 1 { "" } else { "s" })),
+                        )
+                    },
+                )
                 .child(tool("target", "Reveal in Project", A::Reveal, cx))
                 .child(tool("close", "Close Editor", A::Close, cx)),
             _ => bar
@@ -927,79 +944,6 @@ impl Ide {
                     .child(t),
             )
     }
-    fn footer(&self, cx: &Cx) -> Div {
-        let mut bar = row()
-            .h(px(26.))
-            .flex_none()
-            .text_size(px(12.))
-            .gap(px(7.))
-            .px(px(13.))
-            .text_color(tone(ICON))
-            .overflow_hidden();
-        match &self.page {
-            Page::File(p) => {
-                bar = bar
-                    .child(icon("folder").size(px(12.)).text_color(tone(LINK)))
-                    .child(name(&self.root));
-                for s in p
-                    .strip_prefix(&self.root)
-                    .unwrap_or(p)
-                    .iter()
-                    .rev()
-                    .take(6)
-                    .collect::<Vec<_>>()
-                    .into_iter()
-                    .rev()
-                {
-                    bar = bar.child(icon("chevron-right").size(px(12.)));
-                    if p.file_name() == Some(s) {
-                        bar = bar.child(file_icon(p))
-                    }
-                    bar = bar.child(s.to_string_lossy().to_string())
-                }
-                let b = &self.buffers[p];
-                let input = b.input.read(cx);
-                let pos = input.cursor_position();
-                bar = bar.child(spacer()).child(dim(self.status.clone()));
-                if b.doc.is_some() {
-                    let errors = input.diagnostics().map(|d| d.len()).unwrap_or_default();
-                    if errors > 0 {
-                        bar = bar.child(
-                            div()
-                                .text_color(tone(DANGER))
-                                .child(format!("{errors} diagnostics")),
-                        )
-                    }
-                    bar = bar.child(file_icon(p)).child(dim(self.lsp_status.clone()))
-                }
-                return bar
-                    .child(click("position", A::Pick(Picker::Line), cx).child(format!(
-                        "{}:{}",
-                        pos.line + 1,
-                        pos.character + 1
-                    )))
-                    .child(dim("UTF-8"));
-            }
-            Page::Agent(id) => {
-                bar = bar
-                    .child(agent(self.settings.agent))
-                    .child(div().truncate().child(self.title(id)))
-            }
-            Page::DataSource if self.bucket().is_some() => {
-                bar = bar.child(icon("inbox")).child("S3")
-            }
-            Page::DataSource => {
-                bar = bar.child(icon("db")).child(if self.source().is_some() {
-                    "PostgreSQL"
-                } else {
-                    "SQLite"
-                })
-            }
-            Page::Review => bar = bar.child(icon("branch")).child(self.branch.clone()),
-            Page::Empty => bar = bar.child(dim(project::short(&self.root))),
-        }
-        bar.child(spacer()).child(dim(self.status.clone()))
-    }
     fn overlay(&self, mode: &Picker, w: &Window, cx: &Cx) -> Div {
         let title = match mode {
             Picker::Files => "Search Everywhere",
@@ -1161,6 +1105,15 @@ impl Ide {
 impl Render for Ide {
     fn render(&mut self, w: &mut Window, cx: &mut Cx) -> impl IntoElement {
         self.tick_folders(w, cx);
+        if self.status.is_empty() {
+            self.status_since = None;
+        } else if self
+            .status_since
+            .as_ref()
+            .is_none_or(|(msg, _)| msg != &self.status)
+        {
+            self.status_since = Some((self.status.clone(), Instant::now()));
+        }
         let center = self.panes(w, cx);
         let docs = self.docs.view(w, cx);
         col()
@@ -1205,8 +1158,40 @@ impl Render for Ide {
                 "toolbar",
                 (self.picker.is_some() || self.options.open || self.data.form.is_some()) as usize,
             )))
-            .child(row().flex_1().min_h_0().px(px(7.)).child(center))
-            .child(self.footer(cx))
+            .child(row().flex_1().min_h_0().px(px(7.)).pb(px(7.)).child(center))
+            .when(
+                self.ready && !self.status.is_empty() && self.picker.is_none(),
+                |d| {
+                    d.child(
+                        row()
+                            .id("status")
+                            .absolute()
+                            .right(px(19.))
+                            .bottom(px(19.))
+                            .max_w(relative(0.65))
+                            .px(px(12.))
+                            .py(px(8.))
+                            .gap(px(10.))
+                            .bg(tone(MENU))
+                            .rounded(px(9.))
+                            .border_1()
+                            .border_color(tone(EDGE))
+                            .shadow_lg()
+                            .occlude()
+                            .child(div().truncate().child(self.status.clone()))
+                            .child(icon("close").size(px(13.)))
+                            .cursor_pointer()
+                            .on_click(cx.listener(|v, _, _, cx| {
+                                v.status.clear();
+                                cx.notify()
+                            }))
+                            .tooltip({
+                                let message = self.status.clone();
+                                move |w, cx| Tooltip::new(message.clone()).build(w, cx)
+                            }),
+                    )
+                },
+            )
             .children(docs)
             .when_some(self.data.form.as_ref(), |d, f| {
                 d.child(self.source_form(f, cx))

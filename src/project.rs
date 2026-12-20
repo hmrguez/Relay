@@ -26,11 +26,6 @@ pub fn now() -> u64 {
 pub fn name(p: &Path) -> String {
     p.file_name().unwrap_or_default().to_string_lossy().into()
 }
-pub fn short(p: &Path) -> String {
-    p.strip_prefix(home())
-        .map(|r| format!("~/{}", r.display()))
-        .unwrap_or_else(|_| p.display().to_string())
-}
 pub fn age(time: u64) -> String {
     let seconds = now().saturating_sub(time);
     for (n, u) in [(2592000, "mo"), (86400, "d"), (3600, "h"), (60, "m")] {
