@@ -6,6 +6,7 @@ mod lifecycle;
 mod navigation;
 mod picker;
 mod preferences;
+mod runs;
 mod sessions;
 mod shells;
 mod startup;
@@ -27,6 +28,7 @@ use gpui_component::{
 use picker::Picker;
 use preferences::Preferences;
 use project::{Agent, PreviewKind, Session, Settings};
+use runs::RunAction;
 pub use startup::run;
 use std::{
     collections::{HashMap, HashSet},

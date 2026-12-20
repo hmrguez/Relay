@@ -74,6 +74,17 @@ pub fn install(cx: &mut App) {
             ],
         ),
         menu(
+            "Run",
+            vec![
+                item("Run Selected Configuration", ActionId::StartRun),
+                item("Stop Selected Configuration", ActionId::StopRun),
+                MenuItem::separator(),
+                item("Choose Configuration…", ActionId::PickRun),
+                item("New Configuration…", ActionId::NewRun),
+                item("Edit Selected Configuration…", ActionId::EditRun),
+            ],
+        ),
+        menu(
             "Sessions",
             vec![
                 item("New Codex Session", ActionId::Codex),

@@ -17,6 +17,8 @@ These are the default bindings. Press **⇧⌘A** to find a command by name. Ope
 | Tab / ⇧Tab | Move between controls |
 | ⌘N | Start a session with the last agent if Sessions is visible, otherwise create a file |
 | ⌥⇧Return | Choose an agent |
+| ⌥⌘R | Choose a [run configuration](workspace.md#run-configurations) |
+| ⌘R / ⌘. | Run or stop the selected configuration |
 | ⌘\\ | Toggle the editor and session split |
 | ⌥F12 or ⌘ + backtick | Toggle the local shell |
 | ⌘Q | Quit Relay |

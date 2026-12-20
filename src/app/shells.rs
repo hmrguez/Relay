@@ -1,6 +1,13 @@
 use super::*;
+pub(super) struct ShellTab {
+    pub(super) term: Entity<Terminal>,
+    pub(super) run: Option<project::RunConfig>,
+}
+
 pub(super) struct Shells {
-    pub(super) tabs: Vec<Entity<Terminal>>,
+    pub(super) tabs: Vec<ShellTab>,
+    pub(super) scripts: Vec<project::RunConfig>,
+    pub(super) scroll: ScrollHandle,
     pub(super) selected: usize,
     pub(super) visible: bool,
     pub(super) focus: FocusHandle,
@@ -9,6 +16,8 @@ impl Shells {
     pub(super) fn new(cx: &App) -> Self {
         Self {
             tabs: vec![],
+            scripts: vec![],
+            scroll: ScrollHandle::new(),
             selected: 0,
             visible: false,
             focus: cx.focus_handle(),
@@ -17,6 +26,8 @@ impl Shells {
 
     pub(super) fn reset(&mut self) {
         self.tabs.clear();
+        self.scripts.clear();
+        self.scroll = ScrollHandle::new();
         self.selected = 0;
         self.visible = false;
     }
@@ -32,7 +43,8 @@ impl Ide {
                 if focus {
                     w.focus(&term.read(cx).focus)
                 }
-                self.shells.tabs.push(term)
+                self.shells.tabs.push(ShellTab { term, run: None });
+                self.shells.scroll.scroll_to_item(self.shells.selected);
             }
             Err(e) => self.status = e.to_string(),
         }

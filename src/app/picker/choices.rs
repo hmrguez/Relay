@@ -19,6 +19,24 @@ impl Ide {
             )
         };
         let mut choices = match mode {
+            Picker::Runs => {
+                let mut rows = self
+                    .configurations()
+                    .filter(|c| {
+                        utils::fuzzy(&c.name, &q).is_some()
+                            || utils::fuzzy(&c.command, &q).is_some()
+                    })
+                    .map(|c| {
+                        (
+                            c.name.clone(),
+                            c.command.clone(),
+                            Run(RunAction::Select(c.id.clone())),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                rows.push(choice("New configuration…", "", Run(RunAction::New)));
+                return rows;
+            }
             Picker::Files => {
                 if q.is_empty() {
                     return self

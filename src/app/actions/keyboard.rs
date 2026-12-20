@@ -80,6 +80,7 @@ impl Ide {
                 .shells
                 .tabs
                 .iter()
+                .map(|t| &t.term)
                 .chain(
                     self.sessions
                         .chats
@@ -169,6 +170,14 @@ impl Ide {
             }
             self.files.scroll.scroll_to_item(self.files.index);
             cx.notify()
+        } else if self.picker.mode == Some(super::Picker::Runs) && m.platform && k == "enter" {
+            if let Some((_, _, IdeCommand::Run(super::RunAction::Select(id)))) =
+                self.choices(cx).get(self.picker.selected)
+            {
+                self.act(IdeCommand::Run(super::RunAction::Launch(id.clone())), w, cx)
+            } else {
+                self.confirm(w, cx)
+            }
         } else if self.picker.mode.is_some() && !m.platform {
             match k {
                 "escape" => {

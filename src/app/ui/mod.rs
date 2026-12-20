@@ -10,6 +10,8 @@ pub(super) mod markdown;
 pub(super) mod options;
 mod overlay;
 mod preview;
+mod runs;
+mod terminal_header;
 mod toolbar;
 mod version;
 mod widgets;
@@ -106,7 +108,7 @@ impl Render for Ide {
                 }),
             )
             // Invalidate pending hover tooltips when an overlay takes the pointer.
-            .child(self.toolbar(cx).track_focus(&self.toolbar_focus).id((
+            .child(self.toolbar(w, cx).track_focus(&self.toolbar_focus).id((
                 "toolbar",
                 (self.picker.mode.is_some()
                     || self.options.open

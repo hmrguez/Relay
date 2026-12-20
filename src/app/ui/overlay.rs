@@ -2,6 +2,7 @@ use super::*;
 impl Ide {
     pub(in crate::app::ui) fn overlay(&self, mode: &Picker, w: &Window, cx: &Cx) -> Div {
         let title = match mode {
+            Picker::Runs => return self.run_picker(w, cx),
             Picker::Files => "Search Everywhere",
             Picker::Recent => "Recent Files",
             Picker::Line => "Go to Line or Column",
@@ -127,6 +128,7 @@ impl Ide {
                         A::Terminal(ShellAction::Toggle) | A::Terminal(ShellAction::New) => {
                             d.child(icon("square-terminal"))
                         }
+                        A::Run(_) | A::Pick(Picker::Runs) => d.child(icon("play")),
                         A::Refresh => d.child(icon("refresh")),
                         A::Pick(Picker::Branches) | A::Git(_) => d.child(icon("branch")),
                         A::Editor(EditorAction::Find) | A::Pick(_) => d.child(icon("search")),

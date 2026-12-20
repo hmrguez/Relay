@@ -24,7 +24,7 @@ impl Ide {
                 .shells
                 .tabs
                 .get(self.shells.selected)
-                .map(|t| t.read(cx).focus.clone()),
+                .map(|t| t.term.read(cx).focus.clone()),
             Area::Session if self.split_visible() => self
                 .sessions
                 .last_agent

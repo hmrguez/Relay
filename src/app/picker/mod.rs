@@ -6,6 +6,7 @@ mod git_choices;
 use std::path::Component;
 #[derive(Clone, PartialEq, Eq)]
 pub enum Picker {
+    Runs,
     Sources,
     Files,
     Recent,
@@ -37,6 +38,9 @@ impl Ide {
         if matches!(mode, Picker::Files | Picker::Text) {
             self.refresh(cx)
         }
+        if mode == Picker::Runs {
+            self.shells.scripts = project::scripts(&self.root);
+        }
         let init = match &mode {
             Picker::Name(id) => self.title(id),
             _ => String::new(),
@@ -52,6 +56,7 @@ impl Ide {
         self.picker.filter.update(cx, |s, cx| {
             s.set_placeholder(
                 match mode {
+                    Picker::Runs => "Choose run configuration…",
                     Picker::Agents => "Choose agent…",
                     Picker::Session(_) => "Session actions…",
                     Picker::Sources => "Add data source…",

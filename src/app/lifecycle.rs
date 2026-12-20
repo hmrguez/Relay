@@ -55,6 +55,7 @@ impl Ide {
     }
     fn start_project(&mut self, w: &mut Window, cx: &mut Cx) {
         self.ready = true;
+        self.shells.scripts = project::scripts(&self.root);
         if cx.global::<Preferences>().open_shell {
             self.new_shell(false, w, cx);
         }

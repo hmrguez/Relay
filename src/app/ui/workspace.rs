@@ -143,53 +143,13 @@ impl Ide {
         }
     }
     pub(in crate::app::ui) fn bottom(&self, height: f32, cx: &Cx) -> Div {
-        let mut header = strip()
-            .child(icon("square-terminal"))
-            .child(heading("Terminal").mr(px(8.)));
-        for (i, _) in self.shells.tabs.iter().enumerate() {
-            header = header.child(
-                click(("shell", i), A::Terminal(ShellAction::Select(i)), cx)
-                    .h(px(24.))
-                    .gap(px(6.))
-                    .pl(px(9.))
-                    .pr(px(4.))
-                    .text_size(px(12.))
-                    .when(i == self.shells.selected, |d| {
-                        d.bg(tone(HOVER)).rounded_full()
-                    })
-                    .child(if i == 0 {
-                        "Local".into()
-                    } else {
-                        format!("Local {}", i + 1)
-                    })
-                    .child(
-                        click(("close-shell", i), A::Terminal(ShellAction::Close(i)), cx)
-                            .size(px(15.))
-                            .child(icon("close").size(px(13.)).text_color(tone(MUTED))),
-                    ),
-            )
-        }
-        header = header
-            .child(tool(
-                "plus",
-                "New Terminal",
-                A::Terminal(ShellAction::New),
-                cx,
-            ))
-            .child(spacer())
-            .child(tool(
-                "minus",
-                "Hide Terminal",
-                A::Terminal(ShellAction::Toggle),
-                cx,
-            ));
-        let t = self.shells.tabs[self.shells.selected].clone();
+        let header = self.terminal_header(cx);
+        let t = self.shells.tabs[self.shells.selected].term.clone();
         panel()
             .track_focus(&self.shells.focus)
             .h(px(height))
             .flex_none()
             .child(header)
-            .when(t.read(cx).ended(), |d| d.child(dim("Process exited")))
             .child(
                 div()
                     .flex_1()

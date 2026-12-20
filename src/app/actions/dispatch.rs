@@ -67,6 +67,7 @@ impl Ide {
             Editor(action) => action.perform(self, w, cx),
             Explorer(action) => action.perform(self, w, cx),
             Sessions(action) => action.perform(self, w, cx),
+            Run(action) => action.perform(self, w, cx),
             Terminal(action) => action.perform(self, w, cx),
             Sql(action) => action.perform(self, w, cx),
             Data(action) => action.perform(self, w, cx),

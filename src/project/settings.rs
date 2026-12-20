@@ -10,6 +10,8 @@ use std::{
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub runs: Vec<super::RunConfig>,
+    pub selected_run: Option<String>,
     pub names: HashMap<String, String>,
     pub pins: HashSet<String>,
     pub archived: HashSet<String>,

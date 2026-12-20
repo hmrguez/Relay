@@ -1,6 +1,9 @@
 use super::*;
 impl Ide {
     pub(in crate::app::ui) fn dialog_view(&self, d: &Dialog, cx: &Cx) -> Div {
+        if let Body::Run(f) = &d.body {
+            return self.run_form(d, f, cx);
+        }
         let info = d.body.copy();
         let upload = matches!(d.body, Body::Upload(_));
         let content = panel()

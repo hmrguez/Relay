@@ -1,9 +1,11 @@
+mod run;
 mod view;
 use super::*;
 use git::Operation as Op;
 use options::control;
 
 pub(crate) enum Body {
+    Run(Box<crate::app::runs::RunForm>),
     Git(Op),
     Upload(Box<connections::Transfer>),
 }
@@ -26,6 +28,7 @@ struct ConfirmationText {
 impl Body {
     fn copy(&self) -> ConfirmationText {
         let op = match self {
+            Self::Run(_) => unreachable!("Run forms have their own view"),
             Self::Git(op) => op,
             Self::Upload(t) => {
                 return ConfirmationText {
@@ -115,6 +118,7 @@ impl Ide {
         }
         if accept {
             match dialog.body {
+                Body::Run(_) => (),
                 Body::Git(op) => self.act(A::Git(GitAction::Execute(op)), w, cx),
                 Body::Upload(t) => self.start_transfer(*t, true, w, cx),
             }
@@ -124,7 +128,12 @@ impl Ide {
     pub(crate) fn dialog_key(&mut self, key: &Keystroke, w: &mut Window, cx: &mut Cx) {
         let Some(d) = &self.dialog else { return };
         let m = key.modifiers;
+        let form = match &d.body {
+            Body::Run(f) => Some(f),
+            _ => None,
+        };
         match key.key.as_str() {
+            "escape" if form.is_some_and(|f| f.deleting) => self.toggle_delete(w, cx),
             "escape" => self.close_dialog(false, w, cx),
             "w" if m.platform => self.close_dialog(false, w, cx),
             "tab" => {
@@ -137,6 +146,18 @@ impl Ide {
                     w.focus(if m.shift { &d.accept } else { &d.cancel });
                 }
             }
+            "enter"
+                if form.is_some_and(|f| {
+                    !f.deleting
+                        && (m.platform
+                            || f.fields
+                                .iter()
+                                .any(|field| field.focus_handle(cx).is_focused(w)))
+                }) =>
+            {
+                self.save_run(m.platform, w, cx)
+            }
+            _ if form.is_some() => return,
             "enter" if m.platform => self.close_dialog(true, w, cx),
             "enter" if d.focus.is_focused(w) => {
                 if d.body.copy().caution {

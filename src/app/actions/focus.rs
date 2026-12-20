@@ -81,7 +81,7 @@ impl Ide {
         } else if self.shells.visible
             && let Some(t) = self.shells.tabs.get(self.shells.selected)
         {
-            let f = t.read(cx).focus.clone();
+            let f = t.term.read(cx).focus.clone();
             panes.push((self.shells.focus.clone(), Some(f)));
         }
         let current = panes

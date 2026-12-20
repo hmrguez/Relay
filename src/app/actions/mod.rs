@@ -1,4 +1,4 @@
-use super::{Cx, GitAction, Ide, Panel, Picker, SourceAction};
+use super::{Cx, GitAction, Ide, Panel, Picker, RunAction, SourceAction};
 use gpui::Window;
 
 mod database;
@@ -41,6 +41,7 @@ pub enum IdeCommand {
     Terminal(ShellAction),
     Sql(DatabaseAction),
     Panel(Panel),
+    Run(RunAction),
     Review,
     Back,
     Forward,

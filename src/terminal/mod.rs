@@ -13,6 +13,9 @@ pub struct Terminal {
     cell: f32,
     selection: Option<(Coord, Coord)>,
 }
+pub struct Exited;
+impl EventEmitter<Exited> for Terminal {}
+
 impl Terminal {
     pub fn spawn(
         root: &Path,
@@ -20,17 +23,37 @@ impl Terminal {
         args: &[String],
         cx: &mut App,
     ) -> anyhow::Result<Entity<Self>> {
-        let process = Process::start(root, program, args)?;
-        Ok(cx.new(|cx: &mut Context<Self>| {
+        Ok(Self::with_process(
+            Process::start(root, program, args, false)?,
+            cx,
+        ))
+    }
+    pub fn spawn_run(
+        root: &Path,
+        program: &str,
+        args: &[String],
+        cx: &mut App,
+    ) -> anyhow::Result<Entity<Self>> {
+        Ok(Self::with_process(
+            Process::start(root, program, args, true)?,
+            cx,
+        ))
+    }
+    fn with_process(process: Process, cx: &mut App) -> Entity<Self> {
+        cx.new(|cx: &mut Context<Self>| {
             cx.spawn(async move |weak, cx| {
                 loop {
                     Timer::after(Duration::from_millis(32)).await;
                     if weak
                         .update(cx, |v, cx| {
-                            if v.process.changed.swap(false, Ordering::AcqRel) {
+                            let ended = v.ended();
+                            if ended {
+                                cx.emit(Exited);
+                            }
+                            if ended || v.process.changed.swap(false, Ordering::AcqRel) {
                                 cx.notify()
                             }
-                            v.ended()
+                            ended
                         })
                         .unwrap_or(true)
                     {
@@ -46,10 +69,23 @@ impl Terminal {
                 origin: Default::default(),
                 selection: None,
             }
-        }))
+        })
     }
     pub fn ended(&self) -> bool {
-        self.process.exited.load(Ordering::Acquire)
+        self.process.exit.get().is_some()
+    }
+    pub fn stopping(&self) -> bool {
+        self.process.stopping && !self.ended()
+    }
+    pub fn stop(&mut self) -> anyhow::Result<()> {
+        self.process.stop(false)
+    }
+    pub fn result(&self) -> Option<(String, bool)> {
+        self.process.exit.get().map(|status| match status {
+            _ if self.process.stopping => ("Stopped".into(), false),
+            Ok(code) => (code.to_string(), code.success()),
+            Err(e) => (e.clone(), false),
+        })
     }
     pub fn send_tab(&self, reverse: bool) {
         let _ = self

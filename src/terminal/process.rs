@@ -1,10 +1,16 @@
 use crate::palette::{self, Token};
-use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
+use nix::{
+    sys::signal::{Signal, killpg},
+    unistd::Pid,
+};
+use portable_pty::{
+    ChildKiller, CommandBuilder, ExitStatus, MasterPty, PtySize, native_pty_system,
+};
 use std::{
     io::{Read, Write},
     path::Path,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
         atomic::{AtomicBool, Ordering},
         mpsc,
     },
@@ -59,11 +65,15 @@ pub(super) struct Process {
     pub(super) input: mpsc::Sender<String>,
     pub(super) parser: Arc<Mutex<Parser<Replies>>>,
     pub(super) changed: Arc<AtomicBool>,
-    pub(super) exited: Arc<AtomicBool>,
+    pub(super) exit: Arc<OnceLock<Result<ExitStatus, String>>>,
+    group: Option<Pid>,
+    pub(super) stopping: bool,
 }
 impl Drop for Process {
     fn drop(&mut self) {
-        if !self.exited.load(Ordering::Acquire) {
+        if self.group.is_some() {
+            let _ = self.stop(true);
+        } else if self.exit.get().is_none() {
             let _ = self.killer.kill();
         }
     }
@@ -82,7 +92,27 @@ fn fit_screen(screen: &mut Screen, rows: u16, cols: u16) {
     screen.set_size(rows, cols);
 }
 impl Process {
-    pub(super) fn start(root: &Path, program: &str, args: &[String]) -> anyhow::Result<Self> {
+    pub(super) fn stop(&mut self, force: bool) -> anyhow::Result<()> {
+        if let Some(pid) = self.group
+            && self.exit.get().is_none()
+        {
+            let signal = if force || self.stopping {
+                Signal::SIGKILL
+            } else {
+                Signal::SIGTERM
+            };
+            killpg(pid, signal)?;
+            self.stopping = true;
+        }
+        Ok(())
+    }
+
+    pub(super) fn start(
+        root: &Path,
+        program: &str,
+        args: &[String],
+        run: bool,
+    ) -> anyhow::Result<Self> {
         let pair = native_pty_system().openpty(PtySize {
             rows: 24,
             cols: 100,
@@ -99,6 +129,17 @@ impl Process {
         let mut writer = pair.master.take_writer()?;
         let mut child = pair.slave.spawn_command(cmd)?;
         drop(pair.slave);
+        // portable-pty calls setsid before exec. A run owns this process
+        // group, including the shell and foreground package manager children.
+        let group = if run {
+            let pid = child
+                .process_id()
+                .filter(|&p| p > 1)
+                .ok_or_else(|| anyhow::anyhow!("Missing run process ID"))?;
+            Some(Pid::from_raw(pid as i32))
+        } else {
+            None
+        };
         let killer = child.clone_killer();
         let (input, rx) = mpsc::channel::<String>();
         let parser = Arc::new(Mutex::new(Parser::new_with_callbacks(
@@ -108,8 +149,8 @@ impl Process {
             Replies(input.clone()),
         )));
         let changed = Arc::new(AtomicBool::new(true));
-        let exited = Arc::new(AtomicBool::new(false));
-        let (screen, dirty, done) = (parser.clone(), changed.clone(), exited.clone());
+        let exit = Arc::new(OnceLock::new());
+        let (screen, dirty, done) = (parser.clone(), changed.clone(), exit.clone());
         thread::spawn(move || {
             for msg in rx {
                 if writer
@@ -130,8 +171,7 @@ impl Process {
                 screen.lock().unwrap().process(&buf[..n]);
                 dirty.store(true, Ordering::Release);
             }
-            let _ = child.wait();
-            done.store(true, Ordering::Release);
+            let _ = done.set(child.wait().map_err(|e| e.to_string()));
             dirty.store(true, Ordering::Release);
         });
         Ok(Self {
@@ -140,7 +180,9 @@ impl Process {
             input,
             parser,
             changed,
-            exited,
+            exit,
+            group,
+            stopping: false,
         })
     }
     pub(super) fn resize(&self, rows: u16, cols: u16) {
@@ -157,36 +199,4 @@ impl Process {
     }
 }
 #[cfg(test)]
-mod tests {
-    use super::{Ordering, Path, Process, thread};
-    use std::time::Duration;
-    #[test]
-    fn shrinking_keeps_prompt_and_scrollback() {
-        let mut p = vt100::Parser::new(8, 50, 100);
-        p.process(b"first\r\nsecond\r\nthird\r\nfourth\r\n> next");
-        super::fit_screen(p.screen_mut(), 3, 50);
-        assert!(p.screen().contents().ends_with("> next"));
-        assert_eq!(p.screen().cursor_position(), (2, 6));
-        p.screen_mut().set_scrollback(2);
-        assert!(p.screen().contents().starts_with("first"));
-    }
-    #[test]
-    fn interactive_shell() {
-        let proc = Process::start(Path::new("/private/tmp"), "/bin/sh", &[]).unwrap();
-        proc.resize(15, 77);
-        proc.input
-            .send("printf 'relay-%s' 123; stty size; pwd; exit\r".into())
-            .unwrap();
-        for _ in 0..100 {
-            if proc.exited.load(Ordering::Acquire) {
-                break;
-            }
-            thread::sleep(Duration::from_millis(30))
-        }
-        let text = proc.parser.lock().unwrap().screen().contents();
-        assert!(
-            text.contains("relay-123") && text.contains("15 77") && text.contains("/private/tmp"),
-            "{text}"
-        );
-    }
-}
+mod tests;

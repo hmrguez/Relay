@@ -17,7 +17,7 @@ impl IdeAction for ShellAction {
                 ide.shells.visible = !ide.shells.visible;
                 if ide.shells.visible {
                     if let Some(t) = ide.shells.tabs.get(ide.shells.selected) {
-                        w.focus(&t.read(cx).focus)
+                        w.focus(&t.term.read(cx).focus)
                     } else {
                         ide.new_shell(true, w, cx)
                     }
@@ -28,6 +28,9 @@ impl IdeAction for ShellAction {
             New => ide.new_shell(true, w, cx),
             Close(i) => {
                 ide.shells.tabs.remove(i);
+                if i < ide.shells.selected {
+                    ide.shells.selected -= 1;
+                }
                 ide.shells.selected = ide
                     .shells
                     .selected
@@ -37,7 +40,14 @@ impl IdeAction for ShellAction {
             }
             Select(i) => {
                 ide.shells.selected = i;
-                w.focus(&ide.shells.tabs[i].read(cx).focus)
+                let tab = &ide.shells.tabs[i];
+                w.focus(&tab.term.read(cx).focus);
+                if let Some(run) = &tab.run
+                    && ide.configuration(&run.id).is_some()
+                {
+                    ide.settings.selected_run = Some(run.id.clone());
+                    ide.persist();
+                }
             }
         }
     }

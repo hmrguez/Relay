@@ -4952,6 +4952,7 @@ dependencies = [
  "image",
  "lsp-types",
  "markdown",
+ "nix 0.29.0",
  "portable-pty",
  "resvg",
  "rusqlite",

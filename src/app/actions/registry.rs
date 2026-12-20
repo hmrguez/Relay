@@ -1,5 +1,5 @@
 use super::{
-    DatabaseAction, EditorAction, ExplorerAction, GitAction, IdeCommand, Panel, Picker,
+    DatabaseAction, EditorAction, ExplorerAction, GitAction, IdeCommand, Panel, Picker, RunAction,
     SessionAction, ShellAction,
 };
 use crate::{git, project::Agent};
@@ -51,6 +51,13 @@ shortcuts! {
         Log "log" => "Git log", A::Git(GitAction::Toggle), "cmd-6";
         Terminal "terminal" => "Terminal", A::Terminal(ShellAction::Toggle), "cmd-7";
         Database "database" => "Database", A::Sql(DatabaseAction::Toggle), "cmd-8";
+    ]
+    "Run" => [
+        StartRun "run" => "Run selected configuration", A::Run(RunAction::Start), "cmd-r";
+        PickRun "pick_run" => "Choose run configuration", A::Pick(Picker::Runs), "alt-cmd-r";
+        StopRun "stop_run" => "Stop selected configuration", A::Run(RunAction::Stop), "cmd-.";
+        NewRun "new_run" => "New run configuration", A::Run(RunAction::New), "";
+        EditRun "edit_run" => "Edit selected configuration", A::Run(RunAction::EditSelected), "";
     ]
     "Workspace" => [
         Actions "actions" => "Find action", A::Pick(Picker::Actions), "cmd-shift-a";
