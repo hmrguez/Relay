@@ -113,24 +113,44 @@ impl Vcs {
             draft: String::new(),
         }
     }
-    fn scroll_hunk(&self) {
+    fn hunk_index(&self) -> Option<usize> {
         let hunks = if self.unified {
             &self.diff.unified_hunks
         } else {
             &self.diff.hunks
         };
-        if let Some(&row) = hunks.get(self.hunk) {
+        hunks.get(self.hunk).map(|&row| {
             let view = if self.unified {
                 &self.diff.compact_unified
             } else {
                 &self.diff.compact
             };
-            let index = if self.expanded {
+            if self.expanded {
                 row
             } else {
                 view.partition_point(|(i, _)| *i < row)
-            };
-            self.scroll.scroll_to_item(index, ScrollStrategy::Center);
+            }
+        })
+    }
+    fn scroll_hunk(&self) {
+        if let Some(index) = self.hunk_index() {
+            self.scroll
+                .scroll_to_item_strict(index, ScrollStrategy::Center);
+        }
+    }
+
+    // Keep the selected change in sight when the shell, log or agent takes
+    // vertical space. Leave the user's scroll position alone elsewhere.
+    pub fn fit_review(&self, height: f32) {
+        let Some(index) = self.hunk_index() else {
+            return;
+        };
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        let bottom = (index + 1) as f32 * 22. + f32::from(handle.offset().y);
+        let previous = f32::from(handle.bounds().size.height);
+        let viewport = height - 42. - 33. - 2.;
+        if previous > viewport + 0.5 && bottom > viewport && bottom <= previous + 0.5 {
+            self.scroll_hunk();
         }
     }
     pub fn current(&self) -> Option<&Commit> {

@@ -158,6 +158,7 @@ impl Ide {
             .min_w_0()
             .min_h_0()
             .child(self.workspace(top, cx));
+        let mut work_height = top;
         if self.split_visible()
             && let Some(id) = &self.last_agent
         {
@@ -181,6 +182,7 @@ impl Ide {
             } else {
                 work = work.flex_col();
                 let n = extent(self.settings.session_height, top * 0.5, 130., top - 136.);
+                work_height -= n + GAP;
                 (
                     Pane::StackedSession,
                     n,
@@ -190,6 +192,9 @@ impl Ide {
             work = work
                 .child(divider(pane, n, cx))
                 .child(appear(cx, "split-session", session))
+        }
+        if self.page == Page::Review {
+            self.vcs.fit_review(work_height);
         }
         middle = middle.child(work);
         if self.show_db {
