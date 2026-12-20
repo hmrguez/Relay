@@ -31,17 +31,21 @@ impl Ide {
         let run_width = if run_width < 25. { 0. } else { run_width };
         let actions_width = right + if run_width > 0. { run_width + 5. } else { 0. };
         let left = (available - actions_width).min(available * 0.5);
-        let compact = left < 218. && !self.branch.is_empty();
+        let compact = left < 200. && !self.branch.is_empty();
+        let badge_width = 20. + 2. * 6.;
         let project_width = if compact {
-            32.
+            badge_width
         } else {
-            (label_width(&title, w) + 58.).min(if self.branch.is_empty() {
+            (badge_width + 6. + label_width(&title, w)).min(if self.branch.is_empty() {
                 left - 8.
             } else {
-                (left * 0.48).max(95.)
+                left * 0.48
             })
         };
-        let branch_width = (label_width(&self.branch, w) + 54.).min(left - project_width - 20.);
+        let separator = if compact { 0. } else { 13. };
+        let branch_width =
+            (label_width(&self.branch, w) + 54.).min(left - project_width - separator - 8.);
+        let project_tip = format!("Open project…   {}", hint(&A::Project, cx));
         let branch = self.branch.clone();
         let new_session = A::Sessions(SessionAction::NewDefault);
         let session_key = self.shortcut_hint(&new_session, cx);
@@ -87,42 +91,43 @@ impl Ide {
                         )
                         .when(!compact, |d| {
                             d.child(fitted(title.clone(), false).font_weight(FontWeight::MEDIUM))
-                                .child(down())
                         })
-                        .tooltip(move |w, cx| Tooltip::new(title.clone()).build(w, cx)),
+                        .tooltip(move |w, cx| {
+                            Tooltip::new(format!("{title}  ·  {}", project_tip.trim_end()))
+                                .build(w, cx)
+                        }),
                     )
                     .when(!self.branch.is_empty(), |d| {
-                        d.when(!compact, |d| d.child(icon("chevron-right").size(px(12.))))
-                            .child(
-                                ax.item(
-                                    click("branch", A::Pick(Picker::Branches), cx),
-                                    format!("Branches, {branch}"),
-                                    A::Pick(Picker::Branches),
-                                    None,
-                                )
-                                .w(px(branch_width))
-                                .flex_none()
-                                .tooltip(move |w, cx| Tooltip::new(branch.clone()).build(w, cx))
-                                .relative()
-                                .child({
-                                    let cell = self.picker.branches.anchor.clone();
-                                    canvas(
-                                        move |bounds, _, _| cell.set(bounds.bottom_left()),
-                                        |_, _, _, _| {},
-                                    )
-                                    .absolute()
-                                    .inset_0()
-                                })
-                                .when(self.picker.mode == Some(Picker::Branches), |d| {
-                                    d.bg(tone(SELECTED))
-                                })
-                                .h(px(30.))
-                                .gap(px(6.))
-                                .px(px(7.))
-                                .child(icon("branch"))
-                                .child(fitted(self.branch.clone(), true).text_color(tone(MUTED)))
-                                .child(down()),
+                        d.when(!compact, |d| d.child(divider())).child(
+                            ax.item(
+                                click("branch", A::Pick(Picker::Branches), cx),
+                                format!("Branches, {branch}"),
+                                A::Pick(Picker::Branches),
+                                None,
                             )
+                            .w(px(branch_width))
+                            .flex_none()
+                            .tooltip(move |w, cx| Tooltip::new(branch.clone()).build(w, cx))
+                            .relative()
+                            .child({
+                                let cell = self.picker.branches.anchor.clone();
+                                canvas(
+                                    move |bounds, _, _| cell.set(bounds.bottom_left()),
+                                    |_, _, _, _| {},
+                                )
+                                .absolute()
+                                .inset_0()
+                            })
+                            .when(self.picker.mode == Some(Picker::Branches), |d| {
+                                d.bg(tone(SELECTED))
+                            })
+                            .h(px(30.))
+                            .gap(px(6.))
+                            .px(px(7.))
+                            .child(icon("branch"))
+                            .child(fitted(self.branch.clone(), true).text_color(tone(MUTED)))
+                            .child(down()),
+                        )
                     })
                     .child(drag()),
             )
