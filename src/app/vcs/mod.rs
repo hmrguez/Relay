@@ -52,6 +52,8 @@ pub struct Vcs {
     pub hunk: usize,
     pub scroll: UniformListScrollHandle,
     pub unified: bool,
+    manual_layout: bool,
+    pub horizontal_limit: f32,
     pub expanded: bool,
     pub x: f32,
     pub menu: Option<Point<Pixels>>,
@@ -100,6 +102,8 @@ impl Vcs {
             hunk: 0,
             scroll: Default::default(),
             unified: false,
+            manual_layout: false,
+            horizontal_limit: 0.,
             expanded: false,
             x: 0.,
             menu: None,
@@ -134,7 +138,7 @@ impl Vcs {
         })
     }
     pub fn pan_horizontal(&mut self, dx: f32) {
-        self.x = (self.x + dx).clamp(0., (self.diff.max_width as f32 * 8. - 80.).max(0.));
+        self.x = (self.x + dx).clamp(0., self.horizontal_limit);
     }
     pub fn pan_review(&mut self, key: &str) {
         let handle = self.scroll.0.borrow().base_handle.clone();
@@ -162,7 +166,20 @@ impl Vcs {
 
     // Keep the selected change in sight when the shell, log or agent takes
     // vertical space. Leave the user's scroll position alone elsewhere.
-    pub fn fit_review(&self, height: f32) {
+    pub fn fit_review(&mut self, height: f32, width: f32) {
+        let compact = width < 640.;
+        if !self.manual_layout && compact != self.unified {
+            self.unified = compact;
+            self.x = 0.;
+            self.scroll_hunk();
+        }
+        let usable = if self.unified {
+            width - 60.
+        } else {
+            width / 2. - 50.
+        };
+        self.horizontal_limit = (self.diff.max_width as f32 * 8. - usable).max(0.);
+        self.x = self.x.min(self.horizontal_limit);
         let Some(index) = self.hunk_index() else {
             return;
         };

@@ -56,6 +56,7 @@ impl IdeAction for GitAction {
                 g.scroll_hunk()
             }
             ToggleDiff(on) => {
+                g.manual_layout = true;
                 g.unified = on;
                 g.x = 0.;
                 g.scroll_hunk()

@@ -116,7 +116,10 @@ impl Ide {
                 .child(appear(cx, "home", actions)),
         )
     }
-    pub(in crate::app::ui) fn workspace(&self, top: f32, cx: &Cx) -> Div {
+    pub(in crate::app::ui) fn workspace(&mut self, top: f32, width: f32, cx: &Cx) -> Div {
+        if self.page == Page::Review {
+            self.vcs.fit_review(top, width);
+        }
         match &self.page {
             Page::Empty if !self.ready => panel()
                 .flex_1()

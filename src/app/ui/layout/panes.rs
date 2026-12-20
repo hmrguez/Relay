@@ -23,7 +23,7 @@ impl Ide {
             Area::Sidebar if self.panel != Panel::Hidden => self.sidebar(self.panel, height, w, cx),
             Area::Workspace => {
                 self.editor.origin = point(px(7.), px(97.));
-                self.workspace(height, cx)
+                self.workspace(height, width, cx)
                     .track_focus(&self.workspace_focus)
             }
             Area::Data if self.console.visible => {
@@ -109,12 +109,9 @@ impl Ide {
                 ))
                 .child(gutter(Pane::Sidebar, sidebar, side_fraction, cx))
         }
-        let mut work = div()
-            .flex()
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .child(self.workspace(top, cx).track_focus(&self.workspace_focus));
+        let mut work = div().flex().flex_1().min_w_0().min_h_0();
+        let mut work_width = available;
+        let mut split_view = None;
         let mut work_height = top;
         let (split, split_fraction) =
             self.exits
@@ -136,6 +133,7 @@ impl Ide {
                     250.,
                     available - min - GAP,
                 );
+                work_width -= (n + GAP) * split_fraction;
                 (
                     Pane::Session,
                     n,
@@ -151,6 +149,13 @@ impl Ide {
                     self.session_page(id, cx).flex_none().h(px(n)),
                 )
             };
+            split_view = Some((pane, n, session));
+        }
+        work = work.child(
+            self.workspace(work_height, work_width, cx)
+                .track_focus(&self.workspace_focus),
+        );
+        if let Some((pane, n, session)) = split_view {
             work = work
                 .child(gutter(pane, n, split_fraction, cx))
                 .child(appear(
@@ -164,9 +169,7 @@ impl Ide {
                     ),
                 ))
         }
-        if self.page == Page::Review {
-            self.vcs.fit_review(work_height);
-        }
+
         middle = middle.child(work);
         if right.is_some() {
             middle = middle

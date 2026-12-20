@@ -17,7 +17,7 @@ impl Ide {
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(rev.to_owned()),
                 )
-                .child(dim(path.clone()))
+                .child(fitted(path.clone(), true).text_color(tone(MUTED)))
         };
         let mut view = panel()
             .flex_1()
@@ -82,8 +82,27 @@ impl Ide {
                 strip()
                     .h(px(33.))
                     .bg(tone(RAISED))
-                    .child(header(&diff.left))
-                    .child(header(&diff.right)),
+                    .map(|d| {
+                        if unified {
+                            d.child(header(&format!("{} → {}", diff.left, diff.right)))
+                        } else {
+                            d.child(header(&diff.left)).child(header(&diff.right))
+                        }
+                    })
+                    .when(g.horizontal_limit > 0., |d| {
+                        d.child(
+                            row()
+                                .id("pan-hint")
+                                .text_color(tone(MUTED))
+                                .child("↔")
+                                .tooltip(|w, cx| {
+                                    Tooltip::new(
+                                        "Scroll horizontally or use the left and right arrow keys",
+                                    )
+                                    .build(w, cx)
+                                }),
+                        )
+                    }),
             );
         if !diff.message.is_empty() {
             view = view.child(dim(diff.message.clone()).p(px(14.)))
