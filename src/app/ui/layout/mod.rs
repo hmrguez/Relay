@@ -4,7 +4,7 @@ mod panes;
 mod tests;
 use super::*;
 
-const GAP: f32 = 6.;
+pub(super) const GAP: f32 = 6.;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Pane {

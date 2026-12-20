@@ -19,7 +19,7 @@ impl Ide {
                     })),
                     cx,
                 )
-                .pl(px(22.))
+                .pl(px(4.))
                 .h(px(29.))
                 .flex_none()
                 .child(if branch_width < 202. {
@@ -43,7 +43,9 @@ impl Ide {
                     .h(px(22.))
                     .gap(px(6.))
                     .flex_none()
-                    .child(icon("chevron-down"))
+                    .pl(px(4.))
+                    .text_color(tone(MUTED))
+                    .font_weight(FontWeight::SEMIBOLD)
                     .child(group),
             );
             for b in branches
@@ -88,7 +90,11 @@ impl Ide {
             .w(px(branch_width))
             .border_r_1()
             .border_color(tone(LINE))
-            .child(div().p(px(3.)).child(text_field(&g.branch_search)))
+            .child(
+                strip()
+                    .px(px(3.))
+                    .child(text_field(&g.branch_search).flex_1()),
+            )
             .child(list)
     }
 }

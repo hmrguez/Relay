@@ -128,7 +128,10 @@ impl Ide {
         for i in matches {
             let r = &g.log[i];
             let hash = r.hash.clone();
-            let msg = format!("{}  {}", hash, r.subject);
+            let msg = format!(
+                "{}  {}  {}  {}  {}",
+                hash, r.subject, r.author, r.date, r.refs
+            );
             let graph = graph(r, &mut lanes);
             list = list.child(
                 list_item(("commit-row", i), A::Git(GitAction::Select(i)), cx)
@@ -139,18 +142,36 @@ impl Ide {
                         }),
                     )
                     .h(px(24.))
-                    .gap(px(3.))
+                    .pr(px(6.))
+                    .gap(px(8.))
                     .flex_none()
                     .when(g.selected == Some(i), |d| d.bg(tone(SELECTED)))
                     .child(graph)
-                    .child(div().flex_1().truncate().child(r.subject.clone()))
-                    .when(!r.refs.is_empty(), |d| {
+                    .child(fitted(r.subject.clone(), false))
+                    .when(width > 570. && !r.refs.is_empty(), |d| {
                         d.child(icon("tag").size(px(13.)).text_color(tone(WARNING)))
-                            .child(dim(r.refs.clone()).text_size(px(11.)).max_w(px(95.)))
+                            .child(
+                                row()
+                                    .w(px(95.))
+                                    .flex_none()
+                                    .text_color(tone(MUTED))
+                                    .text_size(px(11.))
+                                    .child(fitted(r.refs.clone(), true)),
+                            )
                     })
-                    .child(div().truncate().w(px(68.)).child(r.author.clone()))
+                    .child(
+                        row()
+                            .w(px(76.))
+                            .flex_none()
+                            .child(fitted(r.author.clone(), false)),
+                    )
                     .when(width > 570., |d| {
-                        d.child(div().w(px(129.)).truncate().child(r.date.clone()))
+                        d.child(
+                            row()
+                                .w(px(129.))
+                                .flex_none()
+                                .child(fitted(r.date.clone(), false)),
+                        )
                     })
                     .tooltip(move |w, cx| Tooltip::new(msg.clone()).build(w, cx)),
             );

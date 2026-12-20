@@ -21,9 +21,10 @@ impl Ide {
                             .h(px(22.))
                             .flex_none()
                             .gap(px(4.))
-                            .child(icon("chevron-down"))
+                            .text_color(tone(MUTED))
+                            .font_weight(FontWeight::SEMIBOLD)
                             .child(icon("folder"))
-                            .child(folder.clone()),
+                            .child(fitted(folder.clone(), true)),
                     )
                 }
                 files = files.child(
@@ -33,19 +34,15 @@ impl Ide {
                         cx,
                     )
                     .h(px(22.))
-                    .pl(px(if folder.is_empty() { 14. } else { 37. }))
+                    .pl(px(if folder.is_empty() { 0. } else { 19. }))
                     .flex_none()
                     .gap(px(5.))
                     .when(self.page == Page::Review && g.diff.path == c.path, |d| {
                         d.bg(tone(HOVER))
                     })
                     .child(file_icon(p))
-                    .child(
-                        div()
-                            .truncate()
-                            .text_color(tone(color(&c.code)))
-                            .child(name(p)),
-                    ),
+                    .child(fitted(name(p), true).text_color(tone(color(&c.code))))
+                    .map(|d| full_label(d, c.path.clone())),
                 );
             }
             details = details
@@ -103,25 +100,17 @@ impl Ide {
                         .child(r.body.clone()),
                 )
         } else {
-            details = details
-                .child(
-                    col().flex_1().justify_center().items_center().child(
-                        div()
-                            .text_color(tone(MUTED))
-                            .text_size(px(12.))
-                            .px(px(10.))
-                            .whitespace_normal()
-                            .text_center()
-                            .child("Select a commit"),
-                    ),
-                )
-                .child(
-                    dim("Commit details")
-                        .h(relative(0.31))
-                        .border_t_1()
-                        .border_color(tone(LINE))
-                        .p(px(12.)),
-                )
+            details = details.child(
+                col().flex_1().justify_center().items_center().child(
+                    div()
+                        .text_color(tone(MUTED))
+                        .text_size(px(12.))
+                        .px(px(10.))
+                        .whitespace_normal()
+                        .text_center()
+                        .child("Select a commit"),
+                ),
+            )
         }
         details
     }

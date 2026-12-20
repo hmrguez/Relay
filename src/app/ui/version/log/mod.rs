@@ -13,6 +13,24 @@ impl Ide {
         let g = &self.vcs;
         let f = &g.filter;
         let width = f32::from(w.viewport_size().width);
+        let short = height < 232.;
+        let trailing = || {
+            [
+                tool("arrow-up", "Push…", A::Git(GitAction::Run(Op::Push)), cx),
+                tool(
+                    "refresh",
+                    "Fetch",
+                    A::Git(GitAction::Execute(Op::Fetch)),
+                    cx,
+                ),
+                tool(
+                    "target",
+                    "Reset Filters",
+                    A::Git(GitAction::Filter(Default::default())),
+                    cx,
+                ),
+            ]
+        };
         let mut head = strip()
             .pl(px(12.))
             .gap(px(7.))
@@ -36,8 +54,8 @@ impl Ide {
                         cx,
                     )
                     .gap(px(5.))
-                    .max_w(px(350.))
-                    .child(dim(format!(
+                    .max_w(px(320.))
+                    .child(div().text_color(tone(MUTED)).truncate().child(format!(
                         "{} {} {} {} {}",
                         f.branch,
                         f.author,
@@ -49,6 +67,7 @@ impl Ide {
                 )
             })
             .child(spacer())
+            .when(short && !g.console, |d| d.children(trailing()))
             .child(tool(
                 "ellipsis-vertical",
                 "Repository Actions",
@@ -76,11 +95,11 @@ impl Ide {
                     ),
             );
         }
-        let rail = col()
+        let mut rail = col()
             .h_full()
             .items_center()
             .flex_none()
-            .w(px(34.))
+            .w(px(RAIL))
             .pt(px(3.))
             .gap(px(3.))
             .border_r_1()
@@ -106,25 +125,10 @@ impl Ide {
                 "Pull…",
                 A::Git(GitAction::Run(Op::Pull)),
                 cx,
-            ))
-            .child(tool(
-                "arrow-up",
-                "Push…",
-                A::Git(GitAction::Run(Op::Push)),
-                cx,
-            ))
-            .child(tool(
-                "refresh",
-                "Fetch",
-                A::Git(GitAction::Execute(Op::Fetch)),
-                cx,
-            ))
-            .child(tool(
-                "target",
-                "Reset Filters",
-                A::Git(GitAction::Filter(Default::default())),
-                cx,
             ));
+        if !short {
+            rail = rail.children(trailing())
+        };
         let mut body = row().flex_1().min_h_0().child(rail);
         let branch_width = if branch_fraction > 0. {
             extent(
@@ -157,11 +161,26 @@ impl Ide {
                     cx,
                 ))
         }
-        body = body.child(self.log_commits(width - branch_width - detail_width, cx));
+        body = body.child(self.log_commits(
+            commit_width(width, branch_width, branch_fraction, detail_width),
+            cx,
+        ));
         let details = self.commit_details(detail_width, cx);
         panel.child(
             body.child(divider(Pane::Details, detail_width, cx))
                 .child(details),
         )
     }
+}
+
+const RAIL: f32 = 34.;
+fn commit_width(window: f32, branch: f32, fraction: f32, details: f32) -> f32 {
+    window - 14. - 2. - RAIL - (branch + layout::GAP) * fraction - details - layout::GAP
+}
+#[cfg(test)]
+#[core::prelude::v1::test]
+fn log_density_accounts_for_both_dividers() {
+    assert_eq!(commit_width(1024., 215., 1., 205.), 542.);
+    assert_eq!(commit_width(1024., 215., 0., 205.), 763.);
+    assert_eq!(commit_width(1024., 150., 1., 210.), 602.);
 }
