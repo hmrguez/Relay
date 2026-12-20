@@ -6,6 +6,7 @@ use vcs::G;
 mod database;
 mod git;
 mod language;
+use language::to_editor;
 mod menu;
 mod navigation;
 mod palette;
@@ -26,7 +27,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     rc::Rc,
-    sync::{Arc, mpsc},
+    sync::Arc,
     time::{Duration, Instant, SystemTime},
 };
 use terminal::Terminal;
@@ -160,9 +161,7 @@ struct Ide {
     history: Vec<(Page, Position)>,
     forward: Vec<(Page, Position)>,
     buffers: HashMap<PathBuf, Buffer>,
-    server: Option<Arc<language::Server>>,
-    events: mpsc::Receiver<language::Event>,
-    sender: mpsc::Sender<language::Event>,
+    languages: language::Workspace,
     status_since: Option<(String, Instant)>,
     chats: Vec<Chat>,
     last_agent: Option<String>,
@@ -231,7 +230,7 @@ impl Ide {
         .detach();
         let focus = cx.focus_handle();
         w.focus(&focus);
-        let (sender, events) = mpsc::channel();
+
         let mut v = Self {
             root: root.clone(),
             settings: Settings::default(),
@@ -257,9 +256,7 @@ impl Ide {
             history: vec![],
             forward: vec![],
             buffers: Default::default(),
-            server: None,
-            events,
-            sender,
+            languages: language::Workspace::new(),
             status_since: None,
             chats: vec![],
             last_agent: None,
@@ -381,9 +378,9 @@ impl Ide {
         self.history.clear();
         self.forward.clear();
         self.buffers.clear();
-        self.server = None;
+        self.languages = language::Workspace::new();
         self.status_since = None;
-        (self.sender, self.events) = mpsc::channel();
+
         self.shells.clear();
         self.chats.clear();
         self.db = None;
@@ -469,7 +466,7 @@ impl Ide {
         .detach()
     }
     fn diagnostics(&mut self, cx: &mut Cx) {
-        while let Ok(event) = self.events.try_recv() {
+        while let Some(event) = self.languages.next_event() {
             match event {
                 language::Event::Ready => {}
                 language::Event::Error(s) => self.status = s,
@@ -501,35 +498,25 @@ impl Ide {
             return Ok(());
         }
         let original = project::read(path)?;
-        let (lang, language_id) = language::language(path);
-        let input = editor(lang, original.clone(), w, cx);
-        let mut doc = None;
-        if let Some(id) = language_id {
-            if self.server.is_none() {
-                match language::Server::spawn(&self.root, self.sender.clone()) {
-                    Ok(server) => {
-                        self.server = Some(server);
-                    }
-                    Err(e) => self.status = format!("TypeScript unavailable · {e}"),
-                }
+
+        let language = language::for_path(path);
+        let input = editor(language.syntax, original.clone(), w, cx);
+        let doc = match self.languages.open(&self.root, path, &original, language) {
+            Ok(doc) => doc.map(Rc::new),
+            Err(error) => {
+                self.status = format!("{error:#}");
+                None
             }
-            if let Some(server) = &self.server {
-                let link = Rc::new(language::Document::new(
-                    server.clone(),
-                    path,
-                    id,
-                    original.clone(),
-                ));
-                let provider = self
-                    .docs
-                    .provider(link.clone(), path.to_owned(), cx.weak_entity());
-                input.update(cx, |s, _| {
-                    s.lsp.hover_provider = Some(provider);
-                    s.lsp.definition_provider = Some(link.clone());
-                    s.lsp.completion_provider = Some(link.clone());
-                });
-                doc = Some(link)
-            }
+        };
+        if let Some(link) = &doc {
+            let provider = self
+                .docs
+                .provider(link.clone(), path.to_owned(), cx.weak_entity());
+            input.update(cx, |s, _| {
+                s.lsp.hover_provider = Some(provider);
+                s.lsp.definition_provider = Some(link.clone());
+                s.lsp.completion_provider = Some(link.clone());
+            });
         }
         let p = path.to_owned();
         let sub = cx.subscribe(&input, move |v, input, event: &InputEvent, cx| {
@@ -680,7 +667,7 @@ impl Ide {
         let Page::File(path) = &self.page else { return };
         let b = &self.buffers[path];
         let Some(doc) = &b.doc else {
-            self.status = "Find Usages requires a JavaScript or TypeScript file".into();
+            self.status = "Find Usages is unavailable for this file".into();
             return;
         };
         let input = b.input.read(cx);
@@ -992,19 +979,6 @@ impl Ide {
         })
         .detach()
     }
-}
-fn to_editor(text: &gpui_component::input::Rope, mut p: Position) -> Position {
-    p.line = p.line.min(text.lines_len().saturating_sub(1) as u32);
-    let mut n = 0;
-    p.character = text
-        .slice_line(p.line as usize)
-        .chars()
-        .take_while(|c| {
-            n += c.len_utf16() as u32;
-            n <= p.character
-        })
-        .count() as u32;
-    p
 }
 fn main() {
     let mut paths =

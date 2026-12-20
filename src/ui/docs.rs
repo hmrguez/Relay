@@ -279,7 +279,7 @@ impl Ide {
         let Page::File(path) = &self.page else { return };
         let b = &self.buffers[path];
         let Some(doc) = &b.doc else {
-            self.status = "Documentation requires a JavaScript or TypeScript file".into();
+            self.status = "Documentation is unavailable for this file".into();
             return;
         };
         let input = b.input.read(cx);

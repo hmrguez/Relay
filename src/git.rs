@@ -521,7 +521,7 @@ fn highlighted(
 ) -> Vec<Option<SourceLine>> {
     use gpui_component::{highlighter::SyntaxHighlighter, input::Rope};
     let text = text.replace('\t', "    ");
-    let mut syntax = SyntaxHighlighter::new(crate::language::language(Path::new(path)).0);
+    let mut syntax = SyntaxHighlighter::new(crate::language::for_path(Path::new(path)).syntax);
     let source = Rope::from(text.as_str());
     syntax.update(None, &source);
     let runs = syntax.styles(&(0..source.len()), theme);
