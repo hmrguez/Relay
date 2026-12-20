@@ -252,9 +252,11 @@ impl Ide {
                 self.focus_page(w, cx)
             }
             Split => {
-                self.split = !self.split;
+                self.split = !self.split_visible();
                 if self.split {
-                    if let Page::Agent(_) = self.page {
+                    if !matches!(self.page, Page::File(_) | Page::Review)
+                        && self.last_agent.is_some()
+                    {
                         if let Some(path) = self.settings.recent.first().cloned() {
                             self.open(path, None, w, cx)
                         } else {
@@ -290,6 +292,9 @@ impl Ide {
                     return;
                 }
                 self.panel = crate::Panel::Commit;
+                if matches!(self.page, Page::Agent(_)) {
+                    self.split = true
+                }
                 self.visit(Page::Review, cx);
                 self.git_refresh(true, cx);
                 self.focus_page(w, cx)
@@ -851,7 +856,7 @@ impl Ide {
             self.results_scroll.scroll_to_item(self.selected);
             cx.notify()
         } else {
-            if k == "escape" && self.page == Page::Review {
+            if k == "escape" && self.page == Page::Review && self.focus.is_focused(w) {
                 self.act(CommandId::Back, w, cx)
             } else if self.picker.is_some()
                 && let Some(a) = self.shortcut(&e.keystroke, w, cx)

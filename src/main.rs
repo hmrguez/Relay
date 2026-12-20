@@ -821,6 +821,9 @@ impl Ide {
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "New Session".into())
     }
+    fn split_visible(&self) -> bool {
+        self.split && self.last_agent.is_some() && matches!(self.page, Page::File(_) | Page::Review)
+    }
     fn terminal(&self, id: &str) -> Option<&Entity<Terminal>> {
         self.chats
             .iter()
@@ -847,8 +850,10 @@ impl Ide {
         }
         self.settings.agent = chat.info.agent;
         self.last_agent = Some(id.clone());
-        self.panel = Panel::Agents;
-        if self.split && matches!(self.page, Page::File(_)) {
+        if !(self.split_visible() && self.page == Page::Review) {
+            self.panel = Panel::Agents;
+        }
+        if self.split_visible() {
             w.focus(&self.terminal(&id).unwrap().read(cx).focus)
         } else {
             self.visit(Page::Agent(id), cx);

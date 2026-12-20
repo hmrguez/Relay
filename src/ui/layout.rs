@@ -158,16 +158,20 @@ impl Ide {
             .min_w_0()
             .min_h_0()
             .child(self.workspace(top, cx));
-        if self.split
-            && matches!(self.page, Page::File(_))
+        if self.split_visible()
             && let Some(id) = &self.last_agent
         {
-            let (pane, n, session) = if available >= 520. {
+            let min = if self.page == Page::Review {
+                310.
+            } else {
+                250.
+            };
+            let (pane, n, session) = if available >= min + 260. {
                 let n = extent(
                     self.settings.session_width,
                     available * 0.46,
                     250.,
-                    available - 256.,
+                    available - min - GAP,
                 );
                 (
                     Pane::Session,

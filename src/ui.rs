@@ -304,7 +304,10 @@ impl Ide {
                 tool("review", "Review Code", A::Review, cx)
                     .when(self.page == Page::Review, active),
             )
-            .child(tool("split", "Split Editor and Session", A::Split, cx).when(self.split, active))
+            .child(
+                tool("split", "Split Editor and Session", A::Split, cx)
+                    .when(self.split_visible(), active),
+            )
             .child(divider())
             .child(tool("branch", "Git Log", A::Git(G::Toggle), cx).when(self.vcs.visible, active))
             .child(tool("square-terminal", "Terminal", A::Shell, cx).when(self.show_shell, active))
@@ -746,7 +749,12 @@ impl Ide {
             .when(self.split && matches!(self.page, Page::File(_)), |d| {
                 d.child(tool("plus", "Attach current file and line", A::Attach, cx))
             })
-            .child(tool("review", "Review changes", A::Review, cx))
+            .when(self.page != Page::Review, |d| {
+                d.child(tool("review", "Review changes", A::Review, cx))
+            })
+            .when(self.split_visible(), |d| {
+                d.child(tool("panel-right-close", "Hide session", A::Split, cx))
+            })
             .child(tool(
                 "ellipsis",
                 "Manage session",
@@ -755,10 +763,16 @@ impl Ide {
             ));
         let term = self.terminal(id);
         panel()
-            .flex_1()
             .h_full()
             .child(top)
-            .child(div().flex_1().min_h_0().p(px(8.)).children(term.cloned()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .bg(tone(TERM_BG))
+                    .p(px(10.))
+                    .children(term.cloned()),
+            )
             .when(term.is_none_or(|t| t.read(cx).ended()), |d| {
                 d.child(
                     row()
@@ -810,7 +824,7 @@ impl Ide {
                     self.console(top, cx)
                 }
             }
-            Page::Agent(id) => self.session_page(id, cx),
+            Page::Agent(id) => self.session_page(id, cx).flex_1(),
             Page::Review => self.diff_view(cx),
         }
     }
@@ -849,7 +863,15 @@ impl Ide {
             .flex_none()
             .child(header)
             .when(t.read(cx).ended(), |d| d.child(dim("Process exited")))
-            .child(div().flex_1().min_h_0().px(px(10.)).py(px(5.)).child(t))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .bg(tone(TERM_BG))
+                    .px(px(10.))
+                    .py(px(5.))
+                    .child(t),
+            )
     }
     fn footer(&self, cx: &Cx) -> Div {
         let mut bar = row()
