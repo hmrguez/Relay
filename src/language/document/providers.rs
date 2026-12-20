@@ -14,7 +14,7 @@ impl gpui_component::input::DefinitionProvider for Document {
         w: &mut Window,
         cx: &mut gpui::App,
     ) -> Task<Result<Vec<lsp_types::LocationLink>>> {
-        let Some(range) = source_symbol(text, offset) else {
+        let Some(range) = source_symbol(text, offset, self.language.identifier) else {
             return Task::ready(Ok(vec![]));
         };
         let cursor = text.offset_to_position(range.start);
@@ -46,11 +46,15 @@ impl gpui_component::input::DefinitionProvider for Document {
         })
     }
 }
-fn source_symbol(text: &Rope, offset: usize) -> Option<std::ops::Range<usize>> {
+fn source_symbol(
+    text: &Rope,
+    offset: usize,
+    identifier: fn(char) -> bool,
+) -> Option<std::ops::Range<usize>> {
     if offset > text.len() {
         return None;
     }
-    let ident = |c: &char| c.is_alphanumeric() || matches!(c, '_' | '$');
+    let ident = |c: &char| identifier(*c);
     let left: usize = text
         .chars_at(offset)
         .reversed()
@@ -67,9 +71,13 @@ fn source_symbol(text: &Rope, offset: usize) -> Option<std::ops::Range<usize>> {
 #[test]
 fn command_hover_finds_the_whole_token() {
     let text = Rope::from("a.$café(  )");
-    assert_eq!(source_symbol(&text, 4), Some(2..8));
-    assert_eq!(source_symbol(&text, 9), None);
-    assert_eq!(source_symbol(&text, 8), Some(2..8));
+    let identifier = crate::language::for_path(Path::new("x.js"))
+        .lsp
+        .unwrap()
+        .identifier;
+    assert_eq!(source_symbol(&text, 4, identifier), Some(2..8));
+    assert_eq!(source_symbol(&text, 9, identifier), None);
+    assert_eq!(source_symbol(&text, 8, identifier), Some(2..8));
 }
 impl CompletionProvider for Document {
     fn completions(
@@ -93,6 +101,6 @@ impl CompletionProvider for Document {
         })
     }
     fn is_completion_trigger(&self, _: usize, s: &str, _: &mut Context<InputState>) -> bool {
-        s.len() == 1 && s.ends_with(|c: char| c.is_alphanumeric() || "._$".contains(c))
+        (self.language.completion_trigger)(s)
     }
 }

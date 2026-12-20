@@ -75,3 +75,41 @@ fn typescript_round_trip() {
     std::fs::remove_file(path).unwrap();
     std::fs::remove_dir(root).unwrap();
 }
+
+#[test]
+fn syntax_only_files_get_colors_without_starting_a_server() {
+    use gpui_component::highlighter::{HighlightTheme, SyntaxHighlighter};
+    let mut workspace = Workspace::new();
+    for (file, source) in [
+        ("main.rs", "fn main() {}"),
+        ("main.py", "def f(): pass"),
+        ("main.go", "package main"),
+        ("main.sql", "SELECT 42;"),
+        ("sample.json", r#"{"key": 42}"#),
+    ] {
+        let path = Path::new(file);
+        let language = for_path(path);
+        let mut highlighter = SyntaxHighlighter::new(language.syntax);
+        let text = Rope::from(source);
+        highlighter.update(None, &text);
+        let styles = highlighter.styles(&(0..text.len()), &HighlightTheme::default_dark());
+        assert!(
+            styles.iter().any(|(_, style)| style.color.is_some()),
+            "no styles in {file}"
+        );
+        assert!(
+            workspace
+                .open(Path::new("."), path, source, language)
+                .unwrap()
+                .is_none()
+        );
+    }
+    assert!(workspace.servers.is_empty());
+}
+
+#[test]
+fn server_columns_count_utf16_units() {
+    let text = Rope::from("a🚲b");
+    assert_eq!(to_editor(&text, Position::new(0, 3)), Position::new(0, 2));
+    assert_eq!(to_editor(&text, Position::new(0, 2)), Position::new(0, 1));
+}

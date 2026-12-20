@@ -1,4 +1,4 @@
-use super::{Server, file, uri};
+use super::{Server, file, registry::DocumentLanguage, uri};
 use anyhow::{Result, anyhow};
 use gpui_component::input::{Rope, RopeExt};
 use lsp_types::{Hover, Position};
@@ -10,18 +10,25 @@ use std::{
 mod providers;
 pub struct Document {
     server: Arc<Server>,
+    language: DocumentLanguage,
     uri: String,
     text: Mutex<(i32, String)>,
 }
 impl Document {
-    pub(super) fn new(server: Arc<Server>, path: &Path, lang: &str, text: String) -> Self {
+    pub(super) fn new(
+        server: Arc<Server>,
+        path: &Path,
+        language: DocumentLanguage,
+        text: String,
+    ) -> Self {
         let uri = uri(path);
         server.notify(
             "textDocument/didOpen",
-            json!({"textDocument":{"uri":uri,"languageId":lang,"version":1,"text":text}}),
+            json!({"textDocument":{"uri":uri,"languageId":language.id,"version":1,"text":text}}),
         );
         Self {
             server,
+            language,
             uri,
             text: Mutex::new((1, text)),
         }

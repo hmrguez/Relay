@@ -50,9 +50,10 @@ impl Workspace {
         text: &str,
         language: registry::Language,
     ) -> Result<Option<Document>> {
-        let Some((config, id)) = language.lsp else {
+        let Some(binding) = language.lsp else {
             return Ok(None);
         };
+        let config = binding.server;
         let server = match self.servers.entry(config.name) {
             std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
             std::collections::hash_map::Entry::Vacant(e) => {
@@ -64,7 +65,7 @@ impl Workspace {
         Ok(Some(Document::new(
             server.clone(),
             path,
-            id,
+            binding,
             text.to_owned(),
         )))
     }

@@ -7,13 +7,22 @@ pub(super) struct ServerConfig {
     pub options: fn() -> serde_json::Value,
 }
 
+/// Multiple document languages can share one server process.
+#[derive(Clone, Copy)]
+pub(super) struct DocumentLanguage {
+    pub server: &'static ServerConfig,
+    pub id: &'static str,
+    pub identifier: fn(char) -> bool,
+    pub completion_trigger: fn(&str) -> bool,
+}
+
 pub struct Language {
     pub syntax: &'static str,
-    pub(super) lsp: Option<(&'static ServerConfig, &'static str)>,
+    pub(super) lsp: Option<DocumentLanguage>,
 }
 
 impl Language {
-    fn syntax_only(syntax: &'static str) -> Self {
+    pub(super) fn syntax_only(syntax: &'static str) -> Self {
         Self { syntax, lsp: None }
     }
 }
@@ -77,7 +86,7 @@ mod tests {
         ] {
             let language = for_path(Path::new(file));
             assert_eq!(language.syntax, syntax);
-            assert_eq!(language.lsp.map(|(_, id)| id), id);
+            assert_eq!(language.lsp.map(|binding| binding.id), id);
         }
     }
 }

@@ -1,4 +1,4 @@
-use super::registry::{Language, LanguageProvider, ServerConfig};
+use super::registry::{DocumentLanguage, Language, LanguageProvider, ServerConfig};
 use std::{path::Path, process::Command};
 
 pub(super) struct TypeScript;
@@ -21,7 +21,7 @@ fn command() -> anyhow::Result<Command> {
     Ok(command)
 }
 
-pub(super) static SERVER: ServerConfig = ServerConfig {
+static SERVER: ServerConfig = ServerConfig {
     name: "TypeScript",
     command,
     // The syntax-only server can return an import alias during project
@@ -40,7 +40,14 @@ impl LanguageProvider for TypeScript {
         };
         Some(Language {
             syntax,
-            lsp: Some((&SERVER, id)),
+            lsp: Some(DocumentLanguage {
+                server: &SERVER,
+                id,
+                identifier: |c| c.is_alphanumeric() || matches!(c, '_' | '$'),
+                completion_trigger: |s| {
+                    s.len() == 1 && s.ends_with(|c: char| c.is_alphanumeric() || "._$".contains(c))
+                },
+            }),
         })
     }
     // The upstream TSX grammar ships TypeScript-only captures. Include the
