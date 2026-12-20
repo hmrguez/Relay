@@ -1,0 +1,69 @@
+# Workspace and sessions
+
+[Relay](../README.md) · [Shortcuts](shortcuts.md) · [Git](git.md) · [Data tools](data.md)
+
+## Open a project
+
+Press **⌘O** and select a folder. Relay remembers the last project and reopens its most recent file if it still exists. Otherwise, the workspace offers **New session**, **Review changes**, **Go to file**, and **Open project**. If the window stays on “Opening…” while macOS asks for folder access, select the folder again with **⌘O**.
+
+To open a folder from your shell, run this from the Relay checkout after [building](../README.md#build-and-run).
+
+```sh
+dist/Relay.app/Contents/MacOS/Relay "/path/to/project"
+```
+
+## Connect an agent
+
+Use the same CLI you would run from a terminal. Each agent handles its own sign-in, project trust, and command permissions.
+
+| Agent | How Relay finds the executable | Path override |
+| --- | --- | --- |
+| Codex | The CLI inside ChatGPT for macOS, then `codex` on your path | `RELAY_CODEX` |
+| Claude Code | `claude` on your path | `RELAY_CLAUDE` |
+
+If a CLI works in Terminal but Relay cannot find it, launch the executable directly with the path override. Pass a path to the executable, without flags.
+
+```sh
+RELAY_CODEX="$(command -v codex)" dist/Relay.app/Contents/MacOS/Relay "/path/to/project"
+```
+
+1. Open a file with **⌘P**. Press **⌥⇧Return** to choose an agent. The terminal starts in the project folder.
+2. Press **⌘5** to see the file and session together. Use **+** in the session header to insert the file path and line. Check the prompt before pressing Return.
+3. Use **⌘1** to switch sessions, **⌘7** for a local shell, or **⌘4** to [review the working tree](git.md).
+
+Sessions keep running as you navigate. They share the same files, branch, and Git index. To work on independent changes, use separate checkouts or worktrees. Switching projects or quitting Relay ends the running terminals.
+
+## Find an earlier conversation
+
+Right-click a session to rename, pin, archive, or stop it. A green icon indicates a running process. Use **Archived** to find conversations you archived in Relay.
+
+Relay reads the current folder's entries from the Codex thread index and Claude Code project logs. It resumes recorded sessions through the corresponding CLI. Empty sessions may disappear. The Codex index format can change between CLI versions. Starting several Codex sessions in the same folder at once can make it hard to match them to the right thread.
+
+Relay stores preferences, recent paths, layout, connection details, and session labels under `~/Library/Application Support/Relay`. Renaming or archiving a session in Relay leaves the provider's records intact.
+
+## Edit and preview files
+
+- **⌘2** shows the project tree. Use **⌘P** for a path, **⌘E** for recent files, or **⇧⌘F** for text across the project.
+- Markdown and SVG open in preview. Choose **Raw** to edit the source and **Preview** to check your changes. Find and Go to Line switch to source.
+- Raster images show the first frame over a checkerboard where transparent. SVG previews support embedded images and skip external file references.
+
+Relay saves about a second after you stop typing, when the editor loses focus, or when you switch apps. **⌘S** saves all files immediately. Relay also saves before starting a session, changing projects, closing an editor, or quitting normally.
+
+If an agent changes a file with no unsaved edits, Relay reloads it. If you also have unsaved edits, copy your draft before reloading so you can reconcile the two versions.
+
+The editor reads UTF-8 files up to 5 MB. File search respects ignore rules and indexes up to 100,000 files. Content search skips files over 2 MB and returns up to 100 matching lines.
+
+## Set up code navigation
+
+Tree-sitter highlights code in the editor and Git diffs independently of language servers. Opening a supported file starts the corresponding server on demand.
+
+| Files | Server | Local setup |
+| --- | --- | --- |
+| JavaScript, TypeScript, JSX, TSX | Bundled TypeScript language server | Install Node.js 20+ and the project's dependencies |
+| Rust | rust-analyzer | `rustup component add rust-analyzer` |
+| Python | Pyright | `brew install pyright` |
+| Java | Eclipse JDT LS | `brew install jdtls` |
+
+Hover over a symbol or press **⌘I** for its signature and documentation. Pin an open tooltip with **⌘I**, scroll with the arrow or page keys, and dismiss with Escape. Use **⌘B** or **⌘-click** to jump to a definition, **⌥F7** to find usages, and **⌘⌥←** to go back.
+
+Relay reveals project files automatically. For dependency or generated folders such as `node_modules`, click the target icon to reveal the current file. JavaScript and TypeScript also support automatic completions and inline diagnostics.
