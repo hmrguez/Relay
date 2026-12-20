@@ -4,7 +4,7 @@ impl Ide {
         if self.vcs.busy {
             return;
         }
-        if self.editor.buffers.values().any(|b| b.dirty) && !matches!(op, Op::Fetch | Op::Push) {
+        if self.editor.buffers.values().any(|b| b.dirty()) && !matches!(op, Op::Fetch | Op::Push) {
             self.status = "Save editor changes before modifying Git".into();
             return;
         }

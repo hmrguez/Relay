@@ -20,7 +20,7 @@ impl Ide {
                         .h(px(28.))
                         .child(file_icon(p))
                         .child(div().truncate().child(name(p)))
-                        .when(self.editor.buffers[p].dirty, |d| {
+                        .when(self.editor.buffers[p].dirty(), |d| {
                             d.child(div().rounded_full().size(px(6.)).bg(tone(LINK)))
                         })
                         .child(down()),

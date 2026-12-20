@@ -55,6 +55,13 @@ impl Ide {
         w.on_window_should_close(cx, move |w, cx| {
             weak.update(cx, |v, cx| v.save_all(w, cx)).unwrap_or(true)
         });
+        // Switching apps can leave the editor as the window's focused input.
+        cx.observe_window_activation(w, |v, w, cx| {
+            if !w.is_window_active() {
+                v.save_buffers(editor::SaveTrigger::WindowInactive, w, cx);
+            }
+        })
+        .detach();
         cx.spawn_in(w, async move |weak, cx| {
             let mut tick = 0;
             loop {
@@ -63,6 +70,7 @@ impl Ide {
                 if weak
                     .update_in(cx, |v, w, cx| {
                         v.diagnostics(cx);
+                        v.save_buffers(editor::SaveTrigger::Idle(Instant::now()), w, cx);
                         if let Some((message, started)) = &v.status_since
                             && message == &v.status
                             && started.elapsed() > Duration::from_secs(6)
