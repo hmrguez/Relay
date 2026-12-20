@@ -173,7 +173,7 @@ impl Ide {
                 .map(|s| {
                     (
                         s.name.to_owned(),
-                        actions::hint(&s.action, cx),
+                        self.shortcut_hint(&s.action, cx),
                         s.action.clone(),
                     )
                 })

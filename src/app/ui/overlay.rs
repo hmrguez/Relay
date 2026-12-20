@@ -109,7 +109,9 @@ impl Ide {
                         | A::Sql(DatabaseAction::Connect)
                         | A::Sql(DatabaseAction::Create) => d.child(icon("db")),
                         A::Preferences => d.child(icon("settings")),
-                        A::Pick(Picker::Agents) => d.child(icon("compose")),
+                        A::Pick(Picker::Agents) | A::Sessions(SessionAction::NewDefault) => {
+                            d.child(icon("compose"))
+                        }
                         A::Panel(Panel::Agents) | A::Sessions(SessionAction::Open(_)) => {
                             d.child(icon("agents"))
                         }

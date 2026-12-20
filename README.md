@@ -32,7 +32,8 @@ Relay is a native macOS IDE for prompting coding agents and reviewing their chan
 | ⌘L | Go to a line or line and column, such as `42:8` |
 | ⌘⌥← / ⌘⌥→ | Navigate back or forward |
 | ⇧⌘A | Find an action |
-| ⌘N / ⌘S / ⌘W | Create a file, save all, close the current editor |
+| ⌘N | Start a chat with the last-used agent when Agent Sessions is visible. Otherwise, enter a new file path. |
+| ⌘S / ⌘W | Save all, close the current editor |
 | ⌥F12 | Toggle the local shell |
 | ⌥⇧Return | Choose an agent |
 | ⌘\\ | Toggle the code and agent split |
@@ -59,7 +60,7 @@ Open **Settings** with **⌘,** or the gear in the toolbar. Search by option, co
 
 - **General** controls the startup shell, Double Shift and reduced motion. The shell opens on demand by default.
 - **Appearance** offers Graphite, Dusk, Grove and Paper. Switch the code font between JetBrains Mono (default), Menlo and Monaco above the live preview. Relay uses installed fonts. The File icons section previews the custom glyphs and their shared colors. Choosing a preset clears custom colors in the draft. Select a color to edit its hex value or move the hue, saturation and lightness sliders. The code preview reflects changes as you edit. Click a suggested hue to apply it or Reset to restore that color. Terminal settings cover the foreground, background and 16 ANSI colors. Programs can still request explicit RGB or extended terminal colors.
-- **Shortcuts** lets you select a command and press a new combination. Delete clears the binding and Escape stops recording. Duplicate combinations are flagged, except for the context-specific SQL and commit actions. Common text editing combinations are reserved. Use the undo icon for a single binding or **Reset all** for the default keymap.
+- **Shortcuts** lets you select a command and press a new combination. Delete clears the binding and Escape stops recording. **New file** and **New session** can share a shortcut that follows the sidebar, or use separate shortcuts that work anywhere. The SQL and commit actions can also share a shortcut. Relay flags other duplicates and reserves common text editing combinations. Use the undo icon for a single binding or **Reset all** for the default keymap.
 
 ## Editing and language services
 

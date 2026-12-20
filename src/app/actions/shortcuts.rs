@@ -1,5 +1,7 @@
-use super::{DatabaseAction, GitAction, Ide, IdeCommand, Panel, Picker, SHORTCUTS};
-use crate::app::{Page, Preferences};
+use super::{
+    DatabaseAction, GitAction, Ide, IdeCommand, Panel, Picker, SHORTCUTS, SessionAction, Shortcut,
+};
+use crate::app::{Page, Preferences, ui::layout::Area};
 use IdeCommand as A;
 use gpui::{App, Focusable, Keystroke, Window};
 pub fn chord(k: &Keystroke) -> String {
@@ -38,14 +40,39 @@ pub fn display(key: &str) -> String {
     s
 }
 pub fn hint(a: &A, cx: &App) -> String {
+    binding_hint(a, cx, |_| true)
+}
+
+fn binding_hint(a: &A, cx: &App, active: impl Fn(&Shortcut) -> bool) -> String {
     let prefs = cx.global::<Preferences>();
     SHORTCUTS
         .iter()
-        .find(|s| &s.action == a && !prefs.key(s).is_empty())
+        .find(|s| &s.action == a && !prefs.key(s).is_empty() && active(s))
         .map(|s| display(prefs.key(s)))
         .unwrap_or_default()
 }
+fn sessions_visible(panel: Panel, zoom: Option<Area>) -> bool {
+    panel == Panel::Agents && matches!(zoom, None | Some(Area::Sidebar))
+}
+
+impl Shortcut {
+    // Distinct bindings stay global. Only a shared key depends on the sidebar.
+    fn active_in_panel(&self, sessions: bool, prefs: &Preferences) -> bool {
+        let preferred = match self.action {
+            A::Sessions(SessionAction::NewDefault) => sessions,
+            A::Pick(Picker::NewFile) => !sessions,
+            _ => return true,
+        };
+        preferred
+            || !SHORTCUTS
+                .iter()
+                .any(|other| self.can_share_with(other.id) && prefs.key(other) == prefs.key(self))
+    }
+}
+
+#[derive(Default)]
 struct ShortcutContext {
+    sessions: bool,
     committing: bool,
     query: bool,
     database: bool,
@@ -53,6 +80,17 @@ struct ShortcutContext {
 }
 
 impl ShortcutContext {
+    fn resolve(&self, value: &str, prefs: &Preferences) -> Option<A> {
+        SHORTCUTS
+            .iter()
+            .find(|s| {
+                prefs.key(s) == value
+                    && s.active_in_panel(self.sessions, prefs)
+                    && self.accepts(&s.action)
+            })
+            .map(|s| s.action.clone())
+    }
+
     fn accepts(&self, action: &A) -> bool {
         match action {
             A::Git(GitAction::Commit(false)) => self.committing,
@@ -65,6 +103,15 @@ impl ShortcutContext {
 }
 
 impl Ide {
+    pub fn shortcut_hint(&self, action: &A, cx: &App) -> String {
+        binding_hint(action, cx, |s| {
+            s.active_in_panel(
+                sessions_visible(self.panel, self.zoom),
+                cx.global::<Preferences>(),
+            )
+        })
+    }
+
     pub fn shortcut(&self, key: &Keystroke, w: &Window, cx: &App) -> Option<A> {
         let prefs = cx.global::<Preferences>();
         let value = chord(key);
@@ -72,28 +119,69 @@ impl Ide {
             self.panel == Panel::Commit && self.vcs.message.focus_handle(cx).is_focused(w);
 
         let context = ShortcutContext {
+            sessions: sessions_visible(self.panel, self.zoom),
             committing,
             query: self.page == Page::DataSource && self.bucket().is_none(),
             database: self.console.visible,
             review: self.page == Page::Review,
         };
-        SHORTCUTS
-            .iter()
-            .find(|s| prefs.key(s) == value && context.accepts(&s.action))
-            .map(|s| s.action.clone())
+        context.resolve(&value, prefs)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{A, DatabaseAction, GitAction, ShortcutContext};
+    use super::*;
+
+    #[test]
+    fn new_follows_the_visible_sidebar() {
+        let prefs = Preferences::default();
+        let file = A::Pick(Picker::NewFile);
+        let chat = A::Sessions(SessionAction::NewDefault);
+        for (panel, zoom, expected) in [
+            (Panel::Files, None, &file),
+            (Panel::Agents, None, &chat),
+            (Panel::Agents, Some(Area::Sidebar), &chat),
+            (Panel::Agents, Some(Area::Workspace), &file),
+            (Panel::Hidden, None, &file),
+            (Panel::Commit, None, &file),
+        ] {
+            let context = ShortcutContext {
+                sessions: sessions_visible(panel, zoom),
+                ..Default::default()
+            };
+            assert!(context.resolve("cmd-n", &prefs).as_ref() == Some(expected));
+            assert!(context.resolve("alt-shift-enter", &prefs) == Some(A::Pick(Picker::Agents)));
+        }
+    }
+
+    #[test]
+    fn custom_creation_keys_can_be_shared_or_independent() {
+        let mut prefs = Preferences::default();
+        let binding = |id: &str| SHORTCUTS.iter().find(|s| s.id == id).unwrap();
+        let file = binding("new_file");
+        let chat = binding("new_session");
+        let files = ShortcutContext::default();
+        let sessions = ShortcutContext {
+            sessions: true,
+            ..Default::default()
+        };
+        prefs.assign(chat, "cmd-j".into()).unwrap();
+        assert!(files.resolve("cmd-j", &prefs).as_ref() == Some(&chat.action));
+        assert!(sessions.resolve("cmd-n", &prefs).as_ref() == Some(&file.action));
+        prefs.assign(file, "cmd-j".into()).unwrap();
+        assert!(files.resolve("cmd-j", &prefs).as_ref() == Some(&file.action));
+        assert!(sessions.resolve("cmd-j", &prefs).as_ref() == Some(&chat.action));
+        assert!(prefs.assign(binding("save"), "cmd-j".into()).is_err());
+    }
+
     #[test]
     fn commit_field_takes_precedence_over_sql() {
         let mut context = ShortcutContext {
             committing: true,
             query: true,
             database: true,
-            review: false,
+            ..Default::default()
         };
         let commit = A::Git(GitAction::Commit(false));
         let query = A::Sql(DatabaseAction::Query);

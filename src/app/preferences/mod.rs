@@ -52,8 +52,10 @@ impl Preferences {
         for s in SHORTCUTS {
             if !s.default.is_empty()
                 && !self.bindings.contains_key(s.id)
-                && self.bindings.values().any(|key| key == s.default)
-                && !matches!(s.id, "query" | "commit_message")
+                && self
+                    .bindings
+                    .iter()
+                    .any(|(id, key)| key == s.default && !s.can_share_with(id))
             {
                 self.bindings.insert(s.id.into(), String::new());
             }
@@ -97,12 +99,7 @@ impl Preferences {
                 return Err("Reserved for text editing".into());
             }
             if let Some(other) = SHORTCUTS.iter().find(|other| {
-                other.id != s.id
-                    && self.key(other) == value
-                    && !matches!(
-                        (s.id, other.id),
-                        ("query", "commit_message") | ("commit_message", "query")
-                    )
+                other.id != s.id && self.key(other) == value && !s.can_share_with(other.id)
             }) {
                 return Err(format!("Already assigned to {}", other.name));
             }
@@ -150,6 +147,15 @@ mod tests {
         prefs.keep_custom_bindings();
         assert_eq!(prefs.key(&SHORTCUTS[3]), "");
         assert_eq!(prefs.bindings["actions"], "cmd-4");
+    }
+    #[test]
+    fn existing_custom_shortcut_takes_priority_over_both_creation_defaults() {
+        let mut prefs = Preferences::default();
+        prefs.bindings.insert("actions".into(), "cmd-n".into());
+        prefs.keep_custom_bindings();
+        assert_eq!(prefs.bindings["actions"], "cmd-n");
+        assert_eq!(prefs.bindings["new_file"], "");
+        assert_eq!(prefs.bindings["new_session"], "");
     }
     #[test]
     fn defaults_are_recordable() {

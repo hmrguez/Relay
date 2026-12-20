@@ -121,6 +121,15 @@ pub(super) fn list_item(id: impl Into<ElementId>, action: A, cx: &Cx) -> Statefu
 }
 pub(super) fn tool(n: &'static str, tip: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
     let key = hint(&a, cx);
+    tool_with_hint(n, tip, a, key, cx)
+}
+pub(super) fn tool_with_hint(
+    n: &'static str,
+    tip: &'static str,
+    a: A,
+    key: String,
+    cx: &Cx,
+) -> Stateful<Div> {
     let title = if key.is_empty() {
         tip.to_owned()
     } else {

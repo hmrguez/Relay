@@ -26,6 +26,7 @@ impl IdeCommand {
             ) => true,
             Editor(EditorAction::Open(..) | EditorAction::Usage(..) | EditorAction::Close)
             | Sessions(SessionAction::Open(_))
+            | Sessions(SessionAction::NewDefault)
             | Sessions(SessionAction::New(_))
             | Back
             | Forward

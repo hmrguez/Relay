@@ -14,6 +14,7 @@ fn toggle(set: &mut HashSet<String>, id: String) {
 
 #[derive(Clone, PartialEq)]
 pub enum SessionAction {
+    NewDefault,
     New(Agent),
     Open(String),
     Pin(String),
@@ -27,6 +28,7 @@ impl IdeAction for SessionAction {
     fn perform(self, ide: &mut Ide, w: &mut Window, cx: &mut Cx) {
         use SessionAction::*;
         match self {
+            NewDefault => New(ide.settings.agent).perform(ide, w, cx),
             New(agent) => {
                 if !ide.save_all(w, cx) {
                     return;

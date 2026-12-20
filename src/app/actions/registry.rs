@@ -12,6 +12,18 @@ pub struct Shortcut {
     pub default: &'static str,
 }
 
+impl Shortcut {
+    pub fn can_share_with(&self, other: &str) -> bool {
+        matches!(
+            (self.id, other),
+            ("new_file", "new_session")
+                | ("new_session", "new_file")
+                | ("query", "commit_message")
+                | ("commit_message", "query")
+        )
+    }
+}
+
 // The string key is persisted. Keep it stable if the title or Rust name changes.
 macro_rules! shortcuts {
     ($($group:literal => [$($variant:ident $id:literal => $name:literal,$action:expr,$key:literal;)*])*) => {
@@ -54,7 +66,8 @@ shortcuts! {
         Quit "quit" => "Quit Relay", A::Quit, "cmd-q";
     ]
     "Prompting and review" => [
-        Choose "choose" => "New session", A::Pick(Picker::Agents), "alt-shift-enter";
+        NewSession "new_session" => "New session", A::Sessions(SessionAction::NewDefault), "cmd-n";
+        Choose "choose" => "Choose agent for new session", A::Pick(Picker::Agents), "alt-shift-enter";
         Codex "codex" => "New Codex session", A::Sessions(SessionAction::New(Agent::Codex)), "";
         Claude "claude" => "New Claude session", A::Sessions(SessionAction::New(Agent::Claude)), "";
         SearchSessions "search_sessions" => "Search sessions", A::Pick(Picker::Sessions), "";

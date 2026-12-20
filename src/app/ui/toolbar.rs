@@ -2,6 +2,8 @@ use super::*;
 impl Ide {
     pub(in crate::app::ui) fn toolbar(&self, cx: &Cx) -> Div {
         let title = name(&self.root);
+        let new_session = A::Sessions(SessionAction::NewDefault);
+        let session_key = self.shortcut_hint(&new_session, cx);
         let drag = || {
             div()
                 .flex_1()
@@ -136,15 +138,10 @@ impl Ide {
                     .child(tool("settings", "Settings", A::Preferences, cx))
                     .child(divider())
                     .child(
-                        tool(
-                            "compose",
-                            "New Session",
-                            A::Sessions(SessionAction::New(self.settings.agent)),
-                            cx,
-                        )
-                        .bg(tone(RAISED))
-                        .border_1()
-                        .border_color(tone(EDGE)),
+                        tool_with_hint("compose", "New Session", new_session, session_key, cx)
+                            .bg(tone(RAISED))
+                            .border_1()
+                            .border_color(tone(EDGE)),
                     )
                     .child(
                         tool("chevron-down", "Choose agent", A::Pick(Picker::Agents), cx)
