@@ -13,8 +13,12 @@ impl Ide {
             self.status = e.to_string();
             return;
         }
-        let pos = to_editor(self.editor.buffers[&path].input.read(cx).text(), pos);
-        self.open(path, Some(pos), w, cx)
+        let pos = self
+            .editor
+            .buffers
+            .get(&path)
+            .map(|b| to_editor(b.input.read(cx).text(), pos));
+        self.open(path, pos, w, cx)
     }
 
     pub(in crate::app) fn diagnostics(&mut self, cx: &mut Cx) {
@@ -47,7 +51,9 @@ impl Ide {
     }
     pub(in crate::app) fn usages(&mut self, w: &mut Window, cx: &mut Cx) {
         let Page::File(path) = &self.page else { return };
-        let b = &self.editor.buffers[path];
+        let Some(b) = self.editor.raw_buffer(path) else {
+            return;
+        };
         let Some(doc) = &b.doc else {
             self.status = "Find Usages is unavailable for this file".into();
             return;
@@ -78,7 +84,9 @@ impl Ide {
     }
     pub(in crate::app) fn definition(&mut self, w: &mut Window, cx: &mut Cx) {
         let Page::File(path) = &self.page else { return };
-        let b = &self.editor.buffers[path];
+        let Some(b) = self.editor.raw_buffer(path) else {
+            return;
+        };
         let Some(doc) = &b.doc else { return };
         let input = b.input.read(cx);
         let task = doc.definition(input.text(), input.cursor());

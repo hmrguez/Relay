@@ -8,6 +8,7 @@ mod file_icons;
 pub(super) mod layout;
 pub(super) mod options;
 mod overlay;
+mod preview;
 mod toolbar;
 mod version;
 mod widgets;

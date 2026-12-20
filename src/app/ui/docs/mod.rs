@@ -189,7 +189,9 @@ impl Ide {
     }
     pub(crate) fn documentation(&mut self, cx: &mut Cx) {
         let Page::File(path) = &self.page else { return };
-        let b = &self.editor.buffers[path];
+        let Some(b) = self.editor.raw_buffer(path) else {
+            return;
+        };
         let Some(doc) = &b.doc else {
             self.status = "Documentation is unavailable for this file".into();
             return;

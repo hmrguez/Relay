@@ -95,11 +95,14 @@ impl IdeAction for SessionAction {
                     && let Some(id) = &ide.sessions.last_agent
                     && let Some(t) = ide.terminal(id)
                 {
-                    let pos = ide.editor.buffers[p].input.read(cx).cursor_position();
+                    let line = ide
+                        .editor
+                        .raw_buffer(p)
+                        .map(|b| format!(":{}", b.input.read(cx).cursor_position().line + 1))
+                        .unwrap_or_default();
                     t.read(cx).paste(format!(
-                        "@{}:{} ",
-                        p.strip_prefix(&ide.root).unwrap_or(p).display(),
-                        pos.line + 1
+                        "@{}{line} ",
+                        p.strip_prefix(&ide.root).unwrap_or(p).display()
                     ));
                     w.focus(&t.read(cx).focus);
                     ide.sessions.split = true

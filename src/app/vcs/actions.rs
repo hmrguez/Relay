@@ -143,7 +143,10 @@ impl IdeAction for GitAction {
             CloseMenu => g.menu = None,
             Menu(anchor) => {
                 let Page::File(p) = &ide.page else { return };
-                let field = &ide.editor.buffers[p].input;
+                let Some(buffer) = ide.editor.raw_buffer(p) else {
+                    return;
+                };
+                let field = &buffer.input;
                 let (range, pos) = field.update(cx, |s, cx| {
                     let r = s.selected_text_range(false, w, cx).unwrap().range;
                     let t = s.text();

@@ -1,17 +1,20 @@
 use super::*;
 impl Ide {
-    fn location(&self, cx: &App) -> (Page, Position) {
+    fn location(&self, cx: &App) -> (Page, Option<Position>) {
         let pos = if let Page::File(p) = &self.page {
-            self.editor.buffers[p].input.read(cx).cursor_position()
+            self.editor
+                .raw_buffer(p)
+                .map(|b| b.input.read(cx).cursor_position())
         } else {
-            Position::default()
+            None
         };
         (self.page.clone(), pos)
     }
     pub(super) fn visit(&mut self, page: Page, cx: &App) {
         if self.page != page {
             self.history.push(self.location(cx));
-            self.forward.clear()
+            self.forward.clear();
+            self.editor.preview = None;
         }
         self.page = page;
     }
@@ -38,6 +41,7 @@ impl Ide {
             self.forward.clear()
         }
         self.visit(Page::File(path.clone()), cx);
+        self.editor.show_file(&path, pos.is_some(), cx);
         self.settings.recent.retain(|p| p != &path);
         self.settings.recent.insert(0, path.clone());
         self.settings.recent.truncate(80);
@@ -48,9 +52,12 @@ impl Ide {
             self.jump(pos, w, cx)
         }
     }
-    pub(super) fn jump(&self, pos: Position, w: &mut Window, _cx: &mut Cx) {
-        if let Page::File(p) = &self.page {
-            let input = self.editor.buffers[p].input.clone();
+    pub(super) fn jump(&mut self, pos: Position, w: &mut Window, cx: &mut Cx) {
+        self.show_raw(w, cx);
+        if let Page::File(p) = &self.page
+            && let Some(b) = self.editor.raw_buffer(p)
+        {
+            let input = b.input.clone();
             // The input can only scroll to a remote line after its initial layout.
             w.on_next_frame(move |w, cx| {
                 if !input.focus_handle(cx).is_focused(w) {
@@ -69,7 +76,11 @@ impl Ide {
     }
     pub(super) fn page_handle(&self, cx: &App) -> FocusHandle {
         match &self.page {
-            Page::File(p) => self.editor.buffers[p].input.focus_handle(cx),
+            Page::File(p) => self
+                .editor
+                .raw_buffer(p)
+                .map(|b| b.input.focus_handle(cx))
+                .unwrap_or_else(|| self.workspace_focus.clone()),
             Page::DataSource if self.bucket().is_some() => self.workspace_focus.clone(),
             Page::DataSource => self.console.sql.focus_handle(cx),
             Page::Review => self.workspace_focus.clone(),
@@ -97,9 +108,16 @@ impl Ide {
                 self.history.push(loc)
             }
             self.page = page;
+            if let Page::File(path) = &self.page {
+                self.editor.show_file(path, pos.is_some(), cx);
+            } else {
+                self.editor.preview = None;
+            }
             self.reveal(false);
             self.focus_page(w, cx);
-            self.jump(pos, w, cx);
+            if let Some(pos) = pos {
+                self.jump(pos, w, cx);
+            }
             if let Page::Agent(id) = &self.page {
                 self.sessions.last_agent = Some(id.clone())
             }

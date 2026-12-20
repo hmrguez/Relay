@@ -20,18 +20,16 @@ impl Ide {
                         .h(px(28.))
                         .child(file_icon(p))
                         .child(div().truncate().child(name(p)))
-                        .when(self.editor.buffers[p].dirty(), |d| {
+                        .when(self.editor.buffers.get(p).is_some_and(|b| b.dirty()), |d| {
                             d.child(div().rounded_full().size(px(6.)).bg(tone(LINK)))
                         })
                         .child(down()),
                 )
                 .child(spacer())
                 .when_some(
-                    self.editor.buffers[p]
-                        .input
-                        .read(cx)
-                        .diagnostics()
-                        .map(|d| d.len())
+                    self.editor
+                        .raw_buffer(p)
+                        .and_then(|b| b.input.read(cx).diagnostics().map(|d| d.len()))
                         .filter(|n| *n > 0),
                     |d, n| {
                         d.child(
@@ -42,6 +40,10 @@ impl Ide {
                                 .child(format!("{n} diagnostic{}", if n == 1 { "" } else { "s" })),
                         )
                     },
+                )
+                .when(
+                    PreviewKind::for_path(p).is_some_and(PreviewKind::editable),
+                    |d| d.child(self.preview_toggle(cx)),
                 )
                 .child(tool(
                     "target",
@@ -124,33 +126,11 @@ impl Ide {
                 .child(dim(self.status.clone()))
                 .child(button("choose-folder", "Open Project…", A::Project, cx)),
             Page::Empty => self.home(cx),
-            Page::File(p) => panel().flex_1().h_full().child(self.page_header(cx)).child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .size_full()
-                    .pt(px(8.))
-                    .pl(px(4.))
-                    .bg(tone(EDITOR))
-                    .child(code(&self.editor.buffers[p].input, cx).text_color(tone(CODE)))
-                    .on_scroll_wheel(cx.listener(|v, _, _, cx| {
-                        v.editor.docs.dismiss(cx);
-                    }))
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(|v, e: &MouseDownEvent, w, cx| {
-                            v.act(A::Git(GitAction::Menu(Some(e.position))), w, cx)
-                        }),
-                    )
-                    .on_mouse_up(
-                        MouseButton::Left,
-                        cx.listener(|v, e: &MouseUpEvent, w, cx| {
-                            if e.modifiers.platform {
-                                v.definition(w, cx)
-                            }
-                        }),
-                    ),
-            ),
+            Page::File(p) => panel()
+                .flex_1()
+                .h_full()
+                .child(self.page_header(cx))
+                .child(self.file_view(p, cx)),
             Page::DataSource => {
                 if let Some(bucket) = self.bucket() {
                     self.objects(bucket, cx)

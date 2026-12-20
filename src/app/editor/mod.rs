@@ -1,9 +1,14 @@
 use super::*;
+mod picture;
+mod preview;
+pub(super) use picture::Picture;
+pub(super) use preview::Preview;
 mod save;
 mod symbols;
 use save::SaveState;
 pub(super) use save::SaveTrigger;
 pub(super) struct Editor {
+    pub(super) preview: Option<Preview>,
     pub(super) usages: Vec<(PathBuf, Position)>,
     pub(super) buffers: HashMap<PathBuf, Buffer>,
     languages: language::Workspace,
@@ -13,6 +18,7 @@ pub(super) struct Editor {
 impl Editor {
     pub(super) fn new() -> Self {
         Self {
+            preview: None,
             usages: vec![],
             buffers: Default::default(),
             languages: language::Workspace::new(),
@@ -22,6 +28,7 @@ impl Editor {
     }
 
     pub(super) fn reset(&mut self) {
+        self.preview = None;
         self.buffers.clear();
         self.languages = language::Workspace::new();
         self.usages.clear();
@@ -51,7 +58,9 @@ impl Ide {
         w: &mut Window,
         cx: &mut Cx,
     ) -> anyhow::Result<()> {
-        if self.editor.buffers.contains_key(path) {
+        if PreviewKind::for_path(path) == Some(PreviewKind::Image)
+            || self.editor.buffers.contains_key(path)
+        {
             return Ok(());
         }
         let original = project::read(path)?;
@@ -111,6 +120,7 @@ impl Ide {
         Ok(())
     }
     pub(super) fn reload_clean(&mut self, w: &mut Window, cx: &mut Cx) {
+        let mut changed = None;
         for (path, b) in self.editor.buffers.iter_mut() {
             let new = stamp(path);
             if b.stamp == new || b.dirty() || new.is_none() {
@@ -120,6 +130,9 @@ impl Ide {
                 b.stamp = new;
                 if b.original == value {
                     continue;
+                }
+                if matches!(&self.page, Page::File(p) if p == path) {
+                    changed = Some(path.clone());
                 }
                 let focus = w.focused(cx);
                 b.original = value.clone();
@@ -134,6 +147,7 @@ impl Ide {
                 }
             }
         }
+        self.refresh_preview(changed.as_deref(), cx);
     }
     pub(super) fn reload_draft(&mut self, path: &Path, w: &mut Window, cx: &mut Cx) {
         if let Ok(value) = project::read(path) {
@@ -141,7 +155,8 @@ impl Ide {
             buffer.original = value.clone();
             buffer.stamp = stamp(path);
             buffer.state = SaveState::Clean;
-            buffer.input.update(cx, |s, cx| s.set_value(value, w, cx))
+            buffer.input.update(cx, |s, cx| s.set_value(value, w, cx));
+            self.refresh_preview(Some(path), cx);
         }
     }
 }

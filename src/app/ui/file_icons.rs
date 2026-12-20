@@ -84,6 +84,12 @@ fn classify(path: &Path) -> Glyph {
         _ => {}
     }
     let ext = name.rsplit_once('.').map_or("", |(_, ext)| ext);
+    match PreviewKind::for_extension(ext) {
+        Some(PreviewKind::Image) => return Image,
+        Some(PreviewKind::Markdown) => return Markdown,
+        Some(PreviewKind::Svg) => return Vector,
+        None => {}
+    }
     match ext {
         "ts" | "cts" | "mts" => TypeScript,
         "js" | "cjs" | "mjs" => JavaScript,
@@ -105,13 +111,12 @@ fn classify(path: &Path) -> Glyph {
         "yaml" | "yml" | "toml" | "ini" | "cfg" | "conf" | "properties" | "plist" => Settings,
         "lock" | "pem" | "key" => Lock,
         "diff" | "patch" => Git,
-        "md" | "mdx" | "markdown" | "rst" => Markdown,
+        "rst" => Markdown,
         "txt" | "rtf" | "pdf" | "docx" | "log" => Text,
         "sql" | "sqlite" | "db" | "sqlite3" => Database,
         "csv" | "tsv" | "xlsx" | "parquet" => Table,
         "graphql" | "gql" => Graph,
-        "jpg" | "jpeg" | "png" | "gif" | "webp" | "avif" | "heic" | "ico" | "tiff" => Image,
-        "svg" | "fig" | "ai" => Vector,
+        "fig" | "ai" => Vector,
         "mp4" | "webm" | "mov" | "mkv" => Video,
         "mp3" | "aac" | "wav" | "flac" | "ogg" => Audio,
         "ttf" | "otf" | "woff" | "woff2" => Font,

@@ -9,6 +9,7 @@ pub enum EditorAction {
     Find,
     Open(PathBuf, Option<Position>),
     Usage(PathBuf, Position),
+    TogglePreview,
     Close,
     Save,
     Reload(PathBuf),
@@ -21,7 +22,19 @@ impl IdeAction for EditorAction {
     fn perform(self, ide: &mut Ide, w: &mut Window, cx: &mut Cx) {
         use EditorAction::*;
         match self {
-            Find => w.dispatch_action(Box::new(gpui_component::input::Search), cx),
+            TogglePreview => ide.toggle_preview(w, cx),
+            Find => {
+                if ide.editor.preview.is_some() {
+                    ide.show_raw(w, cx);
+                    if ide.editor.preview.is_none() {
+                        w.on_next_frame(|w, cx| {
+                            w.dispatch_action(Box::new(gpui_component::input::Search), cx)
+                        });
+                    }
+                } else {
+                    w.dispatch_action(Box::new(gpui_component::input::Search), cx);
+                }
+            }
             Open(path, pos) => ide.open(path, pos, w, cx),
             Usage(path, pos) => ide.open_symbol(path, pos, w, cx),
             Close => {
@@ -30,6 +43,7 @@ impl IdeAction for EditorAction {
                 }
                 let closed = ide.page.clone();
                 if let Page::File(ref path) = closed {
+                    ide.editor.preview = None;
                     ide.editor.buffers.remove(path);
                     ide.settings.recent.retain(|p| p != path);
                 }

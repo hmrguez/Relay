@@ -26,7 +26,7 @@ use gpui_component::{
 };
 use picker::Picker;
 use preferences::Preferences;
-use project::{Agent, Session, Settings};
+use project::{Agent, PreviewKind, Session, Settings};
 pub use startup::run;
 use std::{
     collections::{HashMap, HashSet},
@@ -70,8 +70,8 @@ struct Ide {
     sidebar_focus: FocusHandle,
     workspace_focus: FocusHandle,
     page: Page,
-    history: Vec<(Page, Position)>,
-    forward: Vec<(Page, Position)>,
+    history: Vec<(Page, Option<Position>)>,
+    forward: Vec<(Page, Option<Position>)>,
     status_since: Option<(String, Instant)>,
     exits: ui::layout::Exits,
     zoom: Option<ui::layout::Area>,

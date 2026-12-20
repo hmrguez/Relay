@@ -1,9 +1,11 @@
 mod agents;
 mod files;
+mod preview;
 mod settings;
 mod tree;
 
 pub use agents::{Agent, Session, sessions};
 pub use files::{read, save, search};
+pub use preview::PreviewKind;
 pub use settings::Settings;
 pub use tree::{auto_reveal, excluded, index, tree};
