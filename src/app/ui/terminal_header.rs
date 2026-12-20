@@ -37,7 +37,8 @@ impl Ide {
                     .child(div().truncate().max_w(px(150.)).child(name))
                     .child(
                         click(("close-shell", i), A::Terminal(ShellAction::Close(i)), cx)
-                            .size(px(16.))
+                            .size(px(22.))
+                            .justify_center()
                             .child(icon("close").size(px(13.)).text_color(tone(MUTED))),
                     ),
             );

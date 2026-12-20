@@ -1,6 +1,8 @@
 use super::*;
 mod forms;
+mod labels;
 pub(super) use forms::*;
+pub(super) use labels::*;
 pub(super) fn row() -> Div {
     div().flex().flex_row().items_center().min_w_0()
 }

@@ -6,7 +6,7 @@ fn label_with_key(label: &str, a: &A, cx: &Cx) -> String {
 }
 
 impl Ide {
-    pub(super) fn run_controls(&self, show_label: bool, cx: &Cx) -> Div {
+    pub(super) fn run_controls(&self, run_width: f32, cx: &Cx) -> Div {
         let id = self.settings.selected_run.as_deref();
         let config = id.and_then(|id| self.configuration(id));
         let running = id
@@ -48,8 +48,12 @@ impl Ide {
                     .when(self.picker.mode == Some(Picker::Runs), |d| {
                         d.bg(tone(SELECTED))
                     })
-                    .when(show_label, |d| {
-                        d.child(div().max_w(px(112.)).truncate().child(title.to_owned()))
+                    .when(run_width > 0., |d| {
+                        d.child(
+                            row()
+                                .w(px(run_width))
+                                .child(fitted(title.to_owned(), false)),
+                        )
                     })
                     .child(down())
                     .tooltip(move |w, cx| Tooltip::new(choose.clone()).build(w, cx)),

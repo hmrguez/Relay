@@ -2,11 +2,33 @@ use super::*;
 impl Ide {
     pub(in crate::app::ui) fn toolbar(&self, w: &Window, cx: &Cx) -> Div {
         let title = name(&self.root);
-        // Keep the numbered tools clear of the right-hand actions. The project
-        // and branch can truncate first when the window is narrow.
-        let show_label = w.viewport_size().width >= px(1000.);
-        let actions_width =
-            236. + if show_label { 117. } else { 0. } + if self.zoom.is_some() { 31. } else { 0. };
+        // Grow the run label only into spare space after reserving the project.
+        let run = self
+            .settings
+            .selected_run
+            .as_deref()
+            .and_then(|id| self.configuration(id))
+            .map_or("Run", |c| c.name.as_str());
+        let right = 236. + if self.zoom.is_some() { 31. } else { 0. };
+        // Frame, eight tool slots, dividers and inter-group spacing.
+        let available = f32::from(w.viewport_size().width) - 377.;
+        let spare = (available - right - 265.).max(0.);
+        let run_width = label_width(run, w).min(112.).min((spare - 5.).max(0.));
+        let run_width = if run_width < 25. { 0. } else { run_width };
+        let actions_width = right + if run_width > 0. { run_width + 5. } else { 0. };
+        let left = (available - actions_width).min(available * 0.5);
+        let compact = left < 218. && !self.branch.is_empty();
+        let project_width = if compact {
+            32.
+        } else {
+            (label_width(&title, w) + 58.).min(if self.branch.is_empty() {
+                left - 8.
+            } else {
+                (left * 0.48).max(95.)
+            })
+        };
+        let branch_width = (label_width(&self.branch, w) + 54.).min(left - project_width - 20.);
+        let branch = self.branch.clone();
         let new_session = A::Sessions(SessionAction::NewDefault);
         let session_key = self.shortcut_hint(&new_session, cx);
         let drag = || {
@@ -30,6 +52,8 @@ impl Ide {
                     .h_full()
                     .child(
                         click("project", A::Project, cx)
+                            .w(px(project_width))
+                            .flex_none()
                             .h(px(30.))
                             .px(px(6.))
                             .gap(px(6.))
@@ -42,37 +66,43 @@ impl Ide {
                                 .rounded_full()
                                 .text_size(px(10.)),
                             )
-                            .child(
-                                div()
-                                    .truncate()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(title),
-                            )
-                            .child(down()),
+                            .when(!compact, |d| {
+                                d.child(
+                                    fitted(title.clone(), false).font_weight(FontWeight::MEDIUM),
+                                )
+                                .child(down())
+                            })
+                            .tooltip(move |w, cx| Tooltip::new(title.clone()).build(w, cx)),
                     )
                     .when(!self.branch.is_empty(), |d| {
-                        d.child(icon("chevron-right").size(px(12.))).child(
-                            click("branch", A::Pick(Picker::Branches), cx)
-                                .relative()
-                                .child({
-                                    let cell = self.picker.branches.anchor.clone();
-                                    canvas(
-                                        move |bounds, _, _| cell.set(bounds.bottom_left()),
-                                        |_, _, _, _| {},
+                        d.when(!compact, |d| d.child(icon("chevron-right").size(px(12.))))
+                            .child(
+                                click("branch", A::Pick(Picker::Branches), cx)
+                                    .w(px(branch_width))
+                                    .flex_none()
+                                    .tooltip(move |w, cx| Tooltip::new(branch.clone()).build(w, cx))
+                                    .relative()
+                                    .child({
+                                        let cell = self.picker.branches.anchor.clone();
+                                        canvas(
+                                            move |bounds, _, _| cell.set(bounds.bottom_left()),
+                                            |_, _, _, _| {},
+                                        )
+                                        .absolute()
+                                        .inset_0()
+                                    })
+                                    .when(self.picker.mode == Some(Picker::Branches), |d| {
+                                        d.bg(tone(SELECTED))
+                                    })
+                                    .h(px(30.))
+                                    .gap(px(6.))
+                                    .px(px(7.))
+                                    .child(icon("branch"))
+                                    .child(
+                                        fitted(self.branch.clone(), true).text_color(tone(MUTED)),
                                     )
-                                    .absolute()
-                                    .inset_0()
-                                })
-                                .when(self.picker.mode == Some(Picker::Branches), |d| {
-                                    d.bg(tone(SELECTED))
-                                })
-                                .h(px(30.))
-                                .gap(px(6.))
-                                .px(px(7.))
-                                .child(icon("branch"))
-                                .child(dim(self.branch.clone()))
-                                .child(down()),
-                        )
+                                    .child(down()),
+                            )
                     })
                     .child(drag()),
             )
@@ -135,7 +165,7 @@ impl Ide {
                                 .text_color(tone(LINK)),
                         )
                     })
-                    .child(self.run_controls(show_label, cx))
+                    .child(self.run_controls(run_width, cx))
                     .child(divider())
                     .child(tool("search", "Go to File", A::Pick(Picker::Files), cx))
                     .child(tool(
