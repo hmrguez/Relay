@@ -8,6 +8,7 @@ pub fn run() {
         "/opt/homebrew/bin".into(),
         "/usr/local/bin".into(),
         utils::home().join(".bun/bin"),
+        utils::home().join(".cargo/bin"),
     ]);
     // Initialize the environment before GPUI creates any worker threads.
     unsafe { std::env::set_var("PATH", std::env::join_paths(paths).unwrap()) }

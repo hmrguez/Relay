@@ -1,9 +1,9 @@
-use super::typescript::TypeScript;
+use super::{browsing::Browsing, typescript::TypeScript};
 use std::{path::Path, process::Command};
 
 pub(super) struct ServerConfig {
     pub name: &'static str,
-    pub command: fn() -> anyhow::Result<Command>,
+    pub command: fn(&Path) -> anyhow::Result<Command>,
     pub options: fn() -> serde_json::Value,
 }
 
@@ -37,12 +37,10 @@ struct Builtins;
 impl LanguageProvider for Builtins {
     fn resolve(&self, extension: &str) -> Option<Language> {
         let syntax = match extension {
-            "rs" => "rust",
             "json" | "jsonc" => "json",
             "css" | "scss" => "css",
             "html" => "html",
             "sql" => "sql",
-            "py" => "python",
             "go" => "go",
             "md" => "markdown",
             "toml" => "toml",
@@ -54,7 +52,7 @@ impl LanguageProvider for Builtins {
     }
 }
 
-const PROVIDERS: &[&dyn LanguageProvider] = &[&TypeScript, &Builtins];
+const PROVIDERS: &[&dyn LanguageProvider] = &[&TypeScript, &Browsing, &Builtins];
 
 pub fn for_path(path: &Path) -> Language {
     let ext = path.extension().and_then(|v| v.to_str()).unwrap_or("");
@@ -80,7 +78,11 @@ mod tests {
             ("x.jsx", "javascript", Some("javascriptreact")),
             ("x.mjs", "javascript", Some("javascript")),
             ("x.cts", "typescript", Some("typescript")),
-            ("x.rs", "rust", None),
+            ("x.rs", "rust", Some("rust")),
+            ("x.py", "python", Some("python")),
+            ("x.pyi", "python", Some("python")),
+            ("x.pyw", "python", Some("python")),
+            ("X.java", "java", Some("java")),
             ("x.yml", "yaml", None),
             ("README", "text", None),
         ] {

@@ -77,12 +77,13 @@ fn typescript_round_trip() {
 }
 
 #[test]
-fn syntax_only_files_get_colors_without_starting_a_server() {
+fn highlighting_works_before_starting_any_server() {
     use gpui_component::highlighter::{HighlightTheme, SyntaxHighlighter};
     let mut workspace = Workspace::new();
     for (file, source) in [
         ("main.rs", "fn main() {}"),
         ("main.py", "def f(): pass"),
+        ("App.java", "public class App {}"),
         ("main.go", "package main"),
         ("main.sql", "SELECT 42;"),
         ("sample.json", r#"{"key": 42}"#),
@@ -97,6 +98,9 @@ fn syntax_only_files_get_colors_without_starting_a_server() {
             styles.iter().any(|(_, style)| style.color.is_some()),
             "no styles in {file}"
         );
+        if language.lsp.is_some() {
+            continue;
+        }
         assert!(
             workspace
                 .open(Path::new("."), path, source, language)
@@ -112,4 +116,104 @@ fn server_columns_count_utf16_units() {
     let text = Rope::from("a🚲b");
     assert_eq!(to_editor(&text, Position::new(0, 3)), Position::new(0, 2));
     assert_eq!(to_editor(&text, Position::new(0, 2)), Position::new(0, 1));
+}
+
+// Exercise the actual servers when installed. They can finish indexing after
+// the initialize response, so wait for the other file to become resolvable.
+fn browse(files: &[(&str, &str)], symbol: &str) {
+    use std::time::{Duration, Instant};
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    for (name, contents) in files {
+        let path = root.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, contents).unwrap();
+    }
+    let path = root.join(files[0].0);
+    let target = root.join(files[1].0);
+    let source = files[0].1;
+    let offset = source.rfind(symbol).unwrap() + 1;
+    let text = Rope::from(source);
+    let mut workspace = Workspace::new();
+    let doc = workspace
+        .open(&root, &path, source, for_path(&path))
+        .unwrap()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    loop {
+        let definition = futures::executor::block_on(doc.definition(&text, offset));
+        while let Some(event) = workspace.next_event() {
+            if let Event::Error(error) = event {
+                panic!("{error}");
+            }
+        }
+        if definition.as_ref().is_ok_and(|(file, _)| file == &target) {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "Expected {target:?}, got {definition:?}"
+        );
+        std::thread::sleep(Duration::from_millis(300));
+    }
+    let hover = futures::executor::block_on(doc.documentation(doc.params(&text, offset)))
+        .unwrap()
+        .unwrap();
+    assert!(
+        serde_json::to_string(&hover)
+            .unwrap()
+            .contains("Doubles a number"),
+        "{hover:?}"
+    );
+    let usages = futures::executor::block_on(doc.usages(&text, offset)).unwrap();
+    assert!(usages.iter().any(|(file, _)| file == &path), "{usages:?}");
+}
+
+#[test]
+#[ignore = "requires rust-analyzer"]
+fn browse_rust() {
+    browse(
+        &[
+            ("src/main.rs", "mod math;\nfn main() { math::twice(2); }"),
+            (
+                "src/math.rs",
+                "/// Doubles a number\npub fn twice(n: i32) -> i32 { n * 2 }",
+            ),
+            (
+                "Cargo.toml",
+                "[package]\nname = 'sample'\nversion = '0.1.0'\nedition = '2021'",
+            ),
+        ],
+        "twice",
+    );
+}
+
+#[test]
+#[ignore = "requires pyright-langserver"]
+fn browse_python() {
+    browse(
+        &[
+            ("main.py", "from calc import twice\ntwice(2)"),
+            (
+                "calc.py",
+                "def twice(n):\n    \"\"\"Doubles a number\"\"\"\n    return n * 2",
+            ),
+        ],
+        "twice",
+    );
+}
+
+#[test]
+#[ignore = "requires jdtls"]
+fn browse_java() {
+    browse(
+        &[
+            ("Main.java", "class Main { int x = Calc.twice(2); }"),
+            (
+                "Calc.java",
+                "class Calc {\n/** Doubles a number */\nstatic int twice(int n) { return n * 2; }\n}",
+            ),
+        ],
+        "twice",
+    );
 }

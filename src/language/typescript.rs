@@ -3,7 +3,7 @@ use std::{path::Path, process::Command};
 
 pub(super) struct TypeScript;
 
-fn command() -> anyhow::Result<Command> {
+fn command(_: &Path) -> anyhow::Result<Command> {
     let lib = "node_modules/typescript-language-server/lib/cli.mjs";
     let bundled = std::env::current_exe()?
         .parent()

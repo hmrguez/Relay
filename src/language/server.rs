@@ -73,7 +73,7 @@ impl Server {
         config: &'static ServerConfig,
     ) -> Result<Arc<Self>> {
         let name = config.name;
-        let mut child = (config.command)()?
+        let mut child = (config.command)(root)?
             .current_dir(root)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

@@ -1,4 +1,5 @@
 //! A grammar is always available, even when a language server cannot start.
+mod browsing;
 mod document;
 mod registry;
 mod server;
