@@ -1,7 +1,7 @@
 use anyhow::{Result, anyhow, bail};
 use futures::channel::oneshot;
-use gpui::{App, Context, Task, Window};
-use gpui_component::input::{CompletionProvider, HoverProvider, InputState, Rope, RopeExt};
+use gpui::{Context, Task, Window};
+use gpui_component::input::{CompletionProvider, InputState, Rope, RopeExt};
 use lsp_types::{CompletionContext, CompletionResponse, Hover, Position, PublishDiagnosticsParams};
 use serde_json::{Value, json};
 use std::{
@@ -331,19 +331,16 @@ impl CompletionProvider for Document {
         s.len() == 1 && s.ends_with(|c: char| c.is_alphanumeric() || "._$".contains(c))
     }
 }
-impl HoverProvider for Document {
-    fn hover(
+impl Document {
+    pub fn hover_params(&self, text: &Rope, offset: usize) -> Value {
+        self.params(text, offset)
+    }
+    pub fn documentation(
         &self,
-        text: &Rope,
-        offset: usize,
-        _: &mut Window,
-        cx: &mut App,
-    ) -> Task<Result<Option<Hover>>> {
-        let f = self
-            .server
-            .request("textDocument/hover", self.params(text, offset));
-        cx.background_executor()
-            .spawn(async move { Ok(serde_json::from_value(f.await?)?) })
+        params: Value,
+    ) -> impl Future<Output = Result<Option<Hover>>> + Send + use<> {
+        let f = self.server.request("textDocument/hover", params);
+        async move { Ok(serde_json::from_value(f.await?)?) }
     }
 }
 

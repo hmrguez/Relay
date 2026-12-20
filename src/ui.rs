@@ -2,6 +2,7 @@ pub(crate) mod appearance;
 pub(crate) mod layout;
 use layout::{Pane, divider, extent};
 mod data;
+pub(crate) mod docs;
 mod file_icons;
 use file_icons::file_icon;
 pub(crate) mod options;
@@ -818,6 +819,9 @@ impl Ide {
                     .pl(px(4.))
                     .bg(tone(EDITOR))
                     .child(code(&self.buffers[p].input, cx).text_color(tone(CODE)))
+                    .on_scroll_wheel(cx.listener(|v, _, _, cx| {
+                        v.docs.dismiss(cx);
+                    }))
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(|v, e: &MouseDownEvent, w, cx| {
@@ -1123,6 +1127,7 @@ impl Ide {
 impl Render for Ide {
     fn render(&mut self, w: &mut Window, cx: &mut Cx) -> impl IntoElement {
         let center = self.panes(w, cx);
+        let docs = self.docs.view(w, cx);
         col()
             .size_full()
             .relative()
@@ -1143,6 +1148,7 @@ impl Render for Ide {
             )
             .on_modifiers_changed(cx.listener(Self::modifiers))
             .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
+                v.docs.moved(e.position, cx);
                 if !e.dragging() {
                     v.drag = None;
                     return;
@@ -1166,6 +1172,7 @@ impl Render for Ide {
             )))
             .child(row().flex_1().min_h_0().px(px(7.)).child(center))
             .child(self.footer(cx))
+            .children(docs)
             .when_some(self.data.form.as_ref(), |d, f| {
                 d.child(self.source_form(f, cx))
             })

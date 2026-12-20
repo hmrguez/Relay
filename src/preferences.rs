@@ -87,6 +87,7 @@ shortcuts! {
         find:"Find in editor",A::Find,"cmd-f";
         search:"Find in files",A::Pick(Picker::Text),"cmd-shift-f";
         line:"Go to line",A::Pick(Picker::Line),"cmd-l";
+        docs:"Show documentation",A::Documentation,"cmd-i";
         definition:"Go to definition",A::Definition,"cmd-b";
         usages:"Find usages",A::FindUsages,"alt-f7";
         reveal:"Select opened file",A::Reveal,"";

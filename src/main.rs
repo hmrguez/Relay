@@ -113,6 +113,7 @@ enum CommandId {
     Split,
     Filter,
     Refresh,
+    Documentation,
     Definition,
     FindUsages,
     Quit,
@@ -163,6 +164,7 @@ struct Ide {
     shell: usize,
     show_shell: bool,
     drag: Option<ui::layout::Drag>,
+    docs: ui::docs::Documentation,
     editor_origin: Point<Pixels>,
     show_db: bool,
     data: connections::Data,
@@ -248,6 +250,7 @@ impl Ide {
             shell: 0,
             show_shell: false,
             drag: None,
+            docs: Default::default(),
             editor_origin: Default::default(),
             show_db: false,
             data: Default::default(),
@@ -318,6 +321,7 @@ impl Ide {
         v
     }
     fn load(&mut self, root: PathBuf, w: &mut Window, cx: &mut Cx) {
+        self.docs.dismiss(cx);
         self.load_id += 1;
         self.root = root;
         w.set_window_title(&format!("{} — Relay", name(&self.root)));
@@ -479,8 +483,11 @@ impl Ide {
                     id,
                     original.clone(),
                 ));
+                let provider = self
+                    .docs
+                    .provider(link.clone(), path.to_owned(), cx.weak_entity());
                 input.update(cx, |s, _| {
-                    s.lsp.hover_provider = Some(link.clone());
+                    s.lsp.hover_provider = Some(provider);
                     s.lsp.completion_provider = Some(link.clone());
                 });
                 doc = Some(link)

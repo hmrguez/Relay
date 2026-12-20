@@ -40,6 +40,7 @@ impl Ide {
             return;
         }
         self.status.clear();
+        self.docs.dismiss(cx);
         self.vcs.menu = None;
         if self.picker.take().is_some() {
             self.focus_page(w, cx)
@@ -178,6 +179,7 @@ impl Ide {
                     b.input.update(cx, |s, cx| s.set_value(value, w, cx))
                 }
             }
+            Documentation => self.documentation(cx),
             Definition => self.definition(w, cx),
             FindUsages => self.usages(w, cx),
             Refresh => self.refresh(cx),
@@ -809,6 +811,11 @@ impl Ide {
 
     pub(super) fn keys(&mut self, key: &Keystroke, w: &mut Window, cx: &mut Cx) {
         self.last_shift = None;
+        if self.docs.key(key, cx) {
+            cx.stop_propagation();
+            w.prevent_default();
+            return;
+        }
         if self.options.open {
             return self.options_key(key, w, cx);
         }
