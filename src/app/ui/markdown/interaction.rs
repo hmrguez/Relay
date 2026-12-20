@@ -95,7 +95,7 @@ fn partially_visible_heading_remains_clickable_after_scrolling(cx: &mut TestAppC
         let mut document = None;
         let (_root, cx) = cx.add_window_view(|w, cx| {
             let source = format!("# Plan\n\n{}", "Next\n\n".repeat(20));
-            let raw = code_input("markdown", source.into(), w, cx);
+            let raw = code_input("markdown", source, w, cx);
             let doc = Markdown::new(raw, cx);
             doc.read(cx).compact.set(compact);
             document = Some(doc.clone());
