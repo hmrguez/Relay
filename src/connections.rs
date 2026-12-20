@@ -41,6 +41,9 @@ enum Request {
     More,
 }
 impl Ide {
+    pub fn bucket(&self) -> Option<&Source> {
+        self.source().filter(|s| s.kind == Kind::S3)
+    }
     pub fn source(&self) -> Option<&Source> {
         self.data.active.and_then(|i| self.settings.sources.get(i))
     }
@@ -147,14 +150,9 @@ impl Ide {
                 } else {
                     v.data.listing = listing
                 }
-                if switch && s.kind == Kind::Postgres {
-                    v.visit(Page::Sql, cx);
+                if switch {
+                    v.visit(Page::DataSource, cx);
                     v.focus_page(w, cx)
-                } else if switch && v.page == Page::Sql {
-                    v.navigate(true, w, cx);
-                    if v.page == Page::Sql {
-                        v.page = Page::Empty
-                    }
                 }
                 cx.notify()
             });
@@ -283,6 +281,10 @@ impl Ide {
                     cx,
                 )
             }
+            Open(i) if self.data.active == Some(i) => {
+                self.visit(Page::DataSource, cx);
+                self.focus_page(w, cx)
+            }
             Open(i) => self.connect_source(
                 self.settings.sources[i].clone(),
                 Some(i),
@@ -295,8 +297,11 @@ impl Ide {
                 self.settings.sources.remove(i);
                 if self.data.active == Some(i) {
                     self.reset_connection(w, cx);
-                    if self.page == Page::Sql {
-                        self.page = Page::Empty
+                    self.history.retain(|(p, _)| *p != Page::DataSource);
+                    self.forward.retain(|(p, _)| *p != Page::DataSource);
+                    if self.page == Page::DataSource {
+                        self.page = Page::Empty;
+                        self.focus_page(w, cx)
                     }
                 } else if let Some(a) = self.data.active
                     && a > i
@@ -308,6 +313,8 @@ impl Ide {
             Refresh | More | Folder(_) => {
                 let more = matches!(a, More);
                 if let Folder(p) = a {
+                    self.visit(Page::DataSource, cx);
+                    self.focus_page(w, cx);
                     self.data.prefix = p;
                     self.data.listing = Default::default()
                 }
@@ -327,7 +334,7 @@ impl Ide {
             Upload => self.transfer(None, w, cx),
             Preview(sql) => {
                 self.sql.update(cx, |s, cx| s.set_value(sql, w, cx));
-                self.visit(Page::Sql, cx);
+                self.visit(Page::DataSource, cx);
                 self.query(cx);
                 self.focus_page(w, cx)
             }
@@ -337,7 +344,7 @@ impl Ide {
                 }
             }
             Console => {
-                self.visit(Page::Sql, cx);
+                self.visit(Page::DataSource, cx);
                 self.focus_page(w, cx)
             }
         }

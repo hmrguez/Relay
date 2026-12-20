@@ -28,6 +28,9 @@ pub struct Assets;
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
         let body = match path {
+            "icons/upload.svg" => {
+                r#"<path d="M12 16V3m-6 6 6-6 6 6M3 16v3q0 2 2 2h14q2 0 2-2v-3"/>"#
+            }
             "icons/compose.svg" => {
                 r#"<path d="M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6"/><path d="m11 10 8-8 3 3-8 8-4 1z"/>"#
             }
@@ -654,21 +657,64 @@ impl Ide {
     }
     fn console(&self, top: f32, cx: &Cx) -> Div {
         let h = extent(self.settings.query_height, top * 0.35, 72., top - 168.);
-        let mut head = row().h(px(32.)).bg(rgb(RAISED)).flex_none();
-        let cell = |text: String| {
+        let widths: Vec<f32> = self
+            .grid
+            .columns
+            .iter()
+            .enumerate()
+            .map(|(i, name)| {
+                let longest = self
+                    .grid
+                    .rows
+                    .iter()
+                    .filter_map(|row| row.get(i))
+                    .take(80)
+                    .map(|s| s.chars().take(40).count())
+                    .max()
+                    .unwrap_or_default();
+                (longest.max(name.chars().count()) as f32 * 7.8 + 24.).clamp(54., 320.)
+            })
+            .collect();
+        let width = widths.iter().sum::<f32>();
+        let cell = |(i, text): (usize, String)| {
             div()
-                .w(px(156.))
+                .w(px(widths.get(i).copied().unwrap_or(100.)))
                 .flex_none()
                 .truncate()
-                .px(px(7.))
+                .px(px(10.))
                 .border_r_1()
-                .border_color(rgb(HOVER))
+                .border_color(rgb(LINE))
                 .child(text)
         };
-        for c in &self.grid.columns {
-            head = head.child(cell(c.clone()).font_weight(FontWeight::SEMIBOLD))
+        let mut table = col().id("results").flex_1().overflow_scroll();
+        if !widths.is_empty() {
+            table = table.child(
+                row()
+                    .h(px(32.))
+                    .w(px(width))
+                    .min_w_full()
+                    .bg(rgb(RAISED))
+                    .flex_none()
+                    .font_weight(FontWeight::MEDIUM)
+                    .children(self.grid.columns.iter().cloned().enumerate().map(cell)),
+            );
+        } else if self.grid.message.is_empty() {
+            table = table.child(
+                row()
+                    .p(px(16.))
+                    .gap(px(7.))
+                    .child(icon("frame"))
+                    .child(dim("Run a query or select a table to preview rows.")),
+            );
+        } else {
+            table = table.child(
+                div()
+                    .whitespace_normal()
+                    .p(px(14.))
+                    .text_color(rgb(MUTED))
+                    .child(self.grid.message.clone()),
+            );
         }
-        let mut table = col().id("results").flex_1().overflow_scroll().child(head);
         for (i, values) in self.grid.rows.iter().enumerate() {
             let copy = values.join("\t");
             table = table.child(
@@ -678,10 +724,11 @@ impl Ide {
                     .font_family("JetBrains Mono")
                     .text_size(px(12.))
                     .flex_none()
-                    .w(px(156. * values.len() as f32))
+                    .w(px(width))
+                    .min_w_full()
                     .when(i % 2 == 0, |d| d.bg(rgb(RAISED)))
                     .hover(|d| d.bg(rgb(SELECTED)))
-                    .children(values.iter().cloned().map(cell))
+                    .children(values.iter().cloned().enumerate().map(cell))
                     .on_click(move |_, _, cx| {
                         cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()))
                     })
@@ -736,7 +783,9 @@ impl Ide {
                     .px(px(12.))
                     .gap(px(12.))
                     .child(heading("Results"))
-                    .child(dim(self.grid.message.clone())),
+                    .when(!widths.is_empty(), |d| {
+                        d.child(dim(self.grid.message.clone()))
+                    }),
             )
             .child(table)
     }
@@ -808,7 +857,13 @@ impl Ide {
                         }),
                     ),
             ),
-            Page::Sql => self.console(top, cx),
+            Page::DataSource => {
+                if let Some(bucket) = self.bucket() {
+                    self.objects(bucket, cx)
+                } else {
+                    self.console(top, cx)
+                }
+            }
             Page::Agent(id) => self.session_page(id, cx),
             Page::Review => self.diff_view(cx),
         }
@@ -908,7 +963,10 @@ impl Ide {
                     .child(agent(self.settings.agent))
                     .child(div().truncate().child(self.title(id)))
             }
-            Page::Sql => {
+            Page::DataSource if self.bucket().is_some() => {
+                bar = bar.child(icon("inbox")).child("S3")
+            }
+            Page::DataSource => {
                 bar = bar.child(icon("db")).child(if self.source().is_some() {
                     "PostgreSQL"
                 } else {

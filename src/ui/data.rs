@@ -273,60 +273,38 @@ impl Ide {
                             .child(div().truncate().flex_1().child(t[1].clone()))
                             .child(
                                 click(("columns", j), A::Data(D::Preview(columns)), cx)
-                                    .child(dim("Columns")),
+                                    .child(icon("inspector").size(px(14.)))
+                                    .tooltip(|w, cx| Tooltip::new("Columns").build(w, cx)),
                             ),
                     );
                 }
             } else {
-                let pre = &self.data.prefix;
-                if pre != &s.mode {
-                    let up = pre
-                        .trim_end_matches('/')
-                        .rsplit_once('/')
-                        .map_or(String::new(), |(a, _)| format!("{a}/"));
-                    list = list.child(
-                        click(
-                            "s3-up",
-                            A::Data(D::Folder(if up.starts_with(&s.mode) {
-                                up
-                            } else {
-                                s.mode.clone()
-                            })),
-                            cx,
-                        )
-                        .pl(px(22.))
-                        .gap(px(6.))
-                        .h(px(24.))
+                list = list.child(
+                    click("bucket-root", A::Data(D::Folder(s.mode.clone())), cx)
+                        .gap(px(7.))
+                        .h(px(29.))
+                        .pl(px(24.))
                         .flex_none()
-                        .child(icon("arrow-up"))
-                        .child(dim(pre.clone())),
-                    )
-                }
-                for (j, (key, size, dir)) in self.data.listing.items.iter().enumerate() {
-                    let a = if *dir {
-                        D::Folder(key.clone())
-                    } else {
-                        D::Download(key.clone())
-                    };
+                        .child(icon("folder-open"))
+                        .child(dim(s.database.clone())),
+                );
+                for (j, (key, _, _)) in self
+                    .data
+                    .listing
+                    .items
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, (_, _, dir))| *dir)
+                {
                     list = list.child(
-                        click(("obj", j), A::Data(a), cx)
-                            .pl(px(32.))
-                            .gap(px(6.))
+                        click(("prefix", j), A::Data(D::Folder(key.clone())), cx)
+                            .gap(px(7.))
                             .h(px(29.))
+                            .pl(px(44.))
                             .flex_none()
-                            .child(icon(if *dir { "folder" } else { "file" }))
-                            .child(
-                                div()
-                                    .truncate()
-                                    .flex_1()
-                                    .child(key.strip_prefix(pre).unwrap_or(key).to_owned()),
-                            )
-                            .child(dim(size.clone()).text_size(px(12.)).flex_none())
-                            .when(!*dir, |d| d.child(icon("arrow-down"))),
+                            .child(icon("folder"))
+                            .child(div().truncate().child(key.clone())),
                     );
-                }
-                if self.data.listing.next.is_some() {
-                    list = list.child(button("s3-next", "Load More…", A::Data(D::More), cx))
                 }
             }
         }
@@ -364,5 +342,126 @@ impl Ide {
             }
         }
         panel.child(list)
+    }
+
+    pub(super) fn objects(&self, s: &sources::Source, cx: &Cx) -> Div {
+        let prefix = &self.data.prefix;
+        let mut bar = strip().child(icon("inbox")).child(
+            click("root-prefix", A::Data(D::Folder(s.mode.clone())), cx)
+                .h(px(26.))
+                .child(div().truncate().child(s.database.clone())),
+        );
+        if prefix != &s.mode {
+            let up = prefix
+                .trim_end_matches('/')
+                .rsplit_once('/')
+                .map_or("", |(parent, _)| &prefix[..parent.len() + 1]);
+            let up = if up.starts_with(&s.mode) { up } else { &s.mode };
+            bar = bar
+                .child(icon("chevron-right").size(px(12.)))
+                .child(dim(prefix.clone()))
+                .child(tool(
+                    "arrow-up",
+                    "Parent folder",
+                    A::Data(D::Folder(up.into())),
+                    cx,
+                ));
+        }
+        let items = &self.data.listing.items;
+        let mut list = col().id("objects").flex_1().overflow_y_scroll().p(px(8.));
+        for (i, (key, size, folder)) in items.iter().enumerate() {
+            let is_folder = *folder;
+            let uri = format!("s3://{}/{}", s.database, key);
+            let name = key
+                .strip_prefix(prefix)
+                .unwrap_or(key)
+                .trim_end_matches('/')
+                .to_owned();
+            let action = if *folder {
+                D::Folder(key.clone())
+            } else {
+                D::Download(key.clone())
+            };
+            list = list.child(
+                click(("object", i), A::Data(action), cx)
+                    .h(px(38.))
+                    .px(px(10.))
+                    .gap(px(10.))
+                    .flex_none()
+                    .child(if *folder {
+                        row().child(icon("folder").text_color(rgb(WARNING)))
+                    } else {
+                        file_icon(Path::new(&name))
+                    })
+                    .child(div().truncate().flex_1().child(name))
+                    .child(dim(size.clone()).text_size(px(12.)))
+                    .child(
+                        row()
+                            .id(("copy-uri", i))
+                            .size(px(26.))
+                            .justify_center()
+                            .rounded(px(7.))
+                            .hover(|d| d.bg(rgb(SELECTED)))
+                            .child(icon("copy"))
+                            .tooltip(|w, cx| Tooltip::new("Copy S3 URI").build(w, cx))
+                            .on_click(cx.listener(move |v, _, _, cx| {
+                                cx.stop_propagation();
+                                cx.write_to_clipboard(ClipboardItem::new_string(uri.clone()));
+                                v.status = "S3 URI copied".into();
+                                cx.notify()
+                            })),
+                    )
+                    .child(icon(if *folder {
+                        "chevron-right"
+                    } else {
+                        "arrow-down"
+                    }))
+                    .tooltip(move |w, cx| {
+                        Tooltip::new(if is_folder {
+                            "Open folder"
+                        } else {
+                            "Download object"
+                        })
+                        .build(w, cx)
+                    }),
+            );
+        }
+        if items.is_empty() {
+            list = list.child(
+                div()
+                    .whitespace_normal()
+                    .p(px(12.))
+                    .text_color(rgb(MUTED))
+                    .child(if self.data.feedback.is_empty() {
+                        "This folder is empty".into()
+                    } else {
+                        self.data.feedback.clone()
+                    }),
+            );
+        }
+        if self.data.listing.next.is_some() {
+            list = list.child(button("more-objects", "Load more", A::Data(D::More), cx))
+        }
+        panel()
+            .flex_1()
+            .child(
+                bar.child(spacer())
+                    .child(tool("refresh", "Reload objects", A::Data(D::Refresh), cx))
+                    .child(tool("upload", "Upload object", A::Data(D::Upload), cx)),
+            )
+            .child(
+                row()
+                    .px(px(16.))
+                    .h(px(34.))
+                    .flex_none()
+                    .gap(px(8.))
+                    .bg(rgb(RAISED))
+                    .child(heading("Objects"))
+                    .child(dim(items.len().to_string()))
+                    .child(spacer())
+                    .child(dim("Size"))
+                    .child(div().w(px(64.))),
+            )
+            .child(list)
     }
 }

@@ -76,14 +76,14 @@ impl Ide {
                     self.grid = Default::default();
                     self.writes = false;
                     self.query_id += 1;
-                    if self.page == Page::Sql {
+                    if self.page == Page::DataSource {
                         self.navigate(true, w, cx);
-                        if self.page == Page::Sql {
+                        if self.page == Page::DataSource {
                             self.page = Page::Empty
                         }
                     }
-                    self.history.retain(|(p, _)| *p != Page::Sql);
-                    self.forward.retain(|(p, _)| *p != Page::Sql);
+                    self.history.retain(|(p, _)| *p != Page::DataSource);
+                    self.forward.retain(|(p, _)| *p != Page::DataSource);
                     self.focus_page(w, cx);
                 }
                 self.persist()
@@ -300,7 +300,7 @@ impl Ide {
             Table(t) => {
                 self.sql
                     .update(cx, |s, cx| s.set_value(database::preview(&t), w, cx));
-                self.visit(Page::Sql, cx);
+                self.visit(Page::DataSource, cx);
                 self.query(cx);
                 self.focus_page(w, cx)
             }
@@ -858,7 +858,7 @@ impl Ide {
                 (true, _, true, "right") | (true, _, _, "]") => Forward,
                 (false, true, true, "enter") => Pick(Picker::Agents),
                 (true, _, _, "\\") => Split,
-                (true, _, _, "enter") if self.page == Page::Sql => Query,
+                (true, _, _, "enter") if self.page == Page::DataSource => Query,
                 (false, _, true, "f12") | (true, _, _, "`") => Shell,
                 _ => return,
             };

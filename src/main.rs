@@ -42,7 +42,7 @@ enum Page {
     Empty,
     File(PathBuf),
     Agent(String),
-    Sql,
+    DataSource,
     Review,
 }
 #[derive(Clone, PartialEq, Eq)]
@@ -560,7 +560,8 @@ impl Ide {
     fn focus_page(&self, w: &mut Window, cx: &App) {
         let handle = match &self.page {
             Page::File(p) => self.buffers[p].input.focus_handle(cx),
-            Page::Sql => self.sql.focus_handle(cx),
+            Page::DataSource if self.bucket().is_some() => self.focus.clone(),
+            Page::DataSource => self.sql.focus_handle(cx),
             Page::Review => self.focus.clone(),
             Page::Agent(id) => self
                 .terminal(id)
@@ -858,7 +859,7 @@ impl Ide {
                 self.query_id += 1;
                 self.db = Some(path);
                 self.grid = Default::default();
-                self.visit(Page::Sql, cx)
+                self.visit(Page::DataSource, cx)
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -866,7 +867,7 @@ impl Ide {
     fn query(&mut self, cx: &mut Cx) {
         let path = self.db.clone();
         let source = self.source().cloned();
-        if path.is_none() && source.is_none() {
+        if self.bucket().is_some() || (path.is_none() && source.is_none()) {
             return;
         }
         let sql = self.sql.read(cx).value();
