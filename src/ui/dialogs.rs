@@ -30,7 +30,7 @@ impl Body {
                 return ConfirmationText {
                     title: "Upload file?",
                     description: format!(
-                        "Upload {} to s3://{}/{}? This replaces any object with the same key.",
+                        "{}\n→ s3://{}/{}\n\nThis replaces any object with the same key.",
                         t.path.display(),
                         t.source.database,
                         t.key
