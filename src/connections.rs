@@ -28,11 +28,36 @@ pub struct Data {
     pub form: Option<Form>,
     pub prefix: String,
     pub listing: Listing,
+    pub folders: std::collections::BTreeSet<String>,
     pub schema: Vec<Vec<String>>,
     pub collapsed: HashSet<String>,
     pub feedback: String,
     pub id: u64,
 }
+impl Data {
+    // Reuse loaded common prefixes for the open branch of the bucket tree.
+    // Refresh replaces just the current folder's children, including pagination.
+    fn update_folders(&mut self, listing: &Listing, more: bool) {
+        if !more {
+            self.folders.retain(|key| {
+                let parent = key
+                    .strip_suffix('/')
+                    .unwrap_or(key)
+                    .rfind('/')
+                    .map_or("", |i| &key[..=i]);
+                parent != self.prefix && self.prefix.starts_with(parent)
+            });
+        }
+        self.folders.extend(
+            listing
+                .items
+                .iter()
+                .filter(|(_, _, folder)| *folder)
+                .map(|(key, _, _)| key.clone()),
+        );
+    }
+}
+
 #[derive(PartialEq)]
 enum Request {
     Test,
@@ -53,6 +78,7 @@ impl Ide {
         self.data.active = None;
         self.data.listing = Default::default();
         self.data.schema.clear();
+        self.data.folders.clear();
         self.data.feedback.clear();
         self.data.collapsed.clear();
         self.db = None;
@@ -143,6 +169,9 @@ impl Ide {
                 v.data.active = Some(i);
                 v.data.prefix = prefix;
                 v.data.schema = schema;
+                if s.kind == Kind::S3 {
+                    v.data.update_folders(&listing, more);
+                }
                 v.data.feedback.clear();
                 if more {
                     v.data.listing.items.extend(listing.items);
@@ -348,5 +377,33 @@ impl Ide {
                 self.focus_page(w, cx)
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Data, Listing};
+    #[test]
+    fn bucket_keeps_siblings_and_prunes_closed_branches() {
+        let page = |key: &str| Listing {
+            items: vec![(key.into(), String::new(), true)],
+            next: None,
+        };
+        let mut data = Data {
+            prefix: "base/".into(),
+            ..Default::default()
+        };
+        data.update_folders(&page("base/src/"), false);
+        data.update_folders(&page("base/docs/"), true);
+        data.prefix = "base/src/".into();
+        data.update_folders(&page("base/src/ui/"), false);
+        assert_eq!(data.folders.len(), 3);
+        data.prefix = "base/docs/".into();
+        data.update_folders(&Listing::default(), false);
+        assert_eq!(data.folders.len(), 2);
+        assert!(!data.folders.contains("base/src/ui/"));
+        data.prefix = "base/".into();
+        data.update_folders(&Listing::default(), false);
+        assert!(data.folders.is_empty());
     }
 }

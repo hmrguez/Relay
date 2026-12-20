@@ -254,6 +254,19 @@ pub struct Listing {
     pub items: Vec<(String, String, bool)>,
     pub next: Option<String>,
 }
+fn size_label(bytes: u64) -> String {
+    if bytes < 1024 {
+        return format!("{bytes} B");
+    }
+    let mut size = bytes as f64;
+    for unit in ["KiB", "MiB", "GiB", "TiB", "PiB", "EiB"] {
+        size /= 1024.;
+        if size < 1024. {
+            return format!("{size:.1} {unit}");
+        }
+    }
+    format!("{bytes} B")
+}
 fn parse_objects(v: &Value, prefix: &str) -> Listing {
     let mut items = vec![];
     for p in v["CommonPrefixes"].as_array().into_iter().flatten() {
@@ -265,7 +278,11 @@ fn parse_objects(v: &Value, prefix: &str) -> Listing {
         if let Some(key) = p["Key"].as_str()
             && key != prefix
         {
-            items.push((key.into(), format!("{} B", p["Size"]), false))
+            items.push((
+                key.into(),
+                p["Size"].as_u64().map(size_label).unwrap_or_default(),
+                false,
+            ))
         }
     }
     Listing {
@@ -294,6 +311,9 @@ mod tests {
         assert_eq!(page.items[0].0, "a/b/");
         assert!(page.items[0].2);
         assert_eq!(page.items[1].0, "a/file name");
+        assert_eq!(page.items[1].1, "5 B");
+        assert_eq!(size_label(1536), "1.5 KiB");
+        assert_eq!(size_label(5242880), "5.0 MiB");
         assert_eq!(page.next.as_deref(), Some("more"));
     }
     #[test]

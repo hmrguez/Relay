@@ -291,22 +291,31 @@ impl Ide {
                         .child(icon("folder-open"))
                         .child(dim(s.database.clone())),
                 );
-                for (j, (key, _, _)) in self
-                    .data
-                    .listing
-                    .items
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, (_, _, dir))| *dir)
-                {
+                for (j, key) in self.data.folders.iter().enumerate() {
+                    let rel = key
+                        .strip_prefix(&s.mode)
+                        .unwrap_or(key)
+                        .strip_suffix('/')
+                        .unwrap_or(key);
+                    let depth = rel.matches('/').count().min(6);
+                    let label = rel
+                        .rsplit('/')
+                        .next()
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or("/");
+                    let open = self.data.prefix.starts_with(key);
                     list = list.child(
                         click(("prefix", j), A::Data(D::Folder(key.clone())), cx)
                             .gap(px(7.))
                             .h(px(29.))
-                            .pl(px(44.))
+                            .pl(px(44. + 16. * depth as f32))
                             .flex_none()
-                            .child(icon("folder"))
-                            .child(div().truncate().child(key.clone())),
+                            .when(&self.data.prefix == key, |d| d.bg(tone(HOVER)))
+                            .child(
+                                icon(if open { "folder-open" } else { "folder" })
+                                    .when(open, |i| i.text_color(tone(WARNING))),
+                            )
+                            .child(div().truncate().child(label.to_owned())),
                     );
                 }
             }
