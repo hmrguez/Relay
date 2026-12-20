@@ -152,7 +152,7 @@ struct Ide {
     shells: Vec<Entity<Terminal>>,
     shell: usize,
     show_shell: bool,
-    drag: Option<char>,
+    drag: Option<ui::layout::Drag>,
     editor_origin: Point<Pixels>,
     show_db: bool,
     data: connections::Data,
@@ -296,12 +296,6 @@ impl Ide {
         self.usages.clear();
         self.search_id += 1;
         self.settings = Settings::load(&self.root);
-        if self.settings.sidebar < 190. {
-            self.settings.sidebar = 268.
-        }
-        if self.settings.bottom < 80. {
-            self.settings.bottom = 247.
-        }
         self.panel = Panel::Files;
         self.branch.clear();
         self.picker = None;

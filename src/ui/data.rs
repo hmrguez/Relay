@@ -113,15 +113,8 @@ impl Ide {
             );
         backdrop().child(appear("connection", dialog))
     }
-    pub(super) fn db_panel(&self, w: &Window, cx: &Cx) -> Div {
+    pub(super) fn db_panel(&self, width: f32, cx: &Cx) -> Div {
         let add = A::Pick(Picker::Sources);
-        let width = (f32::from(w.viewport_size().width)
-            - if self.panel == Panel::Hidden {
-                460.
-            } else {
-                770.
-            })
-        .clamp(245., 458.);
         let bucket = self.source().is_some_and(|s| s.kind == Kind::S3);
         let mut tools = strip()
             .child(heading("Data"))

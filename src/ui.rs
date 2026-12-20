@@ -1,3 +1,5 @@
+pub(crate) mod layout;
+use layout::{Pane, divider, extent};
 mod data;
 mod version;
 use super::*;
@@ -650,7 +652,8 @@ impl Ide {
         }
         panel().h_full().child(top).child(bar).child(list)
     }
-    fn console(&self, cx: &Cx) -> Div {
+    fn console(&self, top: f32, cx: &Cx) -> Div {
+        let h = extent(self.settings.query_height, top * 0.35, 72., top - 168.);
         let mut head = row().h(px(32.)).bg(rgb(RAISED)).flex_none();
         let cell = |text: String| {
             div()
@@ -697,12 +700,13 @@ impl Ide {
                     .border_color(rgb(LINE))
                     .child(icon("db"))
                     .child(
-                        self.source()
-                            .map(|s| s.name.clone())
-                            .or_else(|| self.db.as_deref().map(name))
-                            .unwrap_or_default(),
+                        div().truncate().flex_1().child(
+                            self.source()
+                                .map(|s| s.name.clone())
+                                .or_else(|| self.db.as_deref().map(name))
+                                .unwrap_or_default(),
+                        ),
                     )
-                    .child(spacer())
                     .child(
                         button(
                             "writes",
@@ -722,7 +726,8 @@ impl Ide {
                             .text_color(rgb(ON_ACCENT)),
                     ),
             )
-            .child(div().h(relative(0.35)).child(code(&self.sql)))
+            .child(div().h(px(h)).pt(px(6.)).flex_none().child(code(&self.sql)))
+            .child(divider(Pane::Query, h, cx))
             .child(
                 row()
                     .h(px(30.))
@@ -765,7 +770,7 @@ impl Ide {
                 )
             })
     }
-    fn workspace(&self, cx: &Cx) -> Div {
+    fn workspace(&self, top: f32, cx: &Cx) -> Div {
         match &self.page {
             Page::Empty if !self.ready => panel()
                 .flex_1()
@@ -803,7 +808,7 @@ impl Ide {
                         }),
                     ),
             ),
-            Page::Sql => self.console(cx),
+            Page::Sql => self.console(top, cx),
             Page::Agent(id) => self.session_page(id, cx),
             Page::Review => self.diff_view(cx),
         }
@@ -1020,87 +1025,7 @@ impl Ide {
 }
 impl Render for Ide {
     fn render(&mut self, w: &mut Window, cx: &mut Cx) -> impl IntoElement {
-        let size = w.viewport_size();
-        let width = (f32::from(size.width) - if self.show_db { 640. } else { 405. })
-            .max(190.)
-            .min(self.settings.sidebar);
-        self.editor_origin = point(
-            px(if self.panel == Panel::Hidden {
-                7.
-            } else {
-                10. + width
-            }),
-            px(89.),
-        );
-        let height = (f32::from(size.height) - 370.)
-            .max(95.)
-            .min(if self.vcs.visible {
-                if self.settings.git_height < 85. {
-                    320.
-                } else {
-                    self.settings.git_height
-                }
-            } else {
-                self.settings.bottom
-            });
-        let mut middle = div().flex().flex_row().min_w_0().flex_1().min_h_0();
-        if self.panel != Panel::Hidden {
-            middle = middle
-                .child(
-                    if self.panel == Panel::Files {
-                        self.project_panel(w, cx)
-                    } else if self.panel == Panel::Commit {
-                        self.commit_panel(cx)
-                    } else {
-                        self.agent_panel(cx)
-                    }
-                    .w(px(width))
-                    .flex_none(),
-                )
-                .child(
-                    div()
-                        .w(px(3.))
-                        .flex_none()
-                        .cursor(CursorStyle::ResizeLeftRight)
-                        .hover(|d| d.bg(rgb(SELECTED)))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|v, _, _, _| v.drag = Some('x')),
-                        ),
-                )
-        }
-        middle = middle.child(self.workspace(cx));
-        if self.split
-            && matches!(self.page, Page::File(_))
-            && let Some(id) = &self.last_agent
-        {
-            middle = middle
-                .child(div().w(px(3.)))
-                .child(self.session_page(id, cx))
-        }
-        if self.show_db {
-            middle = middle.child(self.db_panel(w, cx))
-        }
-        let mut center = col().flex_1().h_full().child(middle);
-        if self.vcs.visible || (self.show_shell && !self.shells.is_empty()) {
-            center = center
-                .child(
-                    div()
-                        .h(px(3.))
-                        .flex_none()
-                        .cursor(CursorStyle::ResizeUpDown)
-                        .hover(|d| d.bg(rgb(SELECTED)))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|v, _, _, _| v.drag = Some('y')),
-                        ),
-                )
-                .child(if self.vcs.visible {
-                    self.log_panel(height, w, cx)
-                } else {
-                    self.bottom(height, cx)
-                })
-        }
+        let center = self.panes(w, cx);
         col()
             .size_full()
             .relative()
@@ -1113,25 +1038,13 @@ impl Render for Ide {
             .on_action(cx.listener(Self::menu))
             .capture_key_down(cx.listener(Self::keys))
             .on_modifiers_changed(cx.listener(Self::modifiers))
-            .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, w, cx| {
+            .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
                 if !e.dragging() {
                     v.drag = None;
                     return;
                 }
-                match v.drag {
-                    Some('x') => {
-                        v.settings.sidebar = (f32::from(e.position.x) - 7.).clamp(190., 650.)
-                    }
-                    Some('y') => {
-                        let h = (f32::from(w.viewport_size().height - e.position.y) - 26.).max(85.);
-                        if v.vcs.visible {
-                            v.settings.git_height = h
-                        } else {
-                            v.settings.bottom = h
-                        }
-                    }
-                    _ => return,
-                }
+                let Some(drag) = &v.drag else { return };
+                drag.resize(e.position, &mut v.settings);
                 cx.notify()
             }))
             .on_mouse_up(

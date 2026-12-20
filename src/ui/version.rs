@@ -41,7 +41,8 @@ fn color(code: &str) -> u32 {
     }
 }
 impl Ide {
-    pub(super) fn commit_panel(&self, cx: &Cx) -> Div {
+    pub(super) fn commit_panel(&self, top: f32, cx: &Cx) -> Div {
+        let h = extent(self.settings.commit_height, 225., 120., top - 155.);
         let g = &self.vcs;
         let mut list = col().id("changes").overflow_y_scroll().flex_1().px(px(7.));
         for new in [false, true] {
@@ -203,10 +204,10 @@ impl Ide {
                 d.child(dim(g.error.clone()).px(px(10.)))
             })
             .child(list)
+            .child(divider(Pane::Commit, h, cx))
             .child(
                 col()
-                    .h(relative(0.48))
-                    .max_h(px(225.))
+                    .h(px(h))
                     .flex_none()
                     .border_t_1()
                     .border_color(rgb(LINE))
@@ -710,6 +711,22 @@ impl Ide {
                 cx,
             ));
         let mut body = row().flex_1().min_h_0().child(rail);
+        let branch_width = if g.branches {
+            extent(
+                self.settings.branches_width,
+                width * 0.21,
+                144.,
+                width - 620.,
+            )
+        } else {
+            0.
+        };
+        let detail_width = extent(
+            self.settings.details_width,
+            width * 0.2,
+            170.,
+            width - branch_width - 450.,
+        );
         if g.branches {
             let q = g.branch_search.read(cx).value().to_lowercase();
             let mut list = col()
@@ -784,16 +801,18 @@ impl Ide {
                     );
                 }
             }
-            body = body.child(
-                col()
-                    .h_full()
-                    .flex_none()
-                    .w(px((width * 0.275).min(353.).min((width - 820.).max(156.))))
-                    .border_r_1()
-                    .border_color(rgb(LINE))
-                    .child(div().p(px(3.)).child(text_field(&g.branch_search)))
-                    .child(list),
-            )
+            body = body
+                .child(
+                    col()
+                        .h_full()
+                        .flex_none()
+                        .w(px(branch_width))
+                        .border_r_1()
+                        .border_color(rgb(LINE))
+                        .child(div().p(px(3.)).child(text_field(&g.branch_search)))
+                        .child(list),
+                )
+                .child(divider(Pane::Branches, branch_width, cx))
         }
         let mut tools = strip()
             .px(px(3.))
@@ -811,7 +830,7 @@ impl Ide {
         tools = tools
             .child(spacer())
             .child(tool("refresh", "Refresh Log", A::Git(G::Refresh), cx))
-            .when(width > 1120., |d| {
+            .when(width - branch_width - detail_width > 570., |d| {
                 d.child(tool("branch", "Filter Branches", A::Git(G::Branches), cx))
                     .child(tool(
                         "eye",
@@ -863,7 +882,7 @@ impl Ide {
                             .child(dim(r.refs.clone()).text_size(px(11.)).max_w(px(95.)))
                     })
                     .child(div().truncate().w(px(68.)).child(r.author.clone()))
-                    .when(width > 990., |d| {
+                    .when(width - branch_width - detail_width > 570., |d| {
                         d.child(div().w(px(129.)).truncate().child(r.date.clone()))
                     })
                     .tooltip(move |w, cx| Tooltip::new(msg.clone()).build(w, cx)),
@@ -886,7 +905,7 @@ impl Ide {
                 .child(list),
         );
         let mut details = col()
-            .w(px((width * 0.195).clamp(170., 300.)))
+            .w(px(detail_width))
             .h_full()
             .flex_none()
             .border_l_1()
@@ -1003,6 +1022,9 @@ impl Ide {
                         .p(px(12.)),
                 )
         }
-        panel.child(body.child(details))
+        panel.child(
+            body.child(divider(Pane::Details, detail_width, cx))
+                .child(details),
+        )
     }
 }

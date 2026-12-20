@@ -101,6 +101,13 @@ pub struct Settings {
     pub sidebar: f32,
     pub bottom: f32,
     pub git_height: f32,
+    pub data_width: f32,
+    pub session_width: f32,
+    pub session_height: f32,
+    pub branches_width: f32,
+    pub details_width: f32,
+    pub query_height: f32,
+    pub commit_height: f32,
 }
 impl Settings {
     fn path(root: &Path) -> PathBuf {
