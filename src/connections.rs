@@ -1,6 +1,6 @@
 use super::*;
 use sources::{Kind, Listing, Source};
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub enum D {
     Form(Kind, Option<usize>),
     Cancel,

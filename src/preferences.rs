@@ -1,0 +1,331 @@
+use super::*;
+use CommandId as A;
+use serde::{Deserialize, Serialize};
+
+#[derive(Default, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Preferences {
+    bindings: HashMap<String, String>,
+    pub disable_double_shift: bool,
+    pub reduce_motion: bool,
+    pub open_shell: bool,
+}
+impl Global for Preferences {}
+
+pub struct Shortcut {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub group: &'static str,
+    pub action: A,
+    pub default: &'static str,
+}
+
+macro_rules! shortcuts {
+    ($($group:literal => [$($id:ident: $name:literal,$action:expr,$key:literal;)*])*) => {
+        pub const SHORTCUTS:&[Shortcut]=&[$($(Shortcut{id:stringify!($id),name:$name,group:$group,action:$action,default:$key},)*)*];
+    }
+}
+shortcuts! {
+    "Workspace" => [
+        actions:"Find action", A::Pick(Picker::Actions),"cmd-shift-a";
+        preferences:"Settings",A::Preferences,"cmd-,";
+        project:"Open project",A::Project,"cmd-o";
+        files:"Project tree",A::Panel(Panel::Files),"cmd-1";
+        sessions:"Agent sessions",A::Panel(Panel::Agents),"cmd-2";
+        terminal:"Terminal",A::Shell,"alt-f12";
+        shell:"Terminal (alternate)",A::Shell,"cmd-`";
+        new_terminal:"New terminal",A::NewShell,"";
+        refresh:"Refresh project",A::Refresh,"";
+        quit:"Quit Relay",A::Quit,"cmd-q";
+    ]
+    "Prompting and review" => [
+        choose:"New session",A::Pick(Picker::Agents),"alt-shift-enter";
+        codex:"New Codex session",A::New(Agent::Codex),"";
+        claude:"New Claude session",A::New(Agent::Claude),"";
+        search_sessions:"Search sessions",A::Pick(Picker::Sessions),"";
+        attach:"Attach current file",A::Attach,"";
+        split:"Split editor and session",A::Split,"cmd-\\";
+        review:"Review changes",A::Review,"cmd-shift-r";
+        previous:"Previous difference",A::Git(G::Next(false)),"";
+        next:"Next difference",A::Git(G::Next(true)),"";
+        expand:"Toggle unchanged lines",A::Git(G::Expand),"";
+    ]
+    "Editor and navigation" => [
+        open:"Go to file",A::Pick(Picker::Files),"cmd-shift-o";
+        open_alt:"Go to file (alternate)",A::Pick(Picker::Files),"cmd-p";
+        recent:"Recent files",A::Pick(Picker::Recent),"cmd-e";
+        find:"Find in editor",A::Find,"cmd-f";
+        search:"Find in files",A::Pick(Picker::Text),"cmd-shift-f";
+        line:"Go to line",A::Pick(Picker::Line),"cmd-l";
+        definition:"Go to definition",A::Definition,"cmd-b";
+        usages:"Find usages",A::FindUsages,"alt-f7";
+        reveal:"Select opened file",A::Reveal,"";
+        back:"Back",A::Back,"alt-cmd-left";
+        forward:"Forward",A::Forward,"alt-cmd-right";
+        back_alt:"Back (alternate)",A::Back,"cmd-[";
+        forward_alt:"Forward (alternate)",A::Forward,"cmd-]";
+        new_file:"New file",A::Pick(Picker::NewFile),"cmd-n";
+        save:"Save all",A::Save,"cmd-s";
+        close:"Close editor",A::Close,"cmd-w";
+    ]
+    "Git" => [
+        commit:"Commit panel",A::Panel(Panel::Commit),"cmd-k";
+        commit_message:"Commit from message field",A::Git(G::Commit(false)),"cmd-enter";
+        log:"Git log",A::Git(G::Toggle),"cmd-9";
+        menu:"Git actions",A::Git(G::Menu(None)),"ctrl-.";
+        branches:"Git branches",A::Pick(Picker::Branches),"";
+        push:"Push…",A::Git(G::Run(git::Operation::Push)),"cmd-shift-k";
+        pull:"Pull…",A::Git(G::Run(git::Operation::Pull)),"";
+        fetch:"Fetch",A::Git(G::Execute(git::Operation::Fetch)),"";
+    ]
+    "Data" => [
+        database:"Database",A::Db,"cmd-3";
+        source:"Add data source",A::Pick(Picker::Sources),"ctrl-enter";
+        connect:"Connect SQLite",A::Connect,"";
+        create:"Create SQLite database",A::CreateDatabase,"";
+        query:"Run SQL query",A::Query,"cmd-enter";
+    ]
+}
+
+pub fn chord(k: &Keystroke) -> String {
+    let mut key = k.clone();
+    key.modifiers.function = false;
+    if key.key == "period" {
+        key.key = ".".into()
+    }
+    key.unparse()
+}
+pub fn display(key: &str) -> String {
+    let Ok(k) = Keystroke::parse(key) else {
+        return String::new();
+    };
+    let m = k.modifiers;
+    let mut s = String::new();
+    for (on, label) in [
+        (m.control, "⌃"),
+        (m.alt, "⌥"),
+        (m.shift, "⇧"),
+        (m.platform, "⌘"),
+    ] {
+        if on {
+            s.push_str(label)
+        }
+    }
+    s.push_str(match k.key.as_str() {
+        "enter" => "↩",
+        "left" => "←",
+        "right" => "→",
+        "up" => "↑",
+        "down" => "↓",
+        "space" => "Space",
+        _ => return s + &k.key.to_uppercase(),
+    });
+    s
+}
+pub fn hint(a: &A, cx: &App) -> String {
+    let prefs = cx.global::<Preferences>();
+    SHORTCUTS
+        .iter()
+        .find(|s| &s.action == a && !prefs.key(s).is_empty())
+        .map(|s| display(prefs.key(s)))
+        .unwrap_or_default()
+}
+impl Preferences {
+    pub fn load() -> Self {
+        fs::read(project::config().join("preferences.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    }
+    fn save(&self) -> anyhow::Result<()> {
+        let dir = project::config();
+        fs::create_dir_all(&dir)?;
+        let tmp = dir.join(format!("preferences-{}.tmp", uuid::Uuid::new_v4()));
+        fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
+        fs::rename(tmp, dir.join("preferences.json"))?;
+        Ok(())
+    }
+    pub fn key(&self, s: &Shortcut) -> &str {
+        self.bindings
+            .get(s.id)
+            .map(String::as_str)
+            .unwrap_or(s.default)
+    }
+    pub fn reset_keys(&mut self) {
+        self.bindings.clear()
+    }
+    pub fn assign(&mut self, s: &Shortcut, value: String) -> Result<(), String> {
+        if !value.is_empty() {
+            let Ok(key) = Keystroke::parse(&value) else {
+                return Err("Unsupported key".into());
+            };
+            let m = key.modifiers;
+            let function = key
+                .key
+                .strip_prefix('f')
+                .and_then(|n| n.parse::<u8>().ok())
+                .is_some_and(|n| (1..=24).contains(&n));
+            if !(m.platform || m.control || m.alt || function) {
+                return Err("Use ⌘, ⌥, ⌃ or a function key.".into());
+            }
+            if matches!(
+                value.as_str(),
+                "cmd-c" | "cmd-x" | "cmd-v" | "cmd-a" | "cmd-z" | "cmd-shift-z"
+            ) {
+                return Err("Reserved for text editing".into());
+            }
+            if let Some(other) = SHORTCUTS.iter().find(|other| {
+                other.id != s.id
+                    && self.key(other) == value
+                    && !matches!(
+                        (s.id, other.id),
+                        ("query", "commit_message") | ("commit_message", "query")
+                    )
+            }) {
+                return Err(format!("Already assigned to {}", other.name));
+            }
+        }
+        if value == s.default {
+            self.bindings.remove(s.id);
+        } else {
+            self.bindings.insert(s.id.into(), value);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Section {
+    General,
+    Keys,
+}
+
+pub struct Options {
+    pub draft: Preferences,
+    pub section: Section,
+    pub recording: Option<usize>,
+    pub message: String,
+    pub search: Field,
+    pub focus: FocusHandle,
+    pub open: bool,
+}
+impl Options {
+    pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
+        let search = cx.new(|cx| InputState::new(w, cx).placeholder("Search shortcuts…"));
+        cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify())
+            .detach();
+        Self {
+            draft: cx.global::<Preferences>().clone(),
+            section: Section::General,
+            recording: None,
+            message: String::new(),
+            search,
+            focus: cx.focus_handle(),
+            open: false,
+        }
+    }
+    pub fn set_key(&mut self, i: usize, value: String) {
+        match self.draft.assign(&SHORTCUTS[i], value) {
+            Ok(()) => {
+                self.recording = None;
+                self.message.clear()
+            }
+            Err(msg) => self.message = msg,
+        }
+    }
+}
+impl Ide {
+    pub fn options_open(&mut self, w: &mut Window, cx: &mut Cx) {
+        self.options.open = true;
+        self.options.draft = cx.global::<Preferences>().clone();
+        self.options
+            .search
+            .update(cx, |v, cx| v.set_value("", w, cx));
+        self.options.message.clear();
+        self.options.recording = None;
+        w.focus(&self.options.focus)
+    }
+    pub fn options_close(&mut self, save: bool, w: &mut Window, cx: &mut Cx) {
+        if save {
+            if let Err(e) = self.options.draft.save() {
+                self.options.message = e.to_string();
+                cx.notify();
+                return;
+            }
+            cx.set_global(self.options.draft.clone());
+        }
+        self.options.open = false;
+        self.focus_page(w, cx);
+        cx.notify()
+    }
+    pub fn options_key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Cx) {
+        let key = &e.keystroke;
+        if let Some(i) = self.options.recording {
+            match key.key.as_str() {
+                "escape" => {
+                    self.options.recording = None;
+                    self.options.message.clear()
+                }
+                "backspace" | "delete" => self.options.set_key(i, String::new()),
+                _ => self.options.set_key(i, chord(key)),
+            }
+        } else if key.key == "escape" {
+            self.options_close(false, w, cx)
+        } else if chord(key) == "cmd-enter" {
+            self.options_close(true, w, cx)
+        } else {
+            return;
+        }
+        cx.notify();
+        cx.stop_propagation();
+        w.prevent_default();
+    }
+    pub fn shortcut(&self, key: &Keystroke, w: &Window, cx: &App) -> Option<A> {
+        let prefs = cx.global::<Preferences>();
+        let value = chord(key);
+        let committing =
+            self.panel == Panel::Commit && self.vcs.message.focus_handle(cx).is_focused(w);
+        SHORTCUTS
+            .iter()
+            .find(|s| {
+                prefs.key(s) == value
+                    && match s.action {
+                        A::Git(G::Commit(false)) => committing,
+                        A::Query => {
+                            !committing && self.page == Page::DataSource && self.bucket().is_none()
+                        }
+                        A::Pick(Picker::Sources) => self.show_db,
+                        A::Git(G::Expand | G::Next(_)) => self.page == Page::Review,
+                        _ => true,
+                    }
+            })
+            .map(|s| s.action.clone())
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::{Preferences, SHORTCUTS, chord, display};
+    use gpui::Keystroke;
+    #[test]
+    fn defaults_are_recordable() {
+        let mut prefs = Preferences::default();
+        for s in SHORTCUTS.iter().filter(|s| !s.default.is_empty()) {
+            assert_eq!(chord(&Keystroke::parse(s.default).unwrap()), s.default);
+            assert!(!display(s.default).is_empty());
+            prefs.assign(s, s.default.into()).unwrap()
+        }
+    }
+    #[test]
+    fn remap_checks_conflicts_and_persists_unbound() {
+        let s = &SHORTCUTS[0];
+        let mut prefs = Preferences::default();
+        assert!(prefs.assign(s, "cmd-s".into()).is_err());
+        assert!(prefs.assign(s, "a".into()).is_err());
+        prefs.assign(s, "cmd-j".into()).unwrap();
+        assert_eq!(prefs.key(s), "cmd-j");
+        prefs.assign(s, String::new()).unwrap();
+        let saved: Preferences =
+            serde_json::from_str(&serde_json::to_string(&prefs).unwrap()).unwrap();
+        assert_eq!(saved.key(s), "");
+    }
+}

@@ -149,7 +149,7 @@ impl Ide {
                 _ => self.agent_panel(cx),
             };
             middle = middle
-                .child(appear("sidebar", view.w(px(sidebar)).flex_none()))
+                .child(appear(cx, "sidebar", view.w(px(sidebar)).flex_none()))
                 .child(divider(Pane::Sidebar, sidebar, cx))
         }
         let mut work = div()
@@ -185,22 +185,24 @@ impl Ide {
             };
             work = work
                 .child(divider(pane, n, cx))
-                .child(appear("split-session", session))
+                .child(appear(cx, "split-session", session))
         }
         middle = middle.child(work);
         if self.show_db {
-            middle = middle
-                .child(divider(Pane::Data, data, cx))
-                .child(appear("data-pane", self.db_panel(data, cx)))
+            middle = middle.child(divider(Pane::Data, data, cx)).child(appear(
+                cx,
+                "data-pane",
+                self.db_panel(data, cx),
+            ))
         }
         let mut center = col().flex_1().h_full().child(middle);
         if let Some((pane, h)) = dock {
             center = center
                 .child(divider(pane, h, cx))
                 .child(if self.vcs.visible {
-                    appear("git-pane", self.log_panel(h, w, cx))
+                    appear(cx, "git-pane", self.log_panel(h, w, cx))
                 } else {
-                    appear("terminal-pane", self.bottom(h, cx))
+                    appear(cx, "terminal-pane", self.bottom(h, cx))
                 })
         }
         center

@@ -1,0 +1,325 @@
+use super::*;
+use preferences::{SHORTCUTS, Section, display};
+
+pub(super) fn control(
+    id: impl Into<ElementId>,
+    cx: &Cx,
+    action: impl Fn(&mut Ide, &mut Window, &mut Cx) + 'static,
+) -> Stateful<Div> {
+    row()
+        .id(id)
+        .cursor_pointer()
+        .rounded(px(7.))
+        .hover(|d| d.bg(rgb(SELECTED)))
+        .active(|d| d.opacity(0.7))
+        .on_click(cx.listener(move |v, _, w, cx| {
+            cx.stop_propagation();
+            action(v, w, cx);
+            cx.notify()
+        }))
+}
+fn group() -> Div {
+    col()
+        .flex_none()
+        .px(px(15.))
+        .rounded(px(11.))
+        .border_1()
+        .border_color(rgb(EDGE))
+        .bg(rgb(MENU))
+}
+fn title(label: &'static str) -> Div {
+    heading(label)
+        .text_size(px(23.))
+        .line_height(px(32.))
+        .font_weight(FontWeight::MEDIUM)
+}
+fn toggle(
+    id: &'static str,
+    on: bool,
+    help: &'static str,
+    cx: &Cx,
+    change: fn(&mut Preferences),
+) -> Stateful<Div> {
+    control(id, cx, move |v, _, _| change(&mut v.options.draft))
+        .h(px(66.))
+        .gap(px(14.))
+        .px(px(5.))
+        .child(
+            col()
+                .flex_1()
+                .gap(px(2.))
+                .child(div().font_weight(FontWeight::MEDIUM).child(id))
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .whitespace_normal()
+                        .text_color(rgb(MUTED))
+                        .child(help),
+                ),
+        )
+        .child(
+            row()
+                .w(px(30.))
+                .h(px(20.))
+                .flex_none()
+                .px(px(3.))
+                .rounded_full()
+                .bg(rgb(if on { ACCENT } else { MUTED }))
+                .when(on, |d| d.justify_end())
+                .child(div().size(px(14.)).rounded_full().bg(rgb(ON_ACCENT))),
+        )
+}
+fn rule() -> Div {
+    div().h(px(1.)).bg(rgb(EDGE)).flex_none()
+}
+
+impl Ide {
+    fn general(&self, cx: &Cx) -> Div {
+        let d = &self.options.draft;
+        col().flex_1().gap(px(26.)).child(title("General")).child(
+            group()
+                .child(toggle(
+                    "Terminal on startup",
+                    d.open_shell,
+                    "Start a local shell when opening a project.",
+                    cx,
+                    |p| p.open_shell ^= true,
+                ))
+                .child(rule())
+                .child(toggle(
+                    "Double Shift",
+                    !d.disable_double_shift,
+                    "Press Shift twice to search for a file.",
+                    cx,
+                    |p| p.disable_double_shift ^= true,
+                ))
+                .child(rule())
+                .child(toggle(
+                    "Reduce motion",
+                    d.reduce_motion,
+                    "Skip opening animations for panels and menus.",
+                    cx,
+                    |p| p.reduce_motion ^= true,
+                )),
+        )
+    }
+    fn shortcuts(&self, cx: &Cx) -> Div {
+        let o = &self.options;
+        let q = o.search.read(cx).value().trim().to_lowercase();
+        let mut list = col()
+            .id("bindings")
+            .flex_1()
+            .overflow_y_scroll()
+            .gap(px(10.))
+            .pr(px(6.));
+        let mut last = "";
+        let mut items = group();
+        for (i, s) in SHORTCUTS.iter().enumerate() {
+            let value = o.draft.key(s);
+            let name = display(value);
+            if !format!("{} {} {} {}", s.name, s.group, name, value)
+                .to_lowercase()
+                .contains(&q)
+            {
+                continue;
+            }
+            if last != s.group {
+                if !last.is_empty() {
+                    list = list.child(items);
+                    items = group()
+                }
+                last = s.group;
+                list = list.child(heading(last).mt(px(12.)).ml(px(6.)).flex_none());
+            } else {
+                items = items.child(rule())
+            }
+            let editing = o.recording == Some(i);
+            items = items.child(
+                row()
+                    .h(px(44.))
+                    .gap(px(8.))
+                    .child(div().truncate().child(s.name))
+                    .child(spacer())
+                    .when(value != s.default, |d| {
+                        d.child(
+                            control(("restore", i), cx, move |v, _, _| {
+                                v.options.set_key(i, s.default.into())
+                            })
+                            .p(px(5.))
+                            .child(icon("undo-2"))
+                            .tooltip(|w, cx| Tooltip::new("Restore default").build(w, cx)),
+                        )
+                    })
+                    .child(
+                        control(("record", i), cx, move |v, w, _| {
+                            v.options.message.clear();
+                            v.options.recording = Some(i);
+                            w.focus(&v.options.focus)
+                        })
+                        .px(px(10.))
+                        .h(px(27.))
+                        .bg(rgb(RAISED))
+                        .border_1()
+                        .border_color(rgb(if editing { LINK } else { EDGE }))
+                        .text_color(rgb(if editing {
+                            LINK
+                        } else if name.is_empty() {
+                            MUTED
+                        } else {
+                            INK
+                        }))
+                        .child(if editing {
+                            "Press keys…".into()
+                        } else if name.is_empty() {
+                            "Add shortcut".into()
+                        } else {
+                            name
+                        }),
+                    ),
+            );
+        }
+        if last.is_empty() {
+            list = list.child(dim("No matching shortcuts").mt(px(14.)))
+        } else {
+            list = list.child(items)
+        }
+        col()
+            .flex_1()
+            .gap(px(12.))
+            .child(
+                row()
+                    .child(title("Keyboard shortcuts"))
+                    .child(spacer())
+                    .child(
+                        control("reset-keys", cx, |v, _, _| {
+                            v.options.draft.reset_keys();
+                            v.options.recording = None;
+                            v.options.message.clear()
+                        })
+                        .p(px(6.))
+                        .child(dim("Reset all")),
+                    ),
+            )
+            .child(div().text_color(rgb(MUTED)).whitespace_normal().child(
+                "Select a shortcut and press new keys. Delete clears it. Esc cancels recording.",
+            ))
+            .child(
+                row()
+                    .h(px(32.))
+                    .flex_none()
+                    .bg(rgb(MENU))
+                    .rounded(px(9.))
+                    .px(px(10.))
+                    .gap(px(8.))
+                    .border_1()
+                    .border_color(rgb(EDGE))
+                    .child(icon("search"))
+                    .child(
+                        div().flex_1().child(
+                            Input::new(&o.search)
+                                .appearance(false)
+                                .p_0()
+                                .bordered(false)
+                                .text_size(px(13.)),
+                        ),
+                    ),
+            )
+            .child(list)
+    }
+    pub(super) fn options_view(&self, w: &Window, cx: &Cx) -> Div {
+        let o = &self.options;
+        let width = (f32::from(w.viewport_size().width) - 44.).min(1020.);
+        let height = (f32::from(w.viewport_size().height) - 44.).min(802.);
+        let mut nav = col()
+            .w(px(width * 0.23))
+            .h_full()
+            .bg(rgb(BG))
+            .px(px(15.))
+            .pt(px(45.))
+            .border_r_1()
+            .border_color(rgb(LINE))
+            .child(dim("Preferences").text_size(px(12.)).ml(px(10.)).mb(px(8.)));
+        for (section, label, n) in [
+            (Section::General, "General", "settings-2"),
+            (Section::Keys, "Shortcuts", "keyboard"),
+        ] {
+            nav = nav.child(
+                control(label, cx, move |v, w, _| {
+                    v.options.recording = None;
+                    v.options.message.clear();
+                    v.options.section = section;
+                    w.focus(&v.options.focus)
+                })
+                .h(px(30.))
+                .px(px(10.))
+                .gap(px(9.))
+                .when(section == o.section, |d| d.bg(rgb(HOVER)))
+                .text_color(rgb(if section == o.section { INK } else { MUTED }))
+                .child(icon(n))
+                .child(label),
+            )
+        }
+        let content = match o.section {
+            Section::General => self.general(cx),
+            Section::Keys => self.shortcuts(cx),
+        };
+        let body = col()
+            .h_full()
+            .flex_1()
+            .px(px(if width > 900. { 54. } else { 25. }))
+            .pt(px(48.))
+            .child(content)
+            .child(
+                row()
+                    .h(px(68.))
+                    .flex_none()
+                    .gap(px(9.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_size(px(12.))
+                            .whitespace_normal()
+                            .text_color(rgb(WARNING))
+                            .child(o.message.clone()),
+                    )
+                    .child(
+                        control("discard", cx, |v, w, cx| v.options_close(false, w, cx))
+                            .h(px(30.))
+                            .px(px(12.))
+                            .child("Cancel"),
+                    )
+                    .child(
+                        control("apply", cx, |v, w, cx| v.options_close(true, w, cx))
+                            .h(px(30.))
+                            .px(px(14.))
+                            .bg(rgb(ACCENT))
+                            .text_color(rgb(ON_ACCENT))
+                            .child("Save changes"),
+                    ),
+            );
+        let dialog = row()
+            .relative()
+            .track_focus(&o.focus)
+            .w(px(width))
+            .h(px(height))
+            .rounded(px(13.))
+            .border_1()
+            .border_color(rgb(EDGE))
+            .bg(rgb(RAISED))
+            .overflow_hidden()
+            .shadow_lg()
+            .child(nav)
+            .child(body)
+            .child(
+                control("close-settings", cx, |v, w, cx| {
+                    v.options_close(false, w, cx)
+                })
+                .absolute()
+                .top(px(12.))
+                .right(px(12.))
+                .p(px(6.))
+                .child(icon("close")),
+            );
+        backdrop().child(appear(cx, "preferences", dialog))
+    }
+}

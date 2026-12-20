@@ -111,7 +111,7 @@ impl Ide {
                             .text_color(rgb(ON_ACCENT)),
                     ),
             );
-        backdrop().child(appear("connection", dialog))
+        backdrop().child(appear(cx, "connection", dialog))
     }
     pub(super) fn db_panel(&self, width: f32, cx: &Cx) -> Div {
         let add = A::Pick(Picker::Sources);
@@ -159,7 +159,7 @@ impl Ide {
                     .child(
                         button("add-data", "Add data source", add, cx)
                             .mt(px(6.))
-                            .child(keycap("⌃↩")),
+                            .child(keycap(hint(&A::Pick(Picker::Sources), cx))),
                     ),
             );
         }

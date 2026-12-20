@@ -217,7 +217,7 @@ pub fn files(root: &Path, hash: &str) -> Result<Vec<Change>> {
         })
         .collect())
 }
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub enum Operation {
     Commit {
         paths: Vec<String>,

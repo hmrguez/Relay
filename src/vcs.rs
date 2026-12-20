@@ -1,6 +1,6 @@
 use super::*;
 use git::{Change, Commit, Diff, Filter, Operation as Op, Repo};
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub enum G {
     Toggle,
     Refresh,

@@ -1,10 +1,12 @@
 pub(crate) mod layout;
 use layout::{Pane, divider, extent};
 mod data;
+mod options;
 mod version;
 use super::*;
 use CommandId as A;
 use gpui_component::{input::Input, tooltip::Tooltip};
+use preferences::hint;
 use std::borrow::Cow;
 const BG: u32 = 0x121212;
 const FRAME: u32 = 0x0b0b0d;
@@ -148,10 +150,17 @@ fn keycap(text: impl Into<SharedString>) -> Div {
         .border_1()
         .border_color(rgb(EDGE))
 }
-fn appear(id: &'static str, view: Div) -> impl IntoElement {
+fn motion(cx: &App, ms: u64) -> Duration {
+    if cx.global::<Preferences>().reduce_motion {
+        Duration::from_nanos(1)
+    } else {
+        Duration::from_millis(ms)
+    }
+}
+fn appear(cx: &App, id: &'static str, view: Div) -> impl IntoElement {
     view.relative().with_animation(
         id,
-        Animation::new(Duration::from_millis(155)).with_easing(ease_out_quint()),
+        Animation::new(motion(cx, 155)).with_easing(ease_out_quint()),
         |d, t| d.opacity(0.35 + 0.65 * t).top(px((1. - t) * 6.)),
     )
 }
@@ -241,13 +250,19 @@ fn click(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
         }))
 }
 fn tool(n: &'static str, tip: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
+    let key = hint(&a, cx);
+    let title = if key.is_empty() {
+        tip.to_owned()
+    } else {
+        format!("{tip}   {key}")
+    };
     click(tip, a, cx)
         .justify_center()
         .size(px(28.))
         .rounded_full()
         .flex_none()
         .child(icon(n))
-        .tooltip(move |w, cx| Tooltip::new(tip).build(w, cx))
+        .tooltip(move |w, cx| Tooltip::new(title.clone()).build(w, cx))
 }
 fn button(id: &'static str, label: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
     click(id, a, cx)
@@ -328,15 +343,15 @@ impl Ide {
                     .child(drag()),
             )
             .child(
-                tool("agents", "Agent Sessions   ⌘2", A::Panel(Panel::Agents), cx)
+                tool("agents", "Agent Sessions", A::Panel(Panel::Agents), cx)
                     .when(self.panel == Panel::Agents, active),
             )
             .child(
-                tool("folder", "Project   ⌘1", A::Panel(Panel::Files), cx)
+                tool("folder", "Project", A::Panel(Panel::Files), cx)
                     .when(self.panel == Panel::Files, active),
             )
             .child(
-                tool("commit", "Commit   ⌘K", A::Panel(Panel::Commit), cx)
+                tool("commit", "Commit", A::Panel(Panel::Commit), cx)
                     .when(self.panel == Panel::Commit, active),
             )
             .child(divider())
@@ -344,19 +359,10 @@ impl Ide {
                 tool("review", "Review Code", A::Review, cx)
                     .when(self.page == Page::Review, active),
             )
-            .child(
-                tool("split", "Split Editor and Session   ⌘\\", A::Split, cx)
-                    .when(self.split, active),
-            )
+            .child(tool("split", "Split Editor and Session", A::Split, cx).when(self.split, active))
             .child(divider())
-            .child(
-                tool("branch", "Git Log   ⌘9", A::Git(G::Toggle), cx)
-                    .when(self.vcs.visible, active),
-            )
-            .child(
-                tool("square-terminal", "Terminal   ⌥F12", A::Shell, cx)
-                    .when(self.show_shell, active),
-            )
+            .child(tool("branch", "Git Log", A::Git(G::Toggle), cx).when(self.vcs.visible, active))
+            .child(tool("square-terminal", "Terminal", A::Shell, cx).when(self.show_shell, active))
             .child(tool("db", "Database", A::Db, cx).when(self.show_db, active))
             .child(
                 row()
@@ -365,18 +371,14 @@ impl Ide {
                     .justify_end()
                     .gap(px(3.))
                     .child(drag())
-                    .child(tool(
-                        "search",
-                        "Go to File   ⇧⌘O",
-                        A::Pick(Picker::Files),
-                        cx,
-                    ))
+                    .child(tool("search", "Go to File", A::Pick(Picker::Files), cx))
                     .child(tool(
                         "ellipsis",
-                        "Find Action   ⇧⌘A",
+                        "Find Action",
                         A::Pick(Picker::Actions),
                         cx,
                     ))
+                    .child(tool("settings", "Settings", A::Preferences, cx))
                     .child(divider())
                     .child(
                         tool("compose", "New Session", A::New(self.settings.agent), cx)
@@ -385,13 +387,8 @@ impl Ide {
                             .border_color(rgb(EDGE)),
                     )
                     .child(
-                        tool(
-                            "chevron-down",
-                            "Choose agent   ⌥⇧↩",
-                            A::Pick(Picker::Agents),
-                            cx,
-                        )
-                        .w(px(20.)),
+                        tool("chevron-down", "Choose agent", A::Pick(Picker::Agents), cx)
+                            .w(px(20.)),
                     ),
             )
     }
@@ -399,14 +396,14 @@ impl Ide {
         let bar = strip()
             .pl(px(8.))
             .child(
-                tool("arrow-left", "Back   ⌘⌥←", A::Back, cx)
+                tool("arrow-left", "Back", A::Back, cx)
                     .when(self.history.is_empty(), |d| d.opacity(0.4)),
             )
             .child(
-                tool("arrow-right", "Forward   ⌘⌥→", A::Forward, cx)
+                tool("arrow-right", "Forward", A::Forward, cx)
                     .when(self.forward.is_empty(), |d| d.opacity(0.4)),
             );
-        let bar = match &self.page {
+        match &self.page {
             Page::File(p) => bar
                 .child(
                     click("current", A::Pick(Picker::Recent), cx)
@@ -430,8 +427,7 @@ impl Ide {
                 .child(heading("Workspace"))
                 .child(spacer())
                 .child(tool("history", "Recent Files", A::Pick(Picker::Recent), cx)),
-        };
-        bar
+        }
     }
     fn home(&self, cx: &Cx) -> Div {
         let mut actions = col()
@@ -454,12 +450,13 @@ impl Ide {
                     .child(name(&self.root))
                     .mb(px(15.)),
             );
-        for (n, label, key, a) in [
-            ("compose", "New session", "⌥⇧↩", A::Pick(Picker::Agents)),
-            ("review", "Review changes", "", A::Review),
-            ("search", "Go to file", "⇧⌘O", A::Pick(Picker::Files)),
-            ("folder-open", "Open project", "⌘O", A::Project),
+        for (n, label, a) in [
+            ("compose", "New session", A::Pick(Picker::Agents)),
+            ("review", "Review changes", A::Review),
+            ("search", "Go to file", A::Pick(Picker::Files)),
+            ("folder-open", "Open project", A::Project),
         ] {
+            let key = hint(&a, cx);
             actions = actions.child(
                 click(label, a, cx)
                     .h(px(36.))
@@ -479,7 +476,7 @@ impl Ide {
                 .flex_1()
                 .items_center()
                 .justify_center()
-                .child(appear("home", actions)),
+                .child(appear(cx, "home", actions)),
         )
     }
     fn project_panel(&self, w: &Window, cx: &Cx) -> Div {
@@ -488,7 +485,7 @@ impl Ide {
             .child(spacer())
             .child(tool("target", "Select Opened File", A::Reveal, cx))
             .child(tool("chevrons-up-down", "Collapse All", A::Collapse, cx))
-            .child(tool("plus", "New File   ⌘N", A::Pick(Picker::NewFile), cx))
+            .child(tool("plus", "New File", A::Pick(Picker::NewFile), cx))
             .child(tool(
                 "panel-left-close",
                 "Hide Project",
@@ -768,7 +765,8 @@ impl Ide {
                         .when(self.writes, |d| d.text_color(rgb(WARNING))),
                     )
                     .child(
-                        button("query", "Run   ⌘↩", A::Query, cx)
+                        button("query", "Run", A::Query, cx)
+                            .child(hint(&A::Query, cx))
                             .bg(rgb(ACCENT))
                             .text_color(rgb(ON_ACCENT)),
                     ),
@@ -827,12 +825,7 @@ impl Ide {
                 .items_center()
                 .gap(px(14.))
                 .child(dim(self.status.clone()))
-                .child(button(
-                    "choose-folder",
-                    "Open Project…   ⌘O",
-                    A::Project,
-                    cx,
-                )),
+                .child(button("choose-folder", "Open Project…", A::Project, cx)),
             Page::Empty => self.home(cx),
             Page::File(p) => panel().flex_1().h_full().child(self.page_header(cx)).child(
                 div()
@@ -1010,7 +1003,7 @@ impl Ide {
                 | Picker::GitRevision(_)
                 | Picker::BranchActions(_)
         );
-        let mut popup = col()
+        let popup = col()
             .w(px(if compact { 350. } else { 590. }))
             .rounded(px(12.))
             .bg(rgb(MENU))
@@ -1045,11 +1038,25 @@ impl Ide {
             .when(!self.status.is_empty(), |d| {
                 d.child(dim(self.status.clone()).p(px(8.)))
             });
-        let start = self.selected.saturating_sub(rows - 1);
-        for (i, (label, hint, a)) in choices.into_iter().enumerate().skip(start).take(rows) {
-            popup = popup.child(
+        let mut results = col()
+            .id("picker-list")
+            .track_scroll(&self.results_scroll)
+            .overflow_y_scroll()
+            .max_h(px(rows as f32 * 33.))
+            .mt(px(5.));
+        if choices.is_empty()
+            && !matches!(
+                mode,
+                Picker::NewFile | Picker::Line | Picker::NewBranch | Picker::Name(_) | Picker::Text
+            )
+        {
+            results = results.child(dim("No matches").p(px(12.)));
+        }
+        for (i, (label, hint, a)) in choices.into_iter().enumerate() {
+            results = results.child(
                 click(("choice", i), a.clone(), cx)
                     .h(px(33.))
+                    .flex_none()
                     .mx(px(5.))
                     .gap(px(8.))
                     .px(px(10.))
@@ -1059,7 +1066,20 @@ impl Ide {
                         A::New(provider) => d.child(agent(provider)),
                         A::Data(D::Form(sources::Kind::S3, _)) => d.child(icon("inbox")),
                         A::Data(_) | A::Connect | A::CreateDatabase => d.child(icon("db")),
-                        A::Git(_) => d.child(icon("branch")),
+                        A::Preferences => d.child(icon("settings")),
+                        A::Pick(Picker::Agents) => d.child(icon("compose")),
+                        A::Panel(Panel::Agents) | A::Session(_) => d.child(icon("agents")),
+                        A::Panel(Panel::Files) | A::Project => d.child(icon("folder")),
+                        A::Panel(Panel::Commit) => d.child(icon("commit")),
+                        A::Pick(Picker::Recent) => d.child(icon("history")),
+                        A::Pick(Picker::NewFile) => d.child(icon("plus")),
+                        A::Db | A::Pick(Picker::Sources) => d.child(icon("db")),
+                        A::Review => d.child(icon("review")),
+                        A::Split => d.child(icon("split")),
+                        A::Shell | A::NewShell => d.child(icon("square-terminal")),
+                        A::Refresh => d.child(icon("refresh")),
+                        A::Pick(Picker::Branches) | A::Git(_) => d.child(icon("branch")),
+                        A::Find | A::Pick(_) => d.child(icon("search")),
                         A::Pin(_) => d.child(icon("star")),
                         A::Archive(_) => d.child(icon("inbox")),
                         A::Stop(_) => d.child(icon("circle-x")),
@@ -1070,8 +1090,10 @@ impl Ide {
             )
         }
         backdrop().items_start().pt(px(70.)).child(appear(
+            cx,
             "picker",
             popup
+                .child(results)
                 .pb(px(6.))
                 .on_mouse_down_out(cx.listener(|v, _, w, cx| {
                     v.picker = None;
@@ -1121,5 +1143,6 @@ impl Render for Ide {
             })
             .when_some(self.vcs.menu, |d, p| d.child(self.git_menu(p, w, cx)))
             .when_some(self.picker.as_ref(), |d, m| d.child(self.overlay(m, w, cx)))
+            .when(self.options.open, |d| d.child(self.options_view(w, cx)))
     }
 }

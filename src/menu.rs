@@ -15,6 +15,7 @@ pub fn install(cx: &mut App) {
         menu(
             "Relay",
             vec![
+                item("Settings…"),
                 item("Find Action…"),
                 MenuItem::separator(),
                 item("Quit Relay"),
@@ -109,6 +110,7 @@ impl Ide {
     pub fn menu(&mut self, run: &Run, w: &mut Window, cx: &mut Cx) {
         use CommandId::*;
         let a = match run.0.as_str() {
+            "Settings…" => Preferences,
             "Find Action…" => Pick(Picker::Actions),
             "Quit Relay" => Quit,
             "New File…" => Pick(Picker::NewFile),
@@ -148,6 +150,8 @@ impl Ide {
             "Refresh Project" => Refresh,
             _ => return,
         };
-        self.act(a, w, cx)
+        if (!self.options.open && self.data.form.is_none()) || a == Quit {
+            self.act(a, w, cx)
+        }
     }
 }

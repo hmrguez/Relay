@@ -46,6 +46,8 @@ impl Ide {
         }
         use CommandId::*;
         match a {
+            Preferences => self.options_open(w, cx),
+            Find => w.dispatch_action(Box::new(gpui_component::input::Search), cx),
             Data(a) => self.data_action(a, w, cx),
             Project => self.prompt(false, w, cx),
             Connect => self.prompt(true, w, cx),
@@ -323,6 +325,7 @@ impl Ide {
         });
         self.hits.clear();
         self.search_id += 1;
+        self.results_scroll = ScrollHandle::new();
         self.selected = 0;
         let git = matches!(mode, Picker::Branches | Picker::Messages);
         self.picker = Some(mode);
@@ -546,14 +549,14 @@ impl Ide {
                 use git::Operation as Op;
                 let mut a = vec![
                     choice("New Branch…", "", Pick(Picker::NewBranch)),
-                    choice("Commit…", "⌘K", Panel(crate::Panel::Commit)),
+                    choice("Commit…", "", Panel(crate::Panel::Commit)),
                     choice("Review Changes", "", Review),
-                    choice("Git Log", "⌘9", Git(G::Filter(Default::default()))),
+                    choice("Git Log", "", Git(G::Filter(Default::default()))),
                     choice("Fetch", "", Git(G::Execute(Op::Fetch))),
                     choice("Stash Changes…", "", Git(G::Run(Op::Stash))),
                     choice("Apply Latest Stash…", "", Git(G::Run(Op::Apply))),
                     choice("Pull…", "", Git(G::Run(Op::Pull))),
-                    choice("Push…", "⇧⌘K", Git(G::Run(Op::Push))),
+                    choice("Push…", "", Git(G::Run(Op::Push))),
                 ];
                 for b in &self.vcs.repo.branches {
                     if b != &self.branch {
@@ -612,32 +615,38 @@ impl Ide {
                 }
                 a
             }
-            Picker::Actions => vec![
-                choice("Open Project…", "⌘O", Project),
-                choice("New File…", "⌘N", Pick(Picker::NewFile)),
-                choice("Go to File", "⇧⌘O", Pick(Picker::Files)),
-                choice("Recent Files", "⌘E", Pick(Picker::Recent)),
-                choice("Find in Files", "⇧⌘F", Pick(Picker::Text)),
-                choice("Go to Definition", "⌘B", Definition),
-                choice("Find Usages", "⌥F7", FindUsages),
-                choice("Go to Line", "⌘L", Pick(Picker::Line)),
-                choice("Project", "⌘1", Panel(crate::Panel::Files)),
-                choice("Agent Sessions", "⌘2", Panel(crate::Panel::Agents)),
-                choice("New Session…", "⌥⇧↩", Pick(Picker::Agents)),
-                choice("Split Editor and Session", "⌘\\", Split),
-                choice("Attach Current File", "", Attach),
-                choice("Terminal", "⌥F12", Shell),
-                choice("Database", "", Db),
-                choice("Create SQLite Database…", "", CreateDatabase),
-                choice("Review Code", "", Review),
-                choice("Commit…", "⌘K", Panel(crate::Panel::Commit)),
-                choice("Git Log", "⌘9", Git(G::Toggle)),
-                choice("Git Branches", "", Pick(Picker::Branches)),
-                choice("Save All", "⌘S", Save),
-                choice("Refresh Project", "", Refresh),
-            ],
+            Picker::Actions => preferences::SHORTCUTS
+                .iter()
+                .filter(|s| {
+                    !s.id.ends_with("_alt")
+                        && s.id != "shell"
+                        && s.id != "actions"
+                        && !matches!(s.action, Quit | Query | Git(G::Commit(_)))
+                })
+                .map(|s| {
+                    (
+                        s.name.to_owned(),
+                        preferences::hint(&s.action, cx),
+                        s.action.clone(),
+                    )
+                })
+                .collect(),
             _ => vec![],
         };
+        if matches!(mode, Picker::Branches) {
+            for (_, key, a) in &mut choices {
+                if key != "Checkout" {
+                    *key = preferences::hint(
+                        if matches!(a, Git(G::Filter(_))) {
+                            &Git(G::Toggle)
+                        } else {
+                            a
+                        },
+                        cx,
+                    );
+                }
+            }
+        }
         choices.retain(|(title, _, _)| project::fuzzy(title, &q).is_some());
         choices
     }
@@ -701,6 +710,13 @@ impl Ide {
         cx.notify()
     }
     pub(super) fn modifiers(&mut self, e: &ModifiersChangedEvent, w: &mut Window, cx: &mut Cx) {
+        if self.options.open
+            || self.data.form.is_some()
+            || cx.global::<Preferences>().disable_double_shift
+        {
+            self.last_shift = None;
+            return;
+        }
         if e.modifiers.shift
             && !self.shift
             && !e.modifiers.platform
@@ -721,6 +737,9 @@ impl Ide {
     }
     pub(super) fn keys(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Cx) {
         self.last_shift = None;
+        if self.options.open {
+            return self.options_key(e, w, cx);
+        }
         let k = e.keystroke.key.as_str();
         let m = e.keystroke.modifiers;
         if let Some(form) = &self.data.form {
@@ -749,6 +768,10 @@ impl Ide {
                 _ => self.vcs.menu = None,
             }
             cx.notify()
+        } else if self.picker.is_none()
+            && let Some(a) = self.shortcut(&e.keystroke, w, cx)
+        {
+            self.act(a, w, cx)
         } else if self.vcs.visible
             && self.vcs.log_focus.is_focused(w)
             && matches!(k, "up" | "down" | "enter")
@@ -777,6 +800,7 @@ impl Ide {
         } else if self.picker.is_none()
             && self.tree_focus.is_focused(w)
             && !m.platform
+            && !m.control
             && !m.alt
             && !self.tree.is_empty()
         {
@@ -824,45 +848,18 @@ impl Ide {
                 "enter" => self.confirm(w, cx),
                 _ => return,
             }
+            self.results_scroll.scroll_to_item(self.selected);
             cx.notify()
         } else {
-            use CommandId::*;
-            let a = match (m.platform, m.shift, m.alt, k) {
-                (true, _, _, "q") => Quit,
-                (true, false, _, "k") => Panel(crate::Panel::Commit),
-                (true, true, _, "k") => Git(G::Run(git::Operation::Push)),
-                (true, _, _, "9") => Git(G::Toggle),
-                (false, _, _, "enter") if m.control && self.show_db => Pick(Picker::Sources),
-                (false, _, _, "." | "period") if m.control => Git(G::Menu(None)),
-                (true, _, _, "enter")
-                    if self.panel == crate::Panel::Commit
-                        && self.vcs.message.focus_handle(cx).is_focused(w) =>
-                {
-                    Git(G::Commit(false))
-                }
-                (false, _, _, "escape") if self.page == Page::Review => Back,
-                (true, _, _, "s") => Save,
-                (true, _, _, "1") => Panel(crate::Panel::Files),
-                (true, _, _, "2") => Panel(crate::Panel::Agents),
-                (true, false, _, "o") => Project,
-                (true, true, _, "o") | (true, _, _, "p") => Pick(Picker::Files),
-                (true, _, _, "e") => Pick(Picker::Recent),
-                (true, _, _, "l") => Pick(Picker::Line),
-                (true, _, _, "b") => Definition,
-                (false, _, true, "f7") => FindUsages,
-                (true, _, _, "w") => Close,
-                (true, _, _, "n") => Pick(Picker::NewFile),
-                (true, true, _, "f") => Pick(Picker::Text),
-                (true, true, _, "a") => Pick(Picker::Actions),
-                (true, _, true, "left") | (true, _, _, "[") => Back,
-                (true, _, true, "right") | (true, _, _, "]") => Forward,
-                (false, true, true, "enter") => Pick(Picker::Agents),
-                (true, _, _, "\\") => Split,
-                (true, _, _, "enter") if self.page == Page::DataSource => Query,
-                (false, _, true, "f12") | (true, _, _, "`") => Shell,
-                _ => return,
-            };
-            self.act(a, w, cx)
+            if k == "escape" && self.page == Page::Review {
+                self.act(CommandId::Back, w, cx)
+            } else if self.picker.is_some()
+                && let Some(a) = self.shortcut(&e.keystroke, w, cx)
+            {
+                self.act(a, w, cx)
+            } else if preferences::chord(&e.keystroke) != "cmd-f" {
+                return;
+            }
         }
         cx.stop_propagation();
         w.prevent_default()

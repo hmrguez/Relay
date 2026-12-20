@@ -299,7 +299,7 @@ impl Ide {
                     .child(icon("branch"))
                     .child(heading("Git"))
                     .child(spacer())
-                    .child(dim("⌃.")),
+                    .child(dim(hint(&A::Git(G::Menu(None)), cx))),
             );
         for (i, (label, a)) in self.vcs.menu_items().into_iter().enumerate() {
             menu = menu.child(
@@ -322,7 +322,7 @@ impl Ide {
             .occlude()
             .child(menu.with_animation(
                 "git-menu",
-                Animation::new(Duration::from_millis(115)).with_easing(ease_out_quint()),
+                Animation::new(motion(cx, 115)).with_easing(ease_out_quint()),
                 |d, t| d.opacity(0.35 + 0.65 * t),
             ))
     }

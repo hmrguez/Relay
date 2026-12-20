@@ -8,6 +8,8 @@ mod git;
 mod language;
 mod menu;
 mod navigation;
+mod preferences;
+use preferences::Preferences;
 mod project;
 mod terminal;
 mod ui;
@@ -67,8 +69,10 @@ enum Picker {
     GitFilter(&'static str),
     Conflict(PathBuf),
 }
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 enum CommandId {
+    Preferences,
+    Find,
     Data(D),
     Git(G),
     Pick(Picker),
@@ -127,6 +131,7 @@ struct Chat {
 struct Ide {
     root: PathBuf,
     settings: Settings,
+    options: preferences::Options,
     branch: String,
     focus: FocusHandle,
     panel: Panel,
@@ -166,6 +171,7 @@ struct Ide {
     picker: Option<Picker>,
     filter: Field,
     selected: usize,
+    results_scroll: ScrollHandle,
     hits: Vec<(PathBuf, usize, String)>,
     search_id: u64,
     status: String,
@@ -192,6 +198,7 @@ impl Ide {
         cx.subscribe_in(&filter, w, |v, _, ev: &InputEvent, _, cx| {
             if matches!(ev, InputEvent::Change) {
                 v.selected = 0;
+                v.results_scroll.scroll_to_item(0);
                 if v.picker == Some(Picker::Text) {
                     v.search(cx)
                 }
@@ -205,6 +212,7 @@ impl Ide {
         let mut v = Self {
             root: root.clone(),
             settings: Settings::default(),
+            options: preferences::Options::new(w, cx),
             branch: String::new(),
             focus,
             panel: Panel::Files,
@@ -244,6 +252,7 @@ impl Ide {
             picker: None,
             filter,
             selected: 0,
+            results_scroll: ScrollHandle::new(),
             hits: vec![],
             search_id: 0,
             status: String::new(),
@@ -351,6 +360,9 @@ impl Ide {
     }
     fn start_project(&mut self, w: &mut Window, cx: &mut Cx) {
         self.ready = true;
+        if cx.global::<Preferences>().open_shell {
+            self.new_shell(false, w, cx);
+        }
         self.status.clear();
         self.refresh(cx);
 
@@ -949,6 +961,7 @@ fn main() {
             relay_install_reopen()
         };
         language::register_syntax();
+        cx.set_global(Preferences::load());
         ui::theme(cx);
         menu::install(cx);
         // AppKit can reenter GPUI's key-window handler during saved-window
