@@ -73,7 +73,7 @@ pub(super) fn divider(pane: Pane, size: f32, cx: &Cx) -> Div {
                 d.w(px(GAP)).h_full().cursor(CursorStyle::ResizeLeftRight)
             }
         })
-        .hover(|d| d.bg(rgb(ACCENT)))
+        .hover(|d| d.bg(tone(ACCENT)))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |v, e: &MouseDownEvent, _, cx| {

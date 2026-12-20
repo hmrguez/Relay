@@ -20,23 +20,23 @@ impl Ide {
         let mut fields = col()
             .px(px(16.))
             .rounded(px(11.))
-            .bg(rgb(MENU))
+            .bg(tone(MENU))
             .border_1()
-            .border_color(rgb(EDGE));
+            .border_color(tone(EDGE));
         for (i, label) in labels.iter().enumerate() {
             fields = fields.child(
                 row()
                     .h(px(43.))
                     .gap(px(14.))
-                    .when(i > 0, |d| d.border_t_1().border_color(rgb(EDGE)))
+                    .when(i > 0, |d| d.border_t_1().border_color(tone(EDGE)))
                     .child(div().w(px(130.)).child(*label))
                     .child(
                         row()
                             .flex_1()
                             .h(px(30.))
-                            .bg(rgb(RAISED))
+                            .bg(tone(RAISED))
                             .border_1()
-                            .border_color(rgb(EDGE))
+                            .border_color(tone(EDGE))
                             .rounded(px(8.))
                             .px(px(9.))
                             .child(
@@ -53,8 +53,8 @@ impl Ide {
             .w(px(588.))
             .p(px(22.))
             .gap(px(14.))
-            .bg(rgb(RAISED))
-            .border_color(rgb(EDGE))
+            .bg(tone(RAISED))
+            .border_color(tone(EDGE))
             .shadow_lg()
             .child(
                 row()
@@ -90,7 +90,7 @@ impl Ide {
                         .max_h(px(40.))
                         .overflow_y_scroll()
                         .whitespace_normal()
-                        .text_color(rgb(MUTED))
+                        .text_color(tone(MUTED))
                         .child(f.feedback.clone()),
                 )
             })
@@ -107,8 +107,8 @@ impl Ide {
                     .child(button("cancel-conn", "Cancel", A::Data(D::Cancel), cx))
                     .child(
                         button("save-conn", "Save connection", A::Data(D::Save(false)), cx)
-                            .bg(rgb(ACCENT))
-                            .text_color(rgb(ON_ACCENT)),
+                            .bg(tone(ACCENT))
+                            .text_color(tone(ON_ACCENT)),
                     ),
             );
         backdrop().child(appear(cx, "connection", dialog))
@@ -152,7 +152,7 @@ impl Ide {
                     .child(heading("No data sources"))
                     .child(
                         div()
-                            .text_color(rgb(MUTED))
+                            .text_color(tone(MUTED))
                             .child("SQLite, PostgreSQL or S3")
                             .text_size(px(12.)),
                     )
@@ -171,7 +171,7 @@ impl Ide {
                     .max_h(px(96.))
                     .p(px(8.))
                     .whitespace_normal()
-                    .text_color(rgb(WARNING))
+                    .text_color(tone(WARNING))
                     .child(self.data.feedback.clone()),
             )
         }
@@ -189,7 +189,7 @@ impl Ide {
                     .h(px(29.))
                     .flex_none()
                     .gap(px(7.))
-                    .when(active, |d| d.bg(rgb(SELECTED)))
+                    .when(active, |d| d.bg(tone(SELECTED)))
                     .child(
                         icon(if active {
                             "chevron-down"
@@ -198,11 +198,13 @@ impl Ide {
                         })
                         .size(px(13.)),
                     )
-                    .child(icon(if pg { "db" } else { "inbox" }).text_color(rgb(if pg {
-                        LINK
-                    } else {
-                        WARNING
-                    })))
+                    .child(
+                        icon(if pg { "db" } else { "inbox" }).text_color(tone(if pg {
+                            LINK
+                        } else {
+                            WARNING
+                        })),
+                    )
                     .child(div().truncate().child(s.name.clone()))
                     .child(dim(s.database.clone()).flex_1())
                     .child(
@@ -268,7 +270,7 @@ impl Ide {
                             .flex_none()
                             .child(
                                 icon(if t[2] == "VIEW" { "eye" } else { "frame" })
-                                    .text_color(rgb(LINK)),
+                                    .text_color(tone(LINK)),
                             )
                             .child(div().truncate().flex_1().child(t[1].clone()))
                             .child(
@@ -335,7 +337,7 @@ impl Ide {
                             .pl(px(37.))
                             .gap(px(6.))
                             .flex_none()
-                            .child(icon("frame").text_color(rgb(LINK)))
+                            .child(icon("frame").text_color(tone(LINK)))
                             .child(div().truncate().child(t.clone())),
                     )
                 }
@@ -389,7 +391,7 @@ impl Ide {
                     .gap(px(10.))
                     .flex_none()
                     .child(if *folder {
-                        row().child(icon("folder").text_color(rgb(WARNING)))
+                        row().child(icon("folder").text_color(tone(WARNING)))
                     } else {
                         file_icon(Path::new(&name))
                     })
@@ -401,7 +403,7 @@ impl Ide {
                             .size(px(26.))
                             .justify_center()
                             .rounded(px(7.))
-                            .hover(|d| d.bg(rgb(SELECTED)))
+                            .hover(|d| d.bg(tone(SELECTED)))
                             .child(icon("copy"))
                             .tooltip(|w, cx| Tooltip::new("Copy S3 URI").build(w, cx))
                             .on_click(cx.listener(move |v, _, _, cx| {
@@ -431,7 +433,7 @@ impl Ide {
                 div()
                     .whitespace_normal()
                     .p(px(12.))
-                    .text_color(rgb(MUTED))
+                    .text_color(tone(MUTED))
                     .child(if self.data.feedback.is_empty() {
                         "This folder is empty".into()
                     } else {
@@ -455,7 +457,7 @@ impl Ide {
                     .h(px(34.))
                     .flex_none()
                     .gap(px(8.))
-                    .bg(rgb(RAISED))
+                    .bg(tone(RAISED))
                     .child(heading("Objects"))
                     .child(dim(items.len().to_string()))
                     .child(spacer())

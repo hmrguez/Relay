@@ -10,7 +10,7 @@ pub(super) fn control(
         .id(id)
         .cursor_pointer()
         .rounded(px(7.))
-        .hover(|d| d.bg(rgb(SELECTED)))
+        .hover(|d| d.bg(tone(SELECTED)))
         .active(|d| d.opacity(0.7))
         .on_click(cx.listener(move |v, _, w, cx| {
             cx.stop_propagation();
@@ -24,10 +24,10 @@ fn group() -> Div {
         .px(px(15.))
         .rounded(px(11.))
         .border_1()
-        .border_color(rgb(EDGE))
-        .bg(rgb(MENU))
+        .border_color(tone(EDGE))
+        .bg(tone(MENU))
 }
-fn title(label: &'static str) -> Div {
+pub(super) fn title(label: &'static str) -> Div {
     heading(label)
         .text_size(px(23.))
         .line_height(px(32.))
@@ -53,7 +53,7 @@ fn toggle(
                     div()
                         .text_size(px(12.))
                         .whitespace_normal()
-                        .text_color(rgb(MUTED))
+                        .text_color(tone(MUTED))
                         .child(help),
                 ),
         )
@@ -64,13 +64,13 @@ fn toggle(
                 .flex_none()
                 .px(px(3.))
                 .rounded_full()
-                .bg(rgb(if on { ACCENT } else { MUTED }))
+                .bg(tone(if on { ACCENT } else { MUTED }))
                 .when(on, |d| d.justify_end())
-                .child(div().size(px(14.)).rounded_full().bg(rgb(ON_ACCENT))),
+                .child(div().size(px(14.)).rounded_full().bg(tone(ON_ACCENT))),
         )
 }
 fn rule() -> Div {
-    div().h(px(1.)).bg(rgb(EDGE)).flex_none()
+    div().h(px(1.)).bg(tone(EDGE)).flex_none()
 }
 
 impl Ide {
@@ -158,10 +158,10 @@ impl Ide {
                         })
                         .px(px(10.))
                         .h(px(27.))
-                        .bg(rgb(RAISED))
+                        .bg(tone(RAISED))
                         .border_1()
-                        .border_color(rgb(if editing { LINK } else { EDGE }))
-                        .text_color(rgb(if editing {
+                        .border_color(tone(if editing { LINK } else { EDGE }))
+                        .text_color(tone(if editing {
                             LINK
                         } else if name.is_empty() {
                             MUTED
@@ -200,19 +200,19 @@ impl Ide {
                         .child(dim("Reset all")),
                     ),
             )
-            .child(div().text_color(rgb(MUTED)).whitespace_normal().child(
+            .child(div().text_color(tone(MUTED)).whitespace_normal().child(
                 "Select a shortcut and press new keys. Delete clears it. Esc cancels recording.",
             ))
             .child(
                 row()
                     .h(px(32.))
                     .flex_none()
-                    .bg(rgb(MENU))
+                    .bg(tone(MENU))
                     .rounded(px(9.))
                     .px(px(10.))
                     .gap(px(8.))
                     .border_1()
-                    .border_color(rgb(EDGE))
+                    .border_color(tone(EDGE))
                     .child(icon("search"))
                     .child(
                         div().flex_1().child(
@@ -229,18 +229,20 @@ impl Ide {
     pub(super) fn options_view(&self, w: &Window, cx: &Cx) -> Div {
         let o = &self.options;
         let width = (f32::from(w.viewport_size().width) - 44.).min(1020.);
-        let height = (f32::from(w.viewport_size().height) - 44.).min(802.);
+        let height = (f32::from(w.viewport_size().height) - 80.).min(802.);
         let mut nav = col()
             .w(px(width * 0.23))
             .h_full()
-            .bg(rgb(BG))
+            .bg(tone(BG))
+            .rounded_l(px(12.))
             .px(px(15.))
             .pt(px(45.))
             .border_r_1()
-            .border_color(rgb(LINE))
+            .border_color(tone(LINE))
             .child(dim("Preferences").text_size(px(12.)).ml(px(10.)).mb(px(8.)));
         for (section, label, n) in [
             (Section::General, "General", "settings-2"),
+            (Section::Appearance, "Appearance", "palette"),
             (Section::Keys, "Shortcuts", "keyboard"),
         ] {
             nav = nav.child(
@@ -253,13 +255,49 @@ impl Ide {
                 .h(px(30.))
                 .px(px(10.))
                 .gap(px(9.))
-                .when(section == o.section, |d| d.bg(rgb(HOVER)))
-                .text_color(rgb(if section == o.section { INK } else { MUTED }))
+                .when(section == o.section, |d| d.bg(tone(HOVER)))
+                .text_color(tone(if section == o.section { INK } else { MUTED }))
                 .child(icon(n))
                 .child(label),
             )
         }
+        if o.section == Section::Appearance {
+            nav = nav.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(tone(MUTED))
+                    .ml(px(10.))
+                    .mt(px(24.))
+                    .mb(px(8.))
+                    .child("Colors"),
+            );
+            for (key, n) in [
+                (ACCENT, "layout-dashboard"),
+                (EDITOR, "file"),
+                (KEYWORD, "frame"),
+                (ADDED, "branch"),
+                (REACT, "folder"),
+                (TERM_BG, "square-terminal"),
+            ] {
+                let selected = o.color.selected.group() == key.group();
+                nav = nav.child(
+                    control(key.group(), cx, move |v, w, cx| {
+                        v.options.color.selected = key;
+                        v.options.color.sync(w, cx);
+                        w.focus(&v.options.focus)
+                    })
+                    .h(px(30.))
+                    .px(px(10.))
+                    .gap(px(9.))
+                    .when(selected, |d| d.bg(tone(HOVER)))
+                    .text_color(tone(if selected { INK } else { MUTED }))
+                    .child(icon(n))
+                    .child(key.group()),
+                )
+            }
+        }
         let content = match o.section {
+            Section::Appearance => self.appearance(height, cx),
             Section::General => self.general(cx),
             Section::Keys => self.shortcuts(cx),
         };
@@ -267,11 +305,11 @@ impl Ide {
             .h_full()
             .flex_1()
             .px(px(if width > 900. { 54. } else { 25. }))
-            .pt(px(48.))
+            .pt(px(if height < 670. { 32. } else { 48. }))
             .child(content)
             .child(
                 row()
-                    .h(px(68.))
+                    .h(px(if height < 670. { 54. } else { 68. }))
                     .flex_none()
                     .gap(px(9.))
                     .child(
@@ -279,8 +317,12 @@ impl Ide {
                             .flex_1()
                             .text_size(px(12.))
                             .whitespace_normal()
-                            .text_color(rgb(WARNING))
-                            .child(o.message.clone()),
+                            .text_color(tone(WARNING))
+                            .child(if o.section == Section::Appearance && !o.color.valid(cx) {
+                                "Enter a six-digit hex color.".into()
+                            } else {
+                                o.message.clone()
+                            }),
                     )
                     .child(
                         control("discard", cx, |v, w, cx| v.options_close(false, w, cx))
@@ -292,8 +334,8 @@ impl Ide {
                         control("apply", cx, |v, w, cx| v.options_close(true, w, cx))
                             .h(px(30.))
                             .px(px(14.))
-                            .bg(rgb(ACCENT))
-                            .text_color(rgb(ON_ACCENT))
+                            .bg(tone(ACCENT))
+                            .text_color(tone(ON_ACCENT))
                             .child("Save changes"),
                     ),
             );
@@ -304,8 +346,8 @@ impl Ide {
             .h(px(height))
             .rounded(px(13.))
             .border_1()
-            .border_color(rgb(EDGE))
-            .bg(rgb(RAISED))
+            .border_color(tone(EDGE))
+            .bg(tone(RAISED))
             .overflow_hidden()
             .shadow_lg()
             .child(nav)

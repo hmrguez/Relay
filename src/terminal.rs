@@ -1,3 +1,4 @@
+use crate::palette::{self, Token};
 use gpui::{prelude::*, *};
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use std::{
@@ -280,11 +281,7 @@ impl Terminal {
         )
     }
 }
-fn color(c: Color, default: u32) -> Hsla {
-    let base = [
-        0x26282a, 0xf56c75, 0x86c783, 0xe5c07b, 0x65a6ff, 0xc792ea, 0x55c4bd, 0xbcbec4, 0x80848c,
-        0xff8796, 0xa9db88, 0xffd787, 0x87bfff, 0xd7afff, 0x87dfdf, 0xeeeeee,
-    ];
+fn color(c: Color, default: u32, base: &[u32; 16]) -> Hsla {
     rgb(match c {
         Color::Default => default,
         Color::Rgb(r, g, b) => u32::from_be_bytes([0, r, g, b]),
@@ -301,7 +298,11 @@ fn color(c: Color, default: u32) -> Hsla {
 impl Render for Terminal {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let weak = cx.weak_entity();
+        let base = palette::ANSI.map(palette::value);
+        let fg_default = palette::value(Token::TERM_FG);
+        let bg_default = palette::value(Token::TERM_BG);
         let mut view = div()
+            .bg(rgb(bg_default))
             .id("pty")
             .size_full()
             .relative()
@@ -384,8 +385,8 @@ impl Render for Terminal {
                 } else {
                     line.push(' ')
                 }
-                let mut fg = color(cell.fgcolor(), 0xd7d8df);
-                let mut bg = color(cell.bgcolor(), 0x121212);
+                let mut fg = color(cell.fgcolor(), fg_default, &base);
+                let mut bg = color(cell.bgcolor(), bg_default, &base);
                 if cell.inverse() {
                     std::mem::swap(&mut fg, &mut bg)
                 }
@@ -393,7 +394,7 @@ impl Render for Terminal {
                     .selection
                     .is_some_and(|(a, b)| a != b && (a.min(b)..=a.max(b)).contains(&(row, col)))
                 {
-                    bg = rgb(0x343b68).into()
+                    bg = palette::tone(Token::SELECTION).into()
                 }
                 let style = HighlightStyle {
                     color: Some(fg),
@@ -430,8 +431,10 @@ impl Render for Terminal {
                     .w(px(CELL))
                     .h(px(LINE))
                     .border_1()
-                    .border_color(rgb(0xbcbec4))
-                    .when(self.focus.is_focused(window), |d| d.bg(rgba(0xffffff44))),
+                    .border_color(palette::tone(Token::CARET))
+                    .when(self.focus.is_focused(window), |d| {
+                        d.bg(Hsla::from(palette::tone(Token::CARET)).opacity(0.27))
+                    }),
             );
         }
         view

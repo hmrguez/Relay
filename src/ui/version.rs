@@ -7,10 +7,10 @@ fn check(on: bool) -> Div {
         .flex_none()
         .rounded(px(5.))
         .border_1()
-        .border_color(rgb(EDGE))
-        .bg(rgb(if on { ACCENT } else { LINE }))
+        .border_color(tone(EDGE))
+        .bg(tone(if on { ACCENT } else { LINE }))
         .when(on, |d| {
-            d.child(icon("check").size(px(13.)).text_color(rgb(ON_ACCENT)))
+            d.child(icon("check").size(px(13.)).text_color(tone(ON_ACCENT)))
         })
 }
 fn text_field(f: &Field) -> Div {
@@ -20,7 +20,7 @@ fn text_field(f: &Field) -> Div {
         .px(px(6.))
         .gap(px(6.))
         .border_1()
-        .border_color(rgb(EDGE))
+        .border_color(tone(EDGE))
         .child(icon("search").size(px(14.)))
         .child(
             div().min_w_0().flex_1().child(
@@ -32,7 +32,7 @@ fn text_field(f: &Field) -> Div {
             ),
         )
 }
-fn color(code: &str) -> u32 {
+fn color(code: &str) -> Token {
     match code.trim() {
         "D" => MUTED,
         "A" => SUCCESS,
@@ -64,7 +64,7 @@ impl Ide {
                     .gap(px(4.))
                     .h(px(28.))
                     .flex_none()
-                    .bg(rgb(RAISED))
+                    .bg(tone(RAISED))
                     .px(px(6.))
                     .gap(px(7.))
                     .child(
@@ -109,7 +109,7 @@ impl Ide {
                         .pl(px(17.))
                         .gap(px(5.))
                         .group("change")
-                        .when(active, |d| d.bg(rgb(SELECTED)))
+                        .when(active, |d| d.bg(tone(SELECTED)))
                         .child(
                             click(("check", i), A::Git(G::Check(c.path.clone())), cx)
                                 .child(check(g.checked.contains(&c.path))),
@@ -118,7 +118,7 @@ impl Ide {
                         .child(
                             div()
                                 .truncate()
-                                .text_color(rgb(color(&c.code)))
+                                .text_color(tone(color(&c.code)))
                                 .child(name(p)),
                         )
                         .child(
@@ -210,7 +210,7 @@ impl Ide {
                     .h(px(h))
                     .flex_none()
                     .border_t_1()
-                    .border_color(rgb(LINE))
+                    .border_color(tone(LINE))
                     .px(px(7.))
                     .child(
                         row()
@@ -225,7 +225,7 @@ impl Ide {
                             )
                             .child(
                                 click("last", A::Git(G::Message(g.repo.last.clone())), cx)
-                                    .text_color(rgb(LINK))
+                                    .text_color(tone(LINK))
                                     .child("last commit")
                                     .child(down()),
                             )
@@ -242,7 +242,7 @@ impl Ide {
                             .min_h_0()
                             .rounded(px(7.))
                             .border_1()
-                            .border_color(rgb(EDGE))
+                            .border_color(tone(EDGE))
                             .p(px(6.))
                             .child(code(&g.message).line_height(px(19.))),
                     )
@@ -259,7 +259,7 @@ impl Ide {
                                     cx,
                                 )
                                 .px(px(13.))
-                                .when(enabled, |d| d.bg(rgb(ACCENT)).text_color(rgb(ON_ACCENT)))
+                                .when(enabled, |d| d.bg(tone(ACCENT)).text_color(tone(ON_ACCENT)))
                                 .when(!enabled, |d| d.opacity(0.5)),
                             )
                             .child(tool(
@@ -285,9 +285,9 @@ impl Ide {
             .left(pos.x.min(size.width - px(300.)).max(px(0.)))
             .top(pos.y.min(size.height - px(275.)).max(px(0.)))
             .w(px(288.))
-            .bg(rgb(MENU))
+            .bg(tone(MENU))
             .border_1()
-            .border_color(rgb(EDGE))
+            .border_color(tone(EDGE))
             .rounded(px(12.))
             .shadow_lg()
             .p(px(5.))
@@ -307,7 +307,7 @@ impl Ide {
                     .h(px(31.))
                     .px(px(9.))
                     .gap(px(9.))
-                    .when(i == self.vcs.menu_index, |d| d.bg(rgb(SELECTED)))
+                    .when(i == self.vcs.menu_index, |d| d.bg(tone(SELECTED)))
                     .child(icon(
                         [
                             "commit", "review", "history", "history", "user", "branch", "tag",
@@ -379,11 +379,11 @@ impl Ide {
                     .child(spacer())
                     .child(
                         tool("split", "Side by Side", A::Git(G::ToggleDiff(false)), cx)
-                            .when(!unified, |d| d.bg(rgb(HOVER))),
+                            .when(!unified, |d| d.bg(tone(HOVER))),
                     )
                     .child(
                         tool("frame", "Unified", A::Git(G::ToggleDiff(true)), cx)
-                            .when(unified, |d| d.bg(rgb(HOVER))),
+                            .when(unified, |d| d.bg(tone(HOVER))),
                     )
                     .child(tool(
                         if expanded { "eye-off" } else { "eye" },
@@ -396,7 +396,7 @@ impl Ide {
             .child(
                 strip()
                     .h(px(33.))
-                    .bg(rgb(RAISED))
+                    .bg(tone(RAISED))
                     .child(header(&diff.left))
                     .child(header(&diff.right)),
             );
@@ -433,15 +433,15 @@ impl Ide {
                                 .id(("fold", index))
                                 .size_full()
                                 .justify_center()
-                                .text_color(rgb(MUTED))
+                                .text_color(tone(MUTED))
                                 .text_size(px(11.))
                                 .gap(px(7.))
                                 .cursor_pointer()
-                                .hover(|d| d.bg(rgb(HOVER)))
-                                .child(div().flex_1().h(px(1.)).bg(rgb(HOVER)))
+                                .hover(|d| d.bg(tone(HOVER)))
+                                .child(div().flex_1().h(px(1.)).bg(tone(HOVER)))
                                 .child(icon("chevrons-up-down").size(px(13.)))
                                 .child(format!("{hidden} unchanged lines"))
-                                .child(div().flex_1().h(px(1.)).bg(rgb(HOVER)))
+                                .child(div().flex_1().h(px(1.)).bg(tone(HOVER)))
                                 .on_click(move |_, w, cx| {
                                     let _ =
                                         weak.update(cx, |v, cx| v.act(A::Git(G::Expand), w, cx));
@@ -457,24 +457,24 @@ impl Ide {
                     let cell = |left: bool| {
                         let v = if left { &l.a } else { &l.b };
                         let bg = if !l.changed {
-                            BG
+                            EDITOR
                         } else if v.is_none() {
                             RAISED
                         } else if !unified && l.a.is_some() && l.b.is_some() {
-                            0x243b55
+                            MODIFIED
                         } else if left {
-                            0x4b2e31
+                            REMOVED
                         } else {
-                            0x203e31
+                            ADDED
                         };
                         let mut line = row()
                             .w(relative(if unified { 1. } else { 0.5 }))
                             .flex_none()
                             .h(px(22.))
-                            .bg(rgb(bg))
+                            .bg(tone(bg))
                             .overflow_hidden()
                             .border_r_1()
-                            .border_color(rgb(HOVER));
+                            .border_color(tone(HOVER));
                         if let Some(line_data) = v {
                             let text = StyledText::new(line_data.text.clone())
                                 .with_highlights(line_data.styles.clone());
@@ -528,7 +528,7 @@ impl Ide {
             col()
                 .flex_1()
                 .font_family("JetBrains Mono")
-                .text_color(rgb(CODE))
+                .text_color(tone(CODE))
                 .on_scroll_wheel(cx.listener(|v, e: &ScrollWheelEvent, _, cx| {
                     let dx = f32::from(e.delta.pixel_delta(px(22.)).x);
                     if dx != 0. {
@@ -568,7 +568,7 @@ fn graph(row: &git::Commit, lanes: &mut Vec<String>) -> Div {
             connections.push((if i < lane { i } else { i - inserted + 1 }, 12, i, 24))
         }
     }
-    let colors = [0x398493, 0xc08651, 0x8977c3, 0x73a273, 0xb96980];
+    let colors = [LANE1, LANE2, LANE3, LANE4, LANE5];
     let x = |lane: usize| px((lane * 13 + 11) as f32);
     let dot = if row.refs.is_empty() { 7. } else { 12. };
     div()
@@ -585,7 +585,7 @@ fn graph(row: &git::Commit, lanes: &mut Vec<String>) -> Div {
                         path.move_to(bounds.origin + point(x(a), px(y as f32)));
                         path.line_to(bounds.origin + point(x(b), px(z as f32)));
                         if let Ok(p) = path.build() {
-                            w.paint_path(p, rgb(colors[b % 5]));
+                            w.paint_path(p, tone(colors[b % 5]));
                         }
                     }
                 },
@@ -599,13 +599,13 @@ fn graph(row: &git::Commit, lanes: &mut Vec<String>) -> Div {
                 .top(px(12. - dot / 2.))
                 .size(px(dot))
                 .rounded_full()
-                .bg(rgb(colors[lane % 5]))
+                .bg(tone(colors[lane % 5]))
                 .when(dot > 8., |d| {
                     d.border_2()
-                        .border_color(rgb(colors[lane % 5]))
-                        .bg(rgb(BG))
+                        .border_color(tone(colors[lane % 5]))
+                        .bg(tone(BG))
                         .p(px(2.))
-                        .child(div().size_full().rounded_full().bg(rgb(colors[lane % 5])))
+                        .child(div().size_full().rounded_full().bg(tone(colors[lane % 5])))
                 }),
         )
 }
@@ -625,8 +625,8 @@ impl Ide {
                     .px(px(9.))
                     .h(px(27.))
                     .rounded_full()
-                    .bg(rgb(RAISED))
-                    .when(g.console == on, |d| d.bg(rgb(SELECTED)))
+                    .bg(tone(RAISED))
+                    .when(g.console == on, |d| d.bg(tone(SELECTED)))
                     .child(tab),
             )
         }
@@ -684,7 +684,7 @@ impl Ide {
             .pt(px(3.))
             .gap(px(3.))
             .border_r_1()
-            .border_color(rgb(LINE))
+            .border_color(tone(LINE))
             .child(tool(
                 if g.branches {
                     "chevron-left"
@@ -747,7 +747,11 @@ impl Ide {
                     .pl(px(22.))
                     .h(px(29.))
                     .flex_none()
-                    .child("HEAD (Current Branch)"),
+                    .child(if branch_width < 202. {
+                        "HEAD"
+                    } else {
+                        "HEAD (Current Branch)"
+                    }),
                 );
             let mut branches = g.repo.branches.clone();
             branches.sort_by_key(|b| *b != g.repo.branch);
@@ -785,11 +789,11 @@ impl Ide {
                         .h(px(22.))
                         .pl(px(40.))
                         .gap(px(4.))
-                        .when(f.branch == *b, |d| d.bg(rgb(SELECTED)))
+                        .when(f.branch == *b, |d| d.bg(tone(SELECTED)))
                         .child(
                             icon("tag")
                                 .size(px(14.))
-                                .text_color(rgb(if self.branch == *b { WARNING } else { LINK })),
+                                .text_color(tone(if self.branch == *b { WARNING } else { LINK })),
                         )
                         .child(div().truncate().child(b.clone()))
                         .on_mouse_down(
@@ -808,7 +812,7 @@ impl Ide {
                         .flex_none()
                         .w(px(branch_width))
                         .border_r_1()
-                        .border_color(rgb(LINE))
+                        .border_color(tone(LINE))
                         .child(div().p(px(3.)).child(text_field(&g.branch_search)))
                         .child(list),
                 )
@@ -845,7 +849,7 @@ impl Ide {
             .flex_1()
             .overflow_y_scroll()
             .px(px(4.))
-            .bg(rgb(BG));
+            .bg(tone(BG));
         let mut lanes = vec![];
         let matches = g.matching(cx);
         if matches.is_empty() {
@@ -874,11 +878,11 @@ impl Ide {
                     .h(px(24.))
                     .gap(px(3.))
                     .flex_none()
-                    .when(g.selected == Some(i), |d| d.bg(rgb(SELECTED)))
+                    .when(g.selected == Some(i), |d| d.bg(tone(SELECTED)))
                     .child(graph)
                     .child(div().flex_1().truncate().child(r.subject.clone()))
                     .when(!r.refs.is_empty(), |d| {
-                        d.child(icon("tag").size(px(13.)).text_color(rgb(WARNING)))
+                        d.child(icon("tag").size(px(13.)).text_color(tone(WARNING)))
                             .child(dim(r.refs.clone()).text_size(px(11.)).max_w(px(95.)))
                     })
                     .child(div().truncate().w(px(68.)).child(r.author.clone()))
@@ -909,7 +913,7 @@ impl Ide {
             .h_full()
             .flex_none()
             .border_l_1()
-            .border_color(rgb(LINE));
+            .border_color(tone(LINE));
         if let Some(r) = g.current() {
             let mut files = col().id("log-files").overflow_y_scroll().flex_1().p(px(6.));
             let mut folder = String::new();
@@ -939,13 +943,13 @@ impl Ide {
                     .flex_none()
                     .gap(px(5.))
                     .when(self.page == Page::Review && g.diff.path == c.path, |d| {
-                        d.bg(rgb(HOVER))
+                        d.bg(tone(HOVER))
                     })
                     .child(file_icon(p))
                     .child(
                         div()
                             .truncate()
-                            .text_color(rgb(color(&c.code)))
+                            .text_color(tone(color(&c.code)))
                             .child(name(p)),
                     ),
                 );
@@ -985,7 +989,7 @@ impl Ide {
                         .overflow_y_scroll()
                         .h(relative(0.31))
                         .border_t_1()
-                        .border_color(rgb(LINE))
+                        .border_color(tone(LINE))
                         .p(px(12.))
                         .whitespace_normal()
                         .gap(px(7.))
@@ -997,7 +1001,7 @@ impl Ide {
                         )
                         .child(
                             div()
-                                .text_color(rgb(ICON))
+                                .text_color(tone(ICON))
                                 .child(format!("{} {}", &r.hash[..8], r.author))
                                 .flex_none(),
                         )
@@ -1009,16 +1013,19 @@ impl Ide {
                 .child(
                     col().flex_1().justify_center().items_center().child(
                         div()
-                            .text_color(rgb(MUTED))
+                            .text_color(tone(MUTED))
                             .text_size(px(12.))
-                            .child("Select commit to view changes"),
+                            .px(px(10.))
+                            .whitespace_normal()
+                            .text_center()
+                            .child("Select a commit"),
                     ),
                 )
                 .child(
                     dim("Commit details")
                         .h(relative(0.31))
                         .border_t_1()
-                        .border_color(rgb(LINE))
+                        .border_color(tone(LINE))
                         .p(px(12.)),
                 )
         }

@@ -8,6 +8,7 @@ mod git;
 mod language;
 mod menu;
 mod navigation;
+mod palette;
 mod preferences;
 use preferences::Preferences;
 mod project;
@@ -962,7 +963,7 @@ fn main() {
         };
         language::register_syntax();
         cx.set_global(Preferences::load());
-        ui::theme(cx);
+        cx.global::<Preferences>().palette.clone().apply(cx);
         menu::install(cx);
         // AppKit can reenter GPUI's key-window handler during saved-window
         // restoration. Activate first and open our single window on a later tick.

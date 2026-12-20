@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Default, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
+    pub palette: palette::Palette,
     bindings: HashMap<String, String>,
     pub disable_double_shift: bool,
     pub reduce_motion: bool,
@@ -197,10 +198,12 @@ impl Preferences {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     General,
+    Appearance,
     Keys,
 }
 
 pub struct Options {
+    pub color: ui::appearance::ColorEditor,
     pub draft: Preferences,
     pub section: Section,
     pub recording: Option<usize>,
@@ -215,6 +218,7 @@ impl Options {
         cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify())
             .detach();
         Self {
+            color: ui::appearance::ColorEditor::new(w, cx),
             draft: cx.global::<Preferences>().clone(),
             section: Section::General,
             recording: None,
@@ -237,6 +241,7 @@ impl Options {
 impl Ide {
     pub fn options_open(&mut self, w: &mut Window, cx: &mut Cx) {
         self.options.open = true;
+        self.options.color.sync(w, cx);
         self.options.draft = cx.global::<Preferences>().clone();
         self.options
             .search
@@ -246,13 +251,25 @@ impl Ide {
         w.focus(&self.options.focus)
     }
     pub fn options_close(&mut self, save: bool, w: &mut Window, cx: &mut Cx) {
+        let changed = self.options.draft.palette != cx.global::<Preferences>().palette;
         if save {
+            if !self.options.color.valid(cx) {
+                self.options.section = Section::Appearance;
+                cx.notify();
+                return;
+            }
+
             if let Err(e) = self.options.draft.save() {
                 self.options.message = e.to_string();
                 cx.notify();
                 return;
             }
             cx.set_global(self.options.draft.clone());
+            if changed {
+                self.refresh_diff_colors(cx)
+            }
+        } else if changed {
+            cx.global::<Preferences>().palette.clone().apply(cx);
         }
         self.options.open = false;
         self.focus_page(w, cx);

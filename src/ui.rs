@@ -1,3 +1,4 @@
+pub(crate) mod appearance;
 pub(crate) mod layout;
 use layout::{Pane, divider, extent};
 mod data;
@@ -6,26 +7,9 @@ mod version;
 use super::*;
 use CommandId as A;
 use gpui_component::{input::Input, tooltip::Tooltip};
+use palette::{Token, Token::*, tone};
 use preferences::hint;
 use std::borrow::Cow;
-const BG: u32 = 0x121212;
-const FRAME: u32 = 0x0b0b0d;
-const LINE: u32 = 0x212123;
-const HOVER: u32 = 0x222325;
-const SELECTED: u32 = 0x303135;
-const INK: u32 = 0xe7e7e9;
-const MUTED: u32 = 0x9b9ba0;
-const ICON: u32 = 0xababaf;
-const MENU: u32 = 0x222224;
-const EDGE: u32 = 0x363639;
-const RAISED: u32 = 0x1b1b1d;
-const ACCENT: u32 = 0x5e6ad2;
-const ON_ACCENT: u32 = 0xffffff;
-const LINK: u32 = 0x9da6ff;
-const SUCCESS: u32 = 0x64bf94;
-const WARNING: u32 = 0xeabb69;
-const DANGER: u32 = 0xf18a87;
-const CODE: u32 = 0xd7d8df;
 pub struct Assets;
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
@@ -80,45 +64,6 @@ impl AssetSource for Assets {
         gpui_component_assets::Assets.list(path)
     }
 }
-pub fn theme(cx: &mut App) {
-    Theme::change(ThemeMode::Dark, None, cx);
-    let t = Theme::global_mut(cx);
-    t.font_size = px(13.);
-    t.mono_font_family = "JetBrains Mono".into();
-    t.mono_font_size = px(13.);
-    t.colors.background = rgb(BG).into();
-    t.colors.foreground = rgb(INK).into();
-    t.colors.border = rgb(EDGE).into();
-    t.colors.input = rgb(EDGE).into();
-    t.colors.primary = rgb(ACCENT).into();
-    t.colors.muted_foreground = rgb(MUTED).into();
-    t.colors.popover = rgb(MENU).into();
-    t.colors.ring = rgb(LINK).into();
-    t.colors.caret = rgb(INK).into();
-    t.colors.selection = rgb(0x343b68).into();
-    let h = &mut Arc::make_mut(&mut t.highlight_theme).style;
-    h.editor_background = Some(rgb(BG).into());
-    h.editor_foreground = Some(rgb(CODE).into());
-    h.editor_active_line = Some(rgb(0x1b1b1e).into());
-    h.editor_line_number = Some(rgb(0x797980).into());
-    h.editor_active_line_number = Some(rgb(INK).into());
-    let syntax = &mut h.syntax;
-    let style = |v: &str| serde_json::from_value(serde_json::json!({"color":v})).ok();
-    syntax.keyword = style("#cf8e6d");
-    syntax.string = style("#6aab73");
-    syntax.number = style("#2aacb8");
-    syntax.comment = style("#7a7e85");
-    syntax.function = style("#56a8f5");
-    syntax.type_ = style("#56a8f5");
-    syntax.variable = style("#bcbec4");
-    syntax.operator = style("#bcbec4");
-    syntax.property = style("#c77dbb");
-    syntax.tag = style("#2eb8a6");
-    syntax.constant = style("#c77dbb");
-    syntax.constructor = style("#56a8f5");
-    syntax.punctuation = style("#bcbec4");
-    syntax.punctuation_bracket = style("#bcbec4");
-}
 fn row() -> Div {
     div().flex().flex_row().items_center().min_w_0()
 }
@@ -127,9 +72,9 @@ fn col() -> Div {
 }
 fn panel() -> Div {
     col()
-        .bg(rgb(BG))
+        .bg(tone(BG))
         .border_1()
-        .border_color(rgb(LINE))
+        .border_color(tone(LINE))
         .rounded(px(12.))
         .overflow_hidden()
 }
@@ -140,7 +85,7 @@ fn strip() -> Div {
         .gap(px(5.))
         .flex_none()
         .border_b_1()
-        .border_color(rgb(LINE))
+        .border_color(tone(LINE))
 }
 fn keycap(text: impl Into<SharedString>) -> Div {
     dim(text)
@@ -148,7 +93,7 @@ fn keycap(text: impl Into<SharedString>) -> Div {
         .px(px(5.))
         .rounded(px(5.))
         .border_1()
-        .border_color(rgb(EDGE))
+        .border_color(tone(EDGE))
 }
 fn motion(cx: &App, ms: u64) -> Duration {
     if cx.global::<Preferences>().reduce_motion {
@@ -172,13 +117,13 @@ fn backdrop() -> Div {
         .justify_center()
         .items_center()
         .occlude()
-        .bg(rgba(0x00000088))
+        .bg(Hsla::from(tone(SCRIM)).opacity(0.54))
 }
 fn spacer() -> Div {
     div().flex_1()
 }
 fn dim(s: impl Into<SharedString>) -> Div {
-    div().text_color(rgb(MUTED)).truncate().child(s.into())
+    div().text_color(tone(MUTED)).truncate().child(s.into())
 }
 fn heading(s: &'static str) -> Div {
     div()
@@ -191,7 +136,7 @@ fn icon(n: &str) -> Svg {
         .path(format!("icons/{n}.svg"))
         .size(px(15.))
         .flex_none()
-        .text_color(rgb(ICON))
+        .text_color(tone(ICON))
 }
 fn down() -> Svg {
     icon("chevron-down").size(px(13.))
@@ -203,14 +148,14 @@ fn agent(a: Agent) -> Svg {
         "codex"
     })
 }
-fn badge(s: String, c: u32, sz: f32) -> Div {
+fn badge(s: String, c: Token, sz: f32) -> Div {
     row()
         .justify_center()
         .flex_none()
         .rounded(px(2.))
-        .bg(rgb(c))
+        .bg(tone(c))
         .size(px(sz))
-        .text_color(rgb(ON_ACCENT))
+        .text_color(tone(ON_ACCENT))
         .font_weight(FontWeight::SEMIBOLD)
         .text_size(px(sz * 0.62))
         .child(s)
@@ -222,19 +167,19 @@ fn file_icon(p: &Path) -> Div {
     let ext = p.extension().and_then(|s| s.to_str()).unwrap_or("");
     let d = row().justify_center().flex_none().size(px(16.));
     match ext {
-        "tsx" | "jsx" => d.child(icon("react").text_color(rgb(0x548af7))),
-        "ts" | "mts" | "cts" => d.child(badge("TS".into(), 0x3874cb, 12.)),
-        "js" | "mjs" | "cjs" => d.child(badge("JS".into(), 0xc6a336, 12.)),
-        "css" | "scss" => d.child(badge("≡".into(), 0x3977cf, 13.)),
+        "tsx" | "jsx" => d.child(icon("react").text_color(tone(REACT))),
+        "ts" | "mts" | "cts" => d.child(badge("TS".into(), TS, 12.)),
+        "js" | "mjs" | "cjs" => d.child(badge("JS".into(), JS, 12.)),
+        "css" | "scss" => d.child(badge("≡".into(), CSS, 13.)),
         "json" | "jsonc" => d
             .text_size(px(12.))
             .font_family("JetBrains Mono")
-            .text_color(rgb(0xb78af2))
+            .text_color(tone(JSON))
             .child("{}"),
-        "rs" => d.child(badge("R".into(), 0xb96140, 12.)),
-        "sqlite" | "db" | "sqlite3" => d.child(icon("db").text_color(rgb(0x70b0ff))),
+        "rs" => d.child(badge("R".into(), RUST, 12.)),
+        "sqlite" | "db" | "sqlite3" => d.child(icon("db").text_color(tone(SQLITE))),
         "gitignore" => d.child("⊘"),
-        _ => d.child(icon("file").size(px(14.)).text_color(rgb(MUTED))),
+        _ => d.child(icon("file").size(px(14.)).text_color(tone(MUTED))),
     }
 }
 fn click(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
@@ -242,8 +187,8 @@ fn click(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
         .id(id)
         .rounded(px(7.))
         .cursor_pointer()
-        .active(|d| d.bg(rgb(SELECTED)).opacity(0.82))
-        .hover(|d| d.bg(rgb(HOVER)))
+        .active(|d| d.bg(tone(SELECTED)).opacity(0.82))
+        .hover(|d| d.bg(tone(HOVER)))
         .on_click(cx.listener(move |v, _, w, cx| {
             cx.stop_propagation();
             v.act(action.clone(), w, cx)
@@ -267,11 +212,11 @@ fn tool(n: &'static str, tip: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
 fn button(id: &'static str, label: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
     click(id, a, cx)
         .h(px(29.))
-        .bg(rgb(RAISED))
+        .bg(tone(RAISED))
         .px(px(10.))
         .gap(px(5.))
         .border_1()
-        .border_color(rgb(EDGE))
+        .border_color(tone(EDGE))
         .child(label)
 }
 fn code(field: &Field) -> Input {
@@ -294,8 +239,8 @@ impl Ide {
                 .h_full()
                 .on_mouse_down(MouseButton::Left, |_, w, _| w.start_window_move())
         };
-        let divider = || div().h(px(16.)).w(px(1.)).bg(rgb(LINE)).mx(px(6.));
-        let active = |d: Stateful<Div>| d.bg(rgb(SELECTED)).rounded(px(8.));
+        let divider = || div().h(px(16.)).w(px(1.)).bg(tone(LINE)).mx(px(6.));
+        let active = |d: Stateful<Div>| d.bg(tone(SELECTED)).rounded(px(8.));
         row()
             .h(px(46.))
             .flex_none()
@@ -315,7 +260,7 @@ impl Ide {
                             .child(
                                 badge(
                                     title.chars().take(2).collect::<String>().to_uppercase(),
-                                    0xc76a36,
+                                    AVATAR,
                                     20.,
                                 )
                                 .rounded_full()
@@ -382,9 +327,9 @@ impl Ide {
                     .child(divider())
                     .child(
                         tool("compose", "New Session", A::New(self.settings.agent), cx)
-                            .bg(rgb(RAISED))
+                            .bg(tone(RAISED))
                             .border_1()
-                            .border_color(rgb(EDGE)),
+                            .border_color(tone(EDGE)),
                     )
                     .child(
                         tool("chevron-down", "Choose agent", A::Pick(Picker::Agents), cx)
@@ -413,7 +358,7 @@ impl Ide {
                         .child(file_icon(p))
                         .child(div().truncate().child(name(p)))
                         .when(self.buffers[p].dirty, |d| {
-                            d.child(div().rounded_full().size(px(6.)).bg(rgb(LINK)))
+                            d.child(div().rounded_full().size(px(6.)).bg(tone(LINK)))
                         })
                         .child(down()),
                 )
@@ -463,7 +408,7 @@ impl Ide {
                     .gap(px(10.))
                     .px(px(12.))
                     .when(n == "compose", |d| {
-                        d.bg(rgb(RAISED)).border_1().border_color(rgb(EDGE))
+                        d.bg(tone(RAISED)).border_1().border_color(tone(EDGE))
                     })
                     .child(icon(n))
                     .child(label)
@@ -514,10 +459,10 @@ impl Ide {
                 .mx(px(7.))
                 .pl(px(4. + *depth as f32 * 15.))
                 .gap(px(6.))
-                .text_color(rgb(color))
-                .when(selected, |d| d.bg(rgb(HOVER)))
+                .text_color(tone(color))
+                .when(selected, |d| d.bg(tone(HOVER)))
                 .when(self.tree_focus.is_focused(w) && self.tree_index == i, |d| {
-                    d.bg(rgb(SELECTED))
+                    d.bg(tone(SELECTED))
                 })
                 .when(*depth == 0, |d| d.font_weight(FontWeight::SEMIBOLD))
                 .child(
@@ -540,7 +485,7 @@ impl Ide {
                     row()
                         .size(px(16.))
                         .flex_none()
-                        .child(icon("folder").text_color(rgb(if excluded { color } else { ICON })))
+                        .child(icon("folder").text_color(tone(if excluded { color } else { ICON })))
                 } else {
                     file_icon(p)
                 })
@@ -578,14 +523,14 @@ impl Ide {
                     .px(px(11.))
                     .h(px(27.))
                     .rounded_full()
-                    .bg(rgb(if selected { SELECTED } else { RAISED }))
+                    .bg(tone(if selected { SELECTED } else { RAISED }))
                     .text_size(px(12.))
-                    .text_color(rgb(if selected { INK } else { MUTED }))
+                    .text_color(tone(if selected { INK } else { MUTED }))
                     .border_1()
-                    .border_color(rgb(LINE))
+                    .border_color(tone(LINE))
                     .when(!selected, |d| {
                         d.cursor_pointer()
-                            .hover(|d| d.bg(rgb(HOVER)))
+                            .hover(|d| d.bg(tone(HOVER)))
                             .on_click(cx.listener(|v, _, w, cx| v.act(A::Filter, w, cx)))
                     })
                     .child(label)
@@ -609,10 +554,10 @@ impl Ide {
                     .gap(px(8.))
                     .pl(px(9.))
                     .pr(px(4.))
-                    .when(selected, |d| d.bg(rgb(HOVER)))
-                    .child(agent(chat.info.agent).when(live, |d| d.text_color(rgb(SUCCESS))))
+                    .when(selected, |d| d.bg(tone(HOVER)))
+                    .child(agent(chat.info.agent).when(live, |d| d.text_color(tone(SUCCESS))))
                     .when(self.settings.pins.contains(id), |d| {
-                        d.child(icon("star").size(px(12.)).text_color(rgb(WARNING)))
+                        d.child(icon("star").size(px(12.)).text_color(tone(WARNING)))
                     })
                     .child(div().flex_1().truncate().child(self.title(id)))
                     .child(
@@ -640,7 +585,7 @@ impl Ide {
         if count == 0 {
             list = list.child(
                 div()
-                    .text_color(rgb(MUTED))
+                    .text_color(tone(MUTED))
                     .child(if self.show_archived {
                         "No archived sessions"
                     } else {
@@ -680,7 +625,7 @@ impl Ide {
                 .truncate()
                 .px(px(10.))
                 .border_r_1()
-                .border_color(rgb(LINE))
+                .border_color(tone(LINE))
                 .child(text)
         };
         let mut table = col().id("results").flex_1().overflow_scroll();
@@ -690,7 +635,7 @@ impl Ide {
                     .h(px(32.))
                     .w(px(width))
                     .min_w_full()
-                    .bg(rgb(RAISED))
+                    .bg(tone(RAISED))
                     .flex_none()
                     .font_weight(FontWeight::MEDIUM)
                     .children(self.grid.columns.iter().cloned().enumerate().map(cell)),
@@ -708,7 +653,7 @@ impl Ide {
                 div()
                     .whitespace_normal()
                     .p(px(14.))
-                    .text_color(rgb(MUTED))
+                    .text_color(tone(MUTED))
                     .child(self.grid.message.clone()),
             );
         }
@@ -723,8 +668,8 @@ impl Ide {
                     .flex_none()
                     .w(px(width))
                     .min_w_full()
-                    .when(i % 2 == 0, |d| d.bg(rgb(RAISED)))
-                    .hover(|d| d.bg(rgb(SELECTED)))
+                    .when(i % 2 == 0, |d| d.bg(tone(RAISED)))
+                    .hover(|d| d.bg(tone(SELECTED)))
                     .children(values.iter().cloned().enumerate().map(cell))
                     .on_click(move |_, _, cx| {
                         cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()))
@@ -741,7 +686,7 @@ impl Ide {
                     .h(px(42.))
                     .flex_none()
                     .border_b_1()
-                    .border_color(rgb(LINE))
+                    .border_color(tone(LINE))
                     .child(icon("db"))
                     .child(
                         div().truncate().flex_1().child(
@@ -762,22 +707,29 @@ impl Ide {
                             A::Writes,
                             cx,
                         )
-                        .when(self.writes, |d| d.text_color(rgb(WARNING))),
+                        .when(self.writes, |d| d.text_color(tone(WARNING))),
                     )
                     .child(
                         button("query", "Run", A::Query, cx)
                             .child(hint(&A::Query, cx))
-                            .bg(rgb(ACCENT))
-                            .text_color(rgb(ON_ACCENT)),
+                            .bg(tone(ACCENT))
+                            .text_color(tone(ON_ACCENT)),
                     ),
             )
-            .child(div().h(px(h)).pt(px(6.)).flex_none().child(code(&self.sql)))
+            .child(
+                div()
+                    .h(px(h))
+                    .pt(px(6.))
+                    .flex_none()
+                    .bg(tone(EDITOR))
+                    .child(code(&self.sql)),
+            )
             .child(divider(Pane::Query, h, cx))
             .child(
                 row()
                     .h(px(30.))
                     .border_y_1()
-                    .border_color(rgb(LINE))
+                    .border_color(tone(LINE))
                     .px(px(12.))
                     .gap(px(12.))
                     .child(heading("Results"))
@@ -834,7 +786,8 @@ impl Ide {
                     .size_full()
                     .pt(px(8.))
                     .pl(px(4.))
-                    .child(code(&self.buffers[p].input).text_color(rgb(CODE)))
+                    .bg(tone(EDITOR))
+                    .child(code(&self.buffers[p].input).text_color(tone(CODE)))
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(|v, e: &MouseDownEvent, w, cx| {
@@ -873,7 +826,7 @@ impl Ide {
                     .pl(px(9.))
                     .pr(px(4.))
                     .text_size(px(12.))
-                    .when(i == self.shell, |d| d.bg(rgb(HOVER)).rounded_full())
+                    .when(i == self.shell, |d| d.bg(tone(HOVER)).rounded_full())
                     .child(if i == 0 {
                         "Local".into()
                     } else {
@@ -882,7 +835,7 @@ impl Ide {
                     .child(
                         click(("close-shell", i), A::CloseShell(i), cx)
                             .size(px(15.))
-                            .child(icon("close").size(px(13.)).text_color(rgb(MUTED))),
+                            .child(icon("close").size(px(13.)).text_color(tone(MUTED))),
                     ),
             )
         }
@@ -905,12 +858,12 @@ impl Ide {
             .text_size(px(12.))
             .gap(px(7.))
             .px(px(13.))
-            .text_color(rgb(ICON))
+            .text_color(tone(ICON))
             .overflow_hidden();
         match &self.page {
             Page::File(p) => {
                 bar = bar
-                    .child(icon("folder").size(px(12.)).text_color(rgb(LINK)))
+                    .child(icon("folder").size(px(12.)).text_color(tone(LINK)))
                     .child(name(&self.root));
                 for s in p
                     .strip_prefix(&self.root)
@@ -937,7 +890,7 @@ impl Ide {
                     if errors > 0 {
                         bar = bar.child(
                             div()
-                                .text_color(rgb(DANGER))
+                                .text_color(tone(DANGER))
                                 .child(format!("{errors} diagnostics")),
                         )
                     }
@@ -1006,9 +959,9 @@ impl Ide {
         let popup = col()
             .w(px(if compact { 350. } else { 590. }))
             .rounded(px(12.))
-            .bg(rgb(MENU))
+            .bg(tone(MENU))
             .border_1()
-            .border_color(rgb(EDGE))
+            .border_color(tone(EDGE))
             .shadow_lg()
             .overflow_hidden()
             .child(
@@ -1024,7 +977,7 @@ impl Ide {
                     .px(px(12.))
                     .gap(px(8.))
                     .h(px(38.))
-                    .bg(rgb(RAISED))
+                    .bg(tone(RAISED))
                     .child(icon("search"))
                     .child(
                         div().flex_1().child(
@@ -1060,7 +1013,7 @@ impl Ide {
                     .mx(px(5.))
                     .gap(px(8.))
                     .px(px(10.))
-                    .when(i == self.selected, |d| d.bg(rgb(SELECTED)))
+                    .when(i == self.selected, |d| d.bg(tone(SELECTED)))
                     .map(|d| match a {
                         A::Open(p, _) | A::Usage(p, _) => d.child(file_icon(&p)),
                         A::New(provider) => d.child(agent(provider)),
@@ -1110,10 +1063,10 @@ impl Render for Ide {
             .size_full()
             .relative()
             .track_focus(&self.focus)
-            .text_color(rgb(INK))
+            .text_color(tone(INK))
             .text_size(px(13.))
             .line_height(px(18.))
-            .bg(rgb(FRAME))
+            .bg(tone(FRAME))
             .whitespace_nowrap()
             .on_action(cx.listener(Self::menu))
             .capture_key_down(cx.listener(Self::keys))

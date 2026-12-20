@@ -237,18 +237,33 @@ impl Ide {
         })
         .detach()
     }
+    pub(super) fn refresh_diff_colors(&mut self, cx: &mut Cx) {
+        if !self.vcs.diff.path.is_empty() {
+            self.load_diff(
+                self.vcs.diff.path.clone(),
+                self.vcs.revision.clone(),
+                true,
+                cx,
+            )
+        }
+    }
     fn show_diff(&mut self, path: String, hash: Option<String>, cx: &mut Cx) {
         self.visit(Page::Review, cx);
+        self.load_diff(path, hash, false, cx)
+    }
+    fn load_diff(&mut self, path: String, hash: Option<String>, preserve: bool, cx: &mut Cx) {
         self.vcs.revision = hash.clone();
         self.vcs.diff_id += 1;
         let id = (self.load_id, self.vcs.diff_id);
         let root = self.root.clone();
         let p = path.clone();
-        self.vcs.diff = Arc::new(Diff {
-            path: p.clone(),
-            message: "Reading changes…".into(),
-            ..Default::default()
-        });
+        if !preserve {
+            self.vcs.diff = Arc::new(Diff {
+                path: p.clone(),
+                message: "Reading changes…".into(),
+                ..Default::default()
+            });
+        }
         let theme = Theme::global(cx).highlight_theme.clone();
         let task = cx
             .background_executor()
@@ -264,11 +279,17 @@ impl Ide {
                     message: e.to_string(),
                     ..Default::default()
                 });
-                v.vcs.scroll = Default::default();
-                v.vcs.hunk = 0;
-                v.vcs.x = 0.;
+                if !preserve {
+                    v.vcs.scroll = Default::default();
+                    v.vcs.hunk = 0;
+                    v.vcs.x = 0.;
+                }
                 v.vcs.diff = Arc::new(d);
-                v.vcs.scroll_hunk();
+                if !preserve {
+                    v.vcs.scroll_hunk();
+                } else {
+                    v.vcs.hunk = v.vcs.hunk.min(v.vcs.diff.hunks.len().saturating_sub(1))
+                }
                 cx.notify()
             });
         })
