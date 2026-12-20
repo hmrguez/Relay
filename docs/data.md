@@ -1,0 +1,47 @@
+# Data tools
+
+[Relay](../README.md) · [Workspace](workspace.md) · [Shortcuts](shortcuts.md) · [Git](git.md)
+
+Press **⌘8** to open Data, then click **+** or press **⌃Return** to add a source. Relay remembers connections per project. Removing a connection leaves the database or bucket intact.
+
+| Source | What you need |
+| --- | --- |
+| [SQLite](#sqlite) | An existing database file or a location for a new one |
+| [PostgreSQL](#postgresql) | `psql` with CSV support and a database account |
+| [S3](#s3-and-compatible-storage) | AWS CLI v2 and credentials for the bucket |
+
+## SQLite
+
+Choose **Connect SQLite** to open a file, or create a new database from **+**. Click a table or view to preview up to 200 rows. Try this query on any SQLite database to list its tables and views.
+
+```sql
+SELECT type, name
+FROM sqlite_schema
+WHERE type IN ('table', 'view')
+ORDER BY name;
+```
+
+Press **⌘Return** to run one statement at a time. Connections start read-only. Click **Read-only** to enable writes. Successful writes commit immediately.
+
+![Relay displaying eight fictional stations from a local SQLite database in read-only mode](screenshots/sqlite.png)
+
+## PostgreSQL
+
+Enter the host, port, user, database, and SSL mode. Test the connection before saving. A password entered in the form lasts for the Relay session. Leave it blank to use libpq authentication such as `~/.pgpass`.
+
+Expand a schema and click a table to preview 200 rows. The **Columns** icon at the end of the row shows the definition. Refresh the tree after changing the schema.
+
+Each run starts a new `psql` process with a 30-second statement timeout. Use a database role with read-only privileges when access must be restricted. SQL can override the read-only transaction default. Keep secrets out of queries because Relay passes SQL as a command argument.
+
+### SQL results
+
+For both databases, the grid displays up to 500 rows and 2,048 characters per text cell. Clicking a row copies the displayed cells as tab-separated text. Use `LIMIT` in large queries, especially for PostgreSQL, where Relay receives the command output before limiting the display.
+
+## S3 and compatible storage
+
+1. Enter a bucket, region, and optional prefix. Include a trailing slash for folders.
+2. Enter the name of a locally configured AWS profile or leave it blank to use the default CLI credential chain. Leave the endpoint blank for AWS or enter your provider's endpoint URL.
+3. Open the bucket. Navigate with the folder tree or up arrow. Relay requests 500 keys at a time.
+4. Click the copy icon for an S3 URI or the object row to download it to a new file.
+
+The upload button sends one file to the current prefix after confirmation. Check the destination carefully because an upload can replace an object of the same name.

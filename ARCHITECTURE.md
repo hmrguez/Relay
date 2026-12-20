@@ -1,5 +1,7 @@
 # Relay source guide
 
+[Relay](README.md) · [Build and test](CONTRIBUTING.md) · [Product goals](PRODUCT.md) · [Design guide](DESIGN.md)
+
 [`main.rs`](src/main.rs) starts the app. [`startup.rs`](src/app/startup.rs) initializes GPUI, menus, themes, and language providers. Each window owns one [`Ide`](src/app/mod.rs), which coordinates project loading, navigation, and the state of its panels.
 
 ## Find the code for a panel
@@ -11,6 +13,7 @@ Paths in this table are relative to `src/`. Keep rendering and pointer handlers 
 | Window layout and focus | `app/ui/layout/`, `app/ui/toolbar.rs` | `app/window.rs`, `app/lifecycle.rs`, `app/actions/focus.rs` |
 | Project tree | `app/ui/explorer/` | `app/files.rs`, `project/tree.rs` |
 | Editor and documentation | `app/ui/workspace.rs`, `app/ui/docs/` | `app/editor/`, `app/navigation.rs`, `project/files.rs`, `language/` |
+| File previews | `app/ui/preview.rs` | `app/editor/preview.rs`, `app/editor/picture.rs`, `project/preview.rs` |
 | Sessions and terminals | `app/ui/agents.rs`, `app/ui/workspace.rs` | `app/sessions.rs`, `project/agents.rs`, `app/shells.rs`, `terminal/` |
 | Git | `app/ui/version/{branches,commit,diff,log}/` | `app/vcs/`, `git/` |
 | SQL and object storage | `app/ui/data/` | `app/connections/`, `database.rs`, `sources/` |
@@ -18,6 +21,13 @@ Paths in this table are relative to `src/`. Keep rendering and pointer handlers 
 | Search and pickers | `app/ui/overlay.rs` | `app/picker/` |
 
 Shared GPUI controls live in [widgets.rs](src/app/ui/widgets.rs). Shared path, time, and fuzzy matching helpers live in [utils](src/utils/). Keep feature-specific helpers close to their callers.
+
+## Follow a change through the app
+
+- **Opening a project.** [Lifecycle code](src/app/lifecycle.rs) loads per-project settings, checks folder access, and starts indexing. A load ID keeps late background results from a previous project out of the active window.
+- **Saving a file.** The [window](src/app/window.rs) schedules idle and focus-loss saves. [Editor save logic](src/app/editor/save.rs) coordinates buffers. [Project file operations](src/project/files.rs) compare disk contents with the expected version before replacing the file.
+- **Reviewing a diff.** [Version control state](src/app/vcs/changes.rs) requests status and revisions. The [diff backend](src/git/diff.rs) builds a comparison for the [diff view](src/app/ui/version/diff/). Git operations use the local executable.
+- **Running an agent.** [Session state](src/app/sessions.rs) matches CLI history to running terminals. [Agent adapters](src/project/agents.rs) select the executable and resume arguments. [Terminal code](src/terminal/) runs a pseudoterminal and renders a VT100 screen.
 
 ## Add an action
 
