@@ -111,6 +111,25 @@ impl Ide {
                             ),
                     )
                 })
+                .when(key.group() == "Git" || key == COMMENT, |d| {
+                    let bg = if matches!(key, ADDED | REMOVED | MODIFIED) {
+                        key
+                    } else {
+                        MODIFIED
+                    };
+                    d.child(
+                        row()
+                            .h(px(26.))
+                            .flex_none()
+                            .px(px(10.))
+                            .rounded(px(5.))
+                            .font_family(Theme::global(cx).mono_font_family.clone())
+                            .bg(tone(bg))
+                            .child(div().text_color(tone(KEYWORD)).child("return "))
+                            .child(div().text_color(tone(CODE)).child("project.name;  "))
+                            .child(div().text_color(tone(COMMENT)).child("// Updated title")),
+                    )
+                })
                 .when(key.group() == "File icons", |d| {
                     d.child(
                         row()

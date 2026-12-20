@@ -175,6 +175,25 @@ mod tests {
         assert!((contrast(0, 0xffffff) - 21.).abs() < 0.0001);
     }
     #[test]
+    fn small_text_and_control_contrast() {
+        use super::Token::*;
+        for preset in 0..4 {
+            let check = |a: super::Token, b: super::Token, min: f32| {
+                let ratio = contrast(a.base(preset), b.base(preset));
+                assert!(ratio >= min, "{a:?}/{b:?} in {preset}: {ratio}");
+            };
+            for bg in [EDITOR, ADDED, REMOVED, MODIFIED] {
+                check(COMMENT, bg, 4.5);
+            }
+            for bg in [BG, SELECTED, RAISED, HOVER] {
+                check(CHECK_EDGE, bg, 3.);
+            }
+            check(NUMBER_LINE, EDITOR, 4.5);
+            check(ON_ACCENT, AVATAR, 4.5);
+            check(ON_ACCENT, ACCENT, 4.5);
+        }
+    }
+    #[test]
     fn presets_and_overrides_round_trip() {
         for preset in 0..4 {
             let mut p = Palette {

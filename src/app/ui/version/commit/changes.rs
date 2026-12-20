@@ -6,7 +6,7 @@ pub(super) fn check(on: bool) -> Div {
         .flex_none()
         .rounded(px(5.))
         .border_1()
-        .border_color(tone(EDGE))
+        .border_color(tone(if on { ACCENT } else { CHECK_EDGE }))
         .bg(tone(if on { ACCENT } else { LINE }))
         .when(on, |d| {
             d.child(icon("check").size(px(13.)).text_color(tone(ON_ACCENT)))

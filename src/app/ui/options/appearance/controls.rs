@@ -5,7 +5,14 @@ impl Ide {
         let key = e.selected;
         let color = value(key);
         let other = match key {
-            ACCENT => ON_ACCENT,
+            COMMENT => [EDITOR, ADDED, REMOVED, MODIFIED]
+                .into_iter()
+                .min_by(|a, b| {
+                    palette::contrast(color, value(*a))
+                        .total_cmp(&palette::contrast(color, value(*b)))
+                })
+                .unwrap(),
+            AVATAR | ACCENT => ON_ACCENT,
             ON_ACCENT => ACCENT,
             TERM_BG => TERM_FG,
             EDITOR | ACTIVE_LINE | ADDED | REMOVED | MODIFIED => CODE,
