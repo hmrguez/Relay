@@ -27,13 +27,21 @@ macro_rules! shortcuts {
     }
 }
 shortcuts! {
+    "Toolbar" => [
+        sessions:"Agent sessions",A::Panel(Panel::Agents),"cmd-1";
+        files:"Project tree",A::Panel(Panel::Files),"cmd-2";
+        commit:"Commit panel",A::Panel(Panel::Commit),"cmd-3";
+        review:"Review changes",A::Review,"cmd-4";
+        split:"Split editor and session",A::Split,"cmd-5";
+        log:"Git log",A::Git(G::Toggle),"cmd-6";
+        terminal:"Terminal",A::Shell,"cmd-7";
+        database:"Database",A::Db,"cmd-8";
+    ]
     "Workspace" => [
         actions:"Find action", A::Pick(Picker::Actions),"cmd-shift-a";
         preferences:"Settings",A::Preferences,"cmd-,";
         project:"Open project",A::Project,"cmd-o";
-        files:"Project tree",A::Panel(Panel::Files),"cmd-1";
-        sessions:"Agent sessions",A::Panel(Panel::Agents),"cmd-2";
-        terminal:"Terminal",A::Shell,"alt-f12";
+        terminal_alt:"Terminal (alternate)",A::Shell,"alt-f12";
         shell:"Terminal (alternate)",A::Shell,"cmd-`";
         new_terminal:"New terminal",A::NewShell,"";
         refresh:"Refresh project",A::Refresh,"";
@@ -45,8 +53,8 @@ shortcuts! {
         claude:"New Claude session",A::New(Agent::Claude),"";
         search_sessions:"Search sessions",A::Pick(Picker::Sessions),"";
         attach:"Attach current file",A::Attach,"";
-        split:"Split editor and session",A::Split,"cmd-\\";
-        review:"Review changes",A::Review,"cmd-shift-r";
+        split_alt:"Split editor and session (alternate)",A::Split,"cmd-\\";
+        review_alt:"Review changes (alternate)",A::Review,"cmd-shift-r";
         previous:"Previous difference",A::Git(G::Next(false)),"";
         next:"Next difference",A::Git(G::Next(true)),"";
         expand:"Toggle unchanged lines",A::Git(G::Expand),"";
@@ -70,9 +78,9 @@ shortcuts! {
         close:"Close editor",A::Close,"cmd-w";
     ]
     "Git" => [
-        commit:"Commit panel",A::Panel(Panel::Commit),"cmd-k";
+        commit_alt:"Commit panel (alternate)",A::Panel(Panel::Commit),"cmd-k";
         commit_message:"Commit from message field",A::Git(G::Commit(false)),"cmd-enter";
-        log:"Git log",A::Git(G::Toggle),"cmd-9";
+        log_alt:"Git log (alternate)",A::Git(G::Toggle),"cmd-9";
         menu:"Git actions",A::Git(G::Menu(None)),"ctrl-.";
         branches:"Git branches",A::Pick(Picker::Branches),"";
         push:"Push…",A::Git(G::Run(git::Operation::Push)),"cmd-shift-k";
@@ -80,7 +88,6 @@ shortcuts! {
         fetch:"Fetch",A::Git(G::Execute(git::Operation::Fetch)),"";
     ]
     "Data" => [
-        database:"Database",A::Db,"cmd-3";
         source:"Add data source",A::Pick(Picker::Sources),"ctrl-enter";
         connect:"Connect SQLite",A::Connect,"";
         create:"Create SQLite database",A::CreateDatabase,"";
@@ -133,10 +140,25 @@ pub fn hint(a: &A, cx: &App) -> String {
 }
 impl Preferences {
     pub fn load() -> Self {
-        fs::read(project::config().join("preferences.json"))
+        let mut prefs: Self = fs::read(project::config().join("preferences.json"))
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        prefs.keep_custom_bindings();
+        prefs
+    }
+    // A previous release allowed a custom command to take a now-default key.
+    // Prefer the user's binding over silently replacing it on upgrade.
+    fn keep_custom_bindings(&mut self) {
+        for s in SHORTCUTS {
+            if !s.default.is_empty()
+                && !self.bindings.contains_key(s.id)
+                && self.bindings.values().any(|key| key == s.default)
+                && !matches!(s.id, "query" | "commit_message")
+            {
+                self.bindings.insert(s.id.into(), String::new());
+            }
+        }
     }
     fn save(&self) -> anyhow::Result<()> {
         let dir = project::config();
@@ -345,6 +367,23 @@ impl Ide {
 mod tests {
     use super::{Preferences, SHORTCUTS, chord, display};
     use gpui::Keystroke;
+    #[test]
+    fn toolbar_order_and_upgrade_conflicts() {
+        let mut prefs = Preferences::default();
+        for (i, id) in [
+            "sessions", "files", "commit", "review", "split", "log", "terminal", "database",
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert_eq!(SHORTCUTS[i].id, *id);
+            assert_eq!(prefs.key(&SHORTCUTS[i]), format!("cmd-{}", i + 1));
+        }
+        prefs.bindings.insert("actions".into(), "cmd-4".into());
+        prefs.keep_custom_bindings();
+        assert_eq!(prefs.key(&SHORTCUTS[3]), "");
+        assert_eq!(prefs.bindings["actions"], "cmd-4");
+    }
     #[test]
     fn defaults_are_recordable() {
         let mut prefs = Preferences::default();
