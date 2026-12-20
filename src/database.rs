@@ -1,0 +1,104 @@
+use anyhow::{Result, bail};
+use rusqlite::{Connection, OpenFlags, types::ValueRef};
+use std::path::Path;
+#[derive(Default)]
+pub struct Grid {
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<String>>,
+    pub message: String,
+}
+pub fn create(path: &Path) -> Result<()> {
+    // Refuse to replace an existing file even when the save panel offers to.
+    std::fs::File::create_new(path)?;
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    conn.execute_batch("VACUUM")?;
+    Ok(())
+}
+pub fn tables(path: &Path) -> Result<Vec<String>> {
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let mut stmt=conn.prepare("SELECT name FROM sqlite_schema WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name")?;
+    Ok(stmt
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?)
+}
+pub fn preview(table: &str) -> String {
+    format!("SELECT * FROM \"{}\" LIMIT 200", table.replace('"', "\"\""))
+}
+pub fn query(path: &Path, sql: &str, write: bool) -> Result<Grid> {
+    let flags = if write {
+        OpenFlags::SQLITE_OPEN_READ_WRITE
+    } else {
+        OpenFlags::SQLITE_OPEN_READ_ONLY
+    };
+    let conn = Connection::open_with_flags(path, flags)?;
+    conn.pragma_update(None, "foreign_keys", true)?;
+    if !write {
+        conn.pragma_update(None, "query_only", true)?
+    }
+    let mut stmt = conn.prepare(sql)?;
+    if !write && !stmt.readonly() {
+        bail!("Enable writes to modify this database")
+    }
+    let columns: Vec<_> = stmt
+        .column_names()
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    if columns.is_empty() {
+        let n = stmt.execute([])?;
+        return Ok(Grid {
+            message: format!("{n} rows affected"),
+            ..Default::default()
+        });
+    }
+    let mut result = stmt.query([])?;
+    let mut rows = vec![];
+    while let Some(row) = result.next()? {
+        if rows.len() == 500 {
+            break;
+        }
+        let mut cells = vec![];
+        for i in 0..columns.len() {
+            cells.push(match row.get_ref(i)? {
+                ValueRef::Null => "NULL".into(),
+                ValueRef::Integer(n) => n.to_string(),
+                ValueRef::Real(f) => f.to_string(),
+                ValueRef::Text(s) => String::from_utf8_lossy(s).chars().take(2048).collect(),
+                ValueRef::Blob(b) => format!("BLOB · {} bytes", b.len()),
+            });
+        }
+        rows.push(cells)
+    }
+    Ok(Grid {
+        columns,
+        message: format!(
+            "{} rows{}",
+            rows.len(),
+            if rows.len() == 500 { " (limit)" } else { "" }
+        ),
+        rows,
+    })
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn sqlite_browser() {
+        let p = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        create(&p).unwrap();
+        assert!(create(&p).is_err());
+        Connection::open(&p)
+            .unwrap()
+            .execute("CREATE TABLE fruit (name TEXT)", [])
+            .unwrap();
+        assert_eq!(tables(&p).unwrap(), ["fruit"]);
+        let insert = "INSERT INTO fruit VALUES ('lime')";
+        assert!(query(&p, insert, false).is_err());
+        query(&p, insert, true).unwrap();
+        assert_eq!(
+            query(&p, &preview("fruit"), false).unwrap().rows[0][0],
+            "lime"
+        );
+        std::fs::remove_file(p).unwrap();
+    }
+}

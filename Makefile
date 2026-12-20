@@ -1,0 +1,23 @@
+APP := dist/Relay.app
+CONTENTS := $(APP)/Contents
+PROFILE ?= debug
+.PHONY: build run check
+build: node_modules/.package-lock.json target/Relay.icns
+	cargo build --locked $(if $(filter release,$(PROFILE)),--release,)
+	mkdir -p $(CONTENTS)/MacOS $(CONTENTS)/Resources/node_modules
+	cp target/$(PROFILE)/relay-ide $(CONTENTS)/MacOS/Relay
+	cp target/Relay.icns $(CONTENTS)/Resources/
+	cp Info.plist $(CONTENTS)/
+	cp -R node_modules/typescript node_modules/typescript-language-server $(CONTENTS)/Resources/node_modules/
+	codesign --force --sign - $(APP)
+	codesign --verify --strict $(APP)
+node_modules/.package-lock.json: package-lock.json
+	npm ci --ignore-scripts --no-audit --no-fund
+run: build
+	open $(APP)
+check: node_modules/.package-lock.json
+	cargo fmt --check
+	cargo test --locked
+target/Relay.icns: Relay.svg examples/icon.rs
+	cargo run --locked --example icon
+	iconutil -c icns target/Relay.iconset -o $@

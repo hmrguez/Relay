@@ -1,0 +1,18 @@
+# Rust and Cargo
+# Keep Cargo.lock under version control for reproducible application builds.
+target/
+**/*.rs.bk
+*.pdb
+*.profraw
+*.profdata
+
+# Bundled language tools and macOS app
+/node_modules/
+/dist/
+
+# Local environment and caches
+.env
+.env.local
+.env.*.local
+__pycache__/
+.DS_Store
