@@ -377,17 +377,27 @@ impl Ide {
                         diff.hunks.len()
                     )))
                     .child(spacer())
-                    .child(
-                        tool("split", "Side by Side", A::Git(G::ToggleDiff(false)), cx)
-                            .when(!unified, |d| d.bg(tone(HOVER))),
-                    )
-                    .child(
-                        tool("frame", "Unified", A::Git(G::ToggleDiff(true)), cx)
-                            .when(unified, |d| d.bg(tone(HOVER))),
-                    )
                     .child(tool(
-                        if expanded { "eye-off" } else { "eye" },
-                        "Toggle Unchanged Lines",
+                        if unified { "unified" } else { "split" },
+                        if unified {
+                            "Switch to Side by Side"
+                        } else {
+                            "Switch to Unified"
+                        },
+                        A::Git(G::ToggleDiff(!unified)),
+                        cx,
+                    ))
+                    .child(tool(
+                        if expanded {
+                            "fold-lines"
+                        } else {
+                            "unfold-lines"
+                        },
+                        if expanded {
+                            "Collapse Unchanged Lines"
+                        } else {
+                            "Expand Unchanged Lines"
+                        },
                         A::Git(G::Expand),
                         cx,
                     ))
@@ -438,10 +448,10 @@ impl Ide {
                                 .gap(px(7.))
                                 .cursor_pointer()
                                 .hover(|d| d.bg(tone(HOVER)))
-                                .child(div().flex_1().h(px(1.)).bg(tone(HOVER)))
-                                .child(icon("chevrons-up-down").size(px(13.)))
+                                .child(fold_seam())
+                                .child(icon("unfold-lines").size(px(13.)))
                                 .child(format!("{hidden} unchanged lines"))
-                                .child(div().flex_1().h(px(1.)).bg(tone(HOVER)))
+                                .child(fold_seam())
                                 .on_click(move |_, w, cx| {
                                     let _ =
                                         weak.update(cx, |v, cx| v.act(A::Git(G::Expand), w, cx));
@@ -539,6 +549,30 @@ impl Ide {
                 .child(list),
         )
     }
+}
+fn fold_seam() -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        |b, _, w, _| {
+            let half_waves = (f32::from(b.size.width) / 8.).round().max(1.) as usize;
+            let step = b.size.width / half_waves as f32;
+            let start = b.origin + point(px(0.), b.size.height / 2.);
+            let mut path = PathBuilder::stroke(px(1.));
+            path.move_to(start);
+            for i in 0..half_waves {
+                let y = if i % 2 == 0 { px(-3.) } else { px(3.) };
+                path.curve_to(
+                    start + point(step * (i + 1) as f32, px(0.)),
+                    start + point(step * (i as f32 + 0.5), y),
+                );
+            }
+            if let Ok(path) = path.build() {
+                w.paint_path(path, Hsla::from(tone(MUTED)).opacity(0.42));
+            }
+        },
+    )
+    .flex_1()
+    .h(px(8.))
 }
 fn graph(row: &git::Commit, lanes: &mut Vec<String>) -> Div {
     let lane = lanes

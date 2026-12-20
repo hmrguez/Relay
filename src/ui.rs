@@ -58,6 +58,11 @@ impl AssetSource for Assets {
                 r#"<circle cx="12" cy="12" r="9"/><path d="M12 0v7m0 10v7M0 12h7m10 0h7"/>"#
             }
             "icons/review.svg" => r#"<path d="M3 15h15l-5 5m5-5-5-5M21 7H6l5-5M6 7l5 5"/>"#,
+            "icons/fold-lines.svg" => r#"<path d="M6 4l6 5 6-5M6 20l6-5 6 5"/>"#,
+            "icons/unfold-lines.svg" => r#"<path d="M6 9l6-5 6 5M6 15l6 5 6-5"/>"#,
+            "icons/unified.svg" => {
+                r#"<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8h10M7 12h10M7 16h6"/>"#
+            }
             "icons/split.svg" => {
                 r#"<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 4v16"/>"#
             }
