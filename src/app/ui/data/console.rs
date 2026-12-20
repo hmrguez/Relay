@@ -23,7 +23,7 @@ impl Ide {
             })
             .collect();
         let width = widths.iter().sum::<f32>();
-        let cell = |(i, text): (usize, String)| {
+        let cell = move |(i, text): (usize, String)| {
             div()
                 .w(px(widths.get(i).copied().unwrap_or(100.)))
                 .flex_none()
@@ -33,8 +33,12 @@ impl Ide {
                 .border_color(tone(LINE))
                 .child(text)
         };
-        let mut table = col().id("results").flex_1().overflow_scroll();
-        if !widths.is_empty() {
+        let mut table = col()
+            .id("results")
+            .flex_1()
+            .overflow_x_scroll()
+            .when(width == 0., |d| d.overflow_y_scroll());
+        if width > 0. {
             table = table.child(
                 row()
                     .h(px(32.))
@@ -50,7 +54,7 @@ impl Ide {
                             .iter()
                             .cloned()
                             .enumerate()
-                            .map(cell),
+                            .map(&cell),
                     ),
             );
         } else if self.console.grid.message.is_empty() {
@@ -70,24 +74,41 @@ impl Ide {
                     .child(self.console.grid.message.clone()),
             );
         }
-        for (i, values) in self.console.grid.rows.iter().enumerate() {
-            let copy = values.join("\t");
+        if width > 0. {
             table = table.child(
-                row()
-                    .id(("result", i))
-                    .h(px(29.))
-                    .font_family(Theme::global(cx).mono_font_family.clone())
-                    .text_size(px(12.))
-                    .flex_none()
-                    .w(px(width))
-                    .min_w_full()
-                    .when(i % 2 == 0, |d| d.bg(tone(RAISED)))
-                    .hover(|d| d.bg(tone(SELECTED)))
-                    .children(values.iter().cloned().enumerate().map(cell))
-                    .on_click(move |_, _, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()))
-                    })
-                    .tooltip(|w, cx| Tooltip::new("Copy row").build(w, cx)),
+                uniform_list(
+                    "result-rows",
+                    self.console.grid.rows.len(),
+                    cx.processor(move |v, r: std::ops::Range<usize>, _, cx| {
+                        r.map(|i| {
+                            let values = &v.console.grid.rows[i];
+                            row()
+                                .id(("result", i))
+                                .debug_selector(|| format!("result-{i}"))
+                                .h(px(29.))
+                                .font_family(Theme::global(cx).mono_font_family.clone())
+                                .text_size(px(12.))
+                                .flex_none()
+                                .w(px(width))
+                                .min_w_full()
+                                .when(i % 2 == 0, |d| d.bg(tone(RAISED)))
+                                .hover(|d| d.bg(tone(SELECTED)))
+                                .children(values.iter().cloned().enumerate().map(&cell))
+                                .on_click(cx.listener(move |v, _, _, cx| {
+                                    if let Some(row) = v.console.grid.rows.get(i) {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(
+                                            row.join("\t"),
+                                        ))
+                                    }
+                                }))
+                                .tooltip(|w, cx| Tooltip::new("Copy row").build(w, cx))
+                        })
+                        .collect::<Vec<_>>()
+                    }),
+                )
+                .flex_1()
+                .w(px(width))
+                .min_w_full(),
             );
         }
         panel()
@@ -144,7 +165,7 @@ impl Ide {
                     .px(px(12.))
                     .gap(px(12.))
                     .child(heading("Results"))
-                    .when(!widths.is_empty(), |d| {
+                    .when(width > 0., |d| {
                         d.child(dim(self.console.grid.message.clone()))
                     }),
             )

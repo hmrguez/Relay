@@ -6,6 +6,8 @@ pub(super) mod docs;
 mod explorer;
 mod file_icons;
 pub(super) mod layout;
+#[cfg(test)]
+mod lists_test;
 pub(super) mod markdown;
 pub(super) mod options;
 mod overlay;

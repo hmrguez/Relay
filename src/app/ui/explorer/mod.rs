@@ -25,20 +25,46 @@ impl Ide {
                 A::Panel(Panel::Files),
                 cx,
             ));
-        let mut list = col()
-            .id("files")
+        let list = col()
             .py(px(8.))
             .track_focus(&self.files.focus)
-            .track_scroll(&self.files.scroll)
             .flex_1()
-            .overflow_y_scroll();
+            .min_h_0();
+        // Only a transitioning subtree has variable-height rows.
+        let list = if let Some(m) = &self.files.motion {
+            let count = m.outgoing.as_ref().unwrap_or(&self.files.entries).len();
+            list.child(
+                col()
+                    .id("moving-files")
+                    .flex_1()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.files.scroll.0.borrow().base_handle)
+                    .children(self.file_rows(0..count, w, cx)),
+            )
+        } else {
+            list.child(
+                uniform_list(
+                    "files",
+                    self.files.entries.len(),
+                    cx.processor(|v, r, w, cx| v.file_rows(r, w, cx)),
+                )
+                .track_scroll(self.files.scroll.clone())
+                .flex_1()
+                .w_full(),
+            )
+        };
+        panel().h_full().child(header).child(list)
+    }
+    fn file_rows(&self, range: std::ops::Range<usize>, w: &Window, cx: &Cx) -> Vec<AnyElement> {
+        let mut rows = Vec::with_capacity(range.len());
         let motion = self.files.motion.as_ref();
         let tree = motion
             .and_then(|m| m.outgoing.as_ref())
             .unwrap_or(&self.files.entries);
         let fraction = motion.map_or(1., |m| m.fraction(Instant::now()));
         let mut child = 0;
-        for (i, (p, depth, folder)) in tree.iter().enumerate() {
+        for i in range {
+            let (p, depth, folder) = &tree[i];
             let visible = if let Some(m) = motion.filter(|m| m.affects(p, *depth)) {
                 let amount = m.visible(child, fraction);
                 child += 1;
@@ -66,6 +92,7 @@ impl Ide {
             };
             let item = list_item(("file", i), action, cx)
                 .h(px(29.))
+                .debug_selector(|| format!("file-{i}"))
                 .flex_none()
                 .mx(px(7.))
                 .pl(px(4. + *depth as f32 * 15.))
@@ -102,21 +129,20 @@ impl Ide {
                     file_icon(p)
                 })
                 .child(div().truncate().child(name(p)));
-            list = if visible < 1. {
-                list.child(
-                    col()
-                        .relative()
-                        .flex_none()
-                        .h(px(visible * 29.))
-                        .overflow_hidden()
-                        .opacity(visible)
-                        .child(item)
-                        .child(div().absolute().inset_0().occlude()),
-                )
+            rows.push(if visible < 1. {
+                col()
+                    .relative()
+                    .flex_none()
+                    .h(px(visible * 29.))
+                    .overflow_hidden()
+                    .opacity(visible)
+                    .child(item)
+                    .child(div().absolute().inset_0().occlude())
+                    .into_any_element()
             } else {
-                list.child(item)
-            }
+                item.into_any_element()
+            });
         }
-        panel().h_full().child(header).child(list)
+        rows
     }
 }

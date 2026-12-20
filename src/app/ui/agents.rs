@@ -45,71 +45,91 @@ impl Ide {
                     })
                     .child(label)
             }));
-        let mut list = col().id("chats").flex_1().px(px(7.)).overflow_y_scroll();
-        let mut count = 0;
-        for (i, chat) in self.sessions.chats.iter().enumerate() {
-            let id = &chat.info.id;
-            if self.settings.archived.contains(id) != self.sessions.show_archived {
-                continue;
-            }
-            count += 1;
-            let selected = self.sessions.last_agent.as_ref() == Some(id);
-            let live = chat.terminal.as_ref().is_some_and(|t| !t.read(cx).ended());
-            let menu = A::Pick(Picker::Session(id.clone()));
-            list = list.child(
-                click(
-                    ("chat", i),
-                    A::Sessions(SessionAction::Open(id.clone())),
-                    cx,
-                )
-                .group("chat")
-                .flex_none()
-                .h(px(32.))
-                .gap(px(8.))
-                .pl(px(9.))
-                .pr(px(4.))
-                .when(selected, |d| d.bg(tone(HOVER)))
-                .child(agent(chat.info.agent).when(live, |d| d.text_color(tone(SUCCESS))))
-                .when(self.settings.pins.contains(id), |d| {
-                    d.child(icon("star").size(px(12.)).text_color(tone(WARNING)))
+        let indices: Vec<_> = self
+            .sessions
+            .chats
+            .iter()
+            .enumerate()
+            .filter(|(_, chat)| {
+                self.settings.archived.contains(&chat.info.id) == self.sessions.show_archived
+            })
+            .map(|(i, _)| i)
+            .collect();
+        let list = col().flex_1().px(px(7.));
+        let list = if indices.is_empty() {
+            list.child(
+                dim(if self.sessions.show_archived {
+                    "No archived sessions"
+                } else {
+                    "No sessions yet"
                 })
-                .child(div().flex_1().truncate().child(self.title(id)))
-                .child(
-                    dim(utils::age(chat.info.time))
-                        .text_size(px(12.))
-                        .group_hover("chat", |d| d.invisible()),
-                )
-                .child(
-                    click(("options", i), menu.clone(), cx)
-                        .absolute()
-                        .right(px(1.))
-                        .h(px(22.))
-                        .w(px(24.))
-                        .justify_center()
-                        .invisible()
-                        .group_hover("chat", |d| d.visible())
-                        .child(icon("ellipsis")),
-                )
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |v, _, w, cx| v.pointer_action(menu.clone(), w, cx)),
-                ),
-            );
-        }
-        if count == 0 {
-            list = list.child(
-                div()
-                    .text_color(tone(MUTED))
-                    .child(if self.sessions.show_archived {
-                        "No archived sessions"
-                    } else {
-                        "No sessions yet"
-                    })
-                    .text_center()
-                    .mt(px(20.)),
+                .text_center()
+                .mt(px(20.)),
             )
-        }
+        } else {
+            list.child(
+                uniform_list(
+                    "chats",
+                    indices.len(),
+                    cx.processor(move |v, r: std::ops::Range<usize>, _, cx| {
+                        r.map(|j| v.chat_row(indices[j], cx)).collect::<Vec<_>>()
+                    }),
+                )
+                .flex_1()
+                .w_full(),
+            )
+        };
         panel().h_full().child(top).child(bar).child(list)
+    }
+    fn chat_row(&self, i: usize, cx: &Cx) -> Stateful<Div> {
+        let chat = &self.sessions.chats[i];
+        let id = &chat.info.id;
+        let title = self.settings.names.get(id).unwrap_or(&chat.info.title);
+        let selected = self.sessions.last_agent.as_ref() == Some(id);
+        let live = chat.terminal.as_ref().is_some_and(|t| !t.read(cx).ended());
+        let menu = A::Pick(Picker::Session(id.clone()));
+        click(
+            ("chat", i),
+            A::Sessions(SessionAction::Open(id.clone())),
+            cx,
+        )
+        .group("chat")
+        .debug_selector(|| format!("chat-{i}"))
+        .flex_none()
+        .h(px(32.))
+        .gap(px(8.))
+        .pl(px(9.))
+        .pr(px(4.))
+        .when(selected, |d| d.bg(tone(HOVER)))
+        .child(agent(chat.info.agent).when(live, |d| d.text_color(tone(SUCCESS))))
+        .when(self.settings.pins.contains(id), |d| {
+            d.child(icon("star").size(px(12.)).text_color(tone(WARNING)))
+        })
+        .child(div().flex_1().truncate().child(if title.is_empty() {
+            "New Session".into()
+        } else {
+            title.clone()
+        }))
+        .child(
+            dim(utils::age(chat.info.time))
+                .text_size(px(12.))
+                .group_hover("chat", |d| d.invisible()),
+        )
+        .child(
+            click(("options", i), menu.clone(), cx)
+                .absolute()
+                .right(px(1.))
+                .h(px(22.))
+                .w(px(24.))
+                .justify_center()
+                .invisible()
+                .group_hover("chat", |d| d.visible())
+                .child(icon("ellipsis")),
+        )
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |v, _, w, cx| v.pointer_action(menu.clone(), w, cx)),
+        )
     }
     pub(in crate::app::ui) fn session_page(&self, id: &str, cx: &Cx) -> Div {
         let top = strip()

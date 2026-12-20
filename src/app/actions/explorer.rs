@@ -35,7 +35,9 @@ impl IdeAction for ExplorerAction {
                 let root_closed = !ide.files.dirs.contains(&ide.root);
                 ide.files.dirs = HashSet::from([ide.root.clone()]);
                 ide.files.index = 0;
-                ide.files.scroll.scroll_to_item(0);
+                ide.files
+                    .scroll
+                    .scroll_to_item(0, gpui::ScrollStrategy::Center);
                 w.focus(&ide.files.focus);
                 ide.refresh_folders(root_closed.then(|| ide.root.clone()), root_closed, cx);
             }

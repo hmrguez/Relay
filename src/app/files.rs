@@ -1,7 +1,7 @@
 use super::*;
 pub(super) struct FileTree {
     pub(super) focus: FocusHandle,
-    pub(super) scroll: ScrollHandle,
+    pub(super) scroll: UniformListScrollHandle,
     pub(super) index: usize,
     pub(super) dirs: HashSet<PathBuf>,
     pub(super) entries: Vec<TreeEntry>,
@@ -12,7 +12,7 @@ impl FileTree {
     pub(super) fn new(cx: &App) -> Self {
         Self {
             focus: cx.focus_handle(),
-            scroll: ScrollHandle::new(),
+            scroll: Default::default(),
             index: 0,
             dirs: Default::default(),
             entries: vec![],
@@ -46,7 +46,9 @@ impl Ide {
             self.files.entries = project::tree(&self.root, &self.files.dirs);
             if let Some(i) = self.files.entries.iter().position(|(p, _, _)| p == path) {
                 self.files.index = i;
-                self.files.scroll.scroll_to_item(i);
+                self.files
+                    .scroll
+                    .scroll_to_item(i, gpui::ScrollStrategy::Center);
             }
         }
     }

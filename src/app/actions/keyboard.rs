@@ -168,7 +168,9 @@ impl Ide {
                 }
                 _ => return,
             }
-            self.files.scroll.scroll_to_item(self.files.index);
+            self.files
+                .scroll
+                .scroll_to_item(self.files.index, gpui::ScrollStrategy::Center);
             cx.notify()
         } else if self.picker.mode == Some(super::Picker::Runs) && m.platform && k == "enter" {
             if let Some((_, _, IdeCommand::Run(super::RunAction::Select(id)))) =
