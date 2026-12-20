@@ -649,7 +649,7 @@ impl Ide {
         }
     }
     fn focus_page(&self, w: &mut Window, cx: &App) {
-        w.focus(&self.page_handle(cx))
+        self.focus_area(self.zoom.unwrap_or(ui::layout::Area::Workspace), w, cx)
     }
     fn navigate(&mut self, back: bool, w: &mut Window, cx: &mut Cx) {
         let stack = if back {

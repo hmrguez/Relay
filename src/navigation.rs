@@ -42,7 +42,7 @@ impl Ide {
         self.status.clear();
         self.docs.dismiss(cx);
         self.vcs.menu = None;
-        if self.picker.take().is_some() {
+        if self.picker.take().is_some() && a != CommandId::Maximize {
             self.focus_page(w, cx)
         }
         use CommandId::*;
