@@ -231,6 +231,18 @@ fn code(field: &Field) -> Input {
         .font_family("JetBrains Mono")
 }
 impl Ide {
+    fn history_button(&mut self, back: bool, w: &mut Window, cx: &mut Cx) {
+        if self.options.open
+            || self.data.form.is_some()
+            || self.picker.is_some()
+            || self.vcs.menu.is_some()
+        {
+            return;
+        }
+        cx.stop_propagation();
+        self.act(if back { A::Back } else { A::Forward }, w, cx);
+    }
+
     fn pointer_action(&mut self, action: A, w: &mut Window, cx: &mut Cx) {
         let picker = matches!(action, A::Pick(_));
         self.act(action, w, cx);
@@ -1128,6 +1140,14 @@ impl Render for Ide {
             .whitespace_nowrap()
             .on_action(cx.listener(Self::menu))
             .capture_key_down(cx.listener(Self::keys))
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|v, _, w, cx| v.history_button(true, w, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|v, _, w, cx| v.history_button(false, w, cx)),
+            )
             .on_modifiers_changed(cx.listener(Self::modifiers))
             .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
                 if !e.dragging() {
