@@ -117,6 +117,7 @@ impl Ide {
         let add = A::Pick(Picker::Sources);
         let bucket = self.source().is_some_and(|s| s.kind == Kind::S3);
         let mut tools = strip()
+            .id(("data-strip", self.picker.is_some() as usize))
             .child(heading("Data"))
             .child(spacer())
             .child(tool("folder-open", "Connect SQLite", A::Connect, cx))

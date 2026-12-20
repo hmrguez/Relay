@@ -324,7 +324,20 @@ impl Ide {
             Picker::Name(id) => self.title(id),
             _ => String::new(),
         };
+        self.picker_anchor = None;
         self.filter.update(cx, |s, cx| {
+            s.set_placeholder(
+                match mode {
+                    Picker::Agents => "Choose agent…",
+                    Picker::Session(_) => "Session actions…",
+                    Picker::Sources => "Add data source…",
+                    Picker::GitRevision(_) => "Commit actions…",
+                    Picker::BranchActions(_) => "Branch actions…",
+                    _ => "",
+                },
+                w,
+                cx,
+            );
             s.set_value(init, w, cx);
             s.focus(w, cx)
         });

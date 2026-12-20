@@ -799,7 +799,11 @@ impl Ide {
                         .on_mouse_down(
                             MouseButton::Right,
                             cx.listener(move |v, _, w, cx| {
-                                v.act(A::Pick(Picker::BranchActions(branch.clone())), w, cx)
+                                v.pointer_action(
+                                    A::Pick(Picker::BranchActions(branch.clone())),
+                                    w,
+                                    cx,
+                                )
                             }),
                         ),
                     );
@@ -872,7 +876,7 @@ impl Ide {
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(move |v, _, w, cx| {
-                            v.act(A::Pick(Picker::GitRevision(hash.clone())), w, cx)
+                            v.pointer_action(A::Pick(Picker::GitRevision(hash.clone())), w, cx)
                         }),
                     )
                     .h(px(24.))

@@ -191,7 +191,7 @@ fn click(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
         .hover(|d| d.bg(tone(HOVER)))
         .on_click(cx.listener(move |v, _, w, cx| {
             cx.stop_propagation();
-            v.act(action.clone(), w, cx)
+            v.pointer_action(action.clone(), w, cx)
         }))
 }
 fn tool(n: &'static str, tip: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
@@ -231,6 +231,14 @@ fn code(field: &Field) -> Input {
         .font_family("JetBrains Mono")
 }
 impl Ide {
+    fn pointer_action(&mut self, action: A, w: &mut Window, cx: &mut Cx) {
+        let picker = matches!(action, A::Pick(_));
+        self.act(action, w, cx);
+        if picker {
+            self.picker_anchor = Some(w.mouse_position());
+        }
+    }
+
     fn toolbar(&self, cx: &Cx) -> Div {
         let title = name(&self.root);
         let drag = || {
@@ -499,6 +507,7 @@ impl Ide {
     }
     fn agent_panel(&self, cx: &Cx) -> Div {
         let top = strip()
+            .id(("sessions-strip", self.picker.is_some() as usize))
             .child(heading("Sessions"))
             .child(spacer())
             .child(tool(
@@ -581,7 +590,7 @@ impl Ide {
                     )
                     .on_mouse_down(
                         MouseButton::Right,
-                        cx.listener(move |v, _, w, cx| v.act(menu.clone(), w, cx)),
+                        cx.listener(move |v, _, w, cx| v.pointer_action(menu.clone(), w, cx)),
                     ),
             );
         }
@@ -744,6 +753,7 @@ impl Ide {
     }
     fn session_page(&self, id: &str, cx: &Cx) -> Div {
         let top = strip()
+            .id(("session-strip", self.picker.is_some() as usize))
             .child(agent(self.settings.agent))
             .child(div().truncate().flex_1().child(self.title(id)))
             .when(self.split && matches!(self.page, Page::File(_)), |d| {
@@ -978,28 +988,33 @@ impl Ide {
                 | Picker::GitRevision(_)
                 | Picker::BranchActions(_)
         );
+        let long = choices.len() > rows;
         let popup = col()
-            .w(px(if compact { 350. } else { 590. }))
+            .w(px(if compact { 284. } else { 590. }))
             .rounded(px(12.))
             .bg(tone(MENU))
             .border_1()
             .border_color(tone(EDGE))
             .shadow_lg()
             .overflow_hidden()
-            .child(
-                row()
-                    .px(px(13.))
-                    .h(px(40.))
-                    .child(heading(title))
-                    .child(spacer())
-                    .child(keycap("esc")),
-            )
+            .when(!compact, |d| {
+                d.child(
+                    row()
+                        .px(px(13.))
+                        .h(px(40.))
+                        .child(heading(title))
+                        .child(spacer())
+                        .child(keycap("esc")),
+                )
+            })
             .child(
                 row()
                     .px(px(12.))
                     .gap(px(8.))
                     .h(px(38.))
-                    .bg(tone(RAISED))
+                    .border_b_1()
+                    .border_color(tone(EDGE))
+                    .when(!compact, |d| d.bg(tone(RAISED)))
                     .child(icon("search"))
                     .child(
                         div().flex_1().child(
@@ -1033,9 +1048,16 @@ impl Ide {
                     .h(px(33.))
                     .flex_none()
                     .mx(px(5.))
+                    .when(long, |d| d.mr(px(13.)))
                     .gap(px(8.))
                     .px(px(10.))
                     .when(i == self.selected, |d| d.bg(tone(SELECTED)))
+                    .on_mouse_move(cx.listener(move |v, _, _, cx| {
+                        if v.selected != i {
+                            v.selected = i;
+                            cx.notify();
+                        }
+                    }))
                     .map(|d| match a {
                         A::Open(p, _) | A::Usage(p, _) => d.child(file_icon(&p)),
                         A::New(provider) => d.child(agent(provider)),
@@ -1064,18 +1086,32 @@ impl Ide {
                     .child(dim(hint).text_size(px(12.)).max_w(relative(0.48))),
             )
         }
-        backdrop().items_start().pt(px(70.)).child(appear(
-            cx,
-            "picker",
-            popup
-                .child(results)
-                .pb(px(6.))
-                .on_mouse_down_out(cx.listener(|v, _, w, cx| {
-                    v.picker = None;
-                    v.focus_page(w, cx);
-                    cx.notify()
-                })),
-        ))
+        let popup = popup
+            .child(col().relative().child(results).when(long, |d| {
+                use gpui_component::scroll::{Scrollbar, ScrollbarShow};
+                d.child(
+                    Scrollbar::vertical(&self.results_scroll).scrollbar_show(ScrollbarShow::Always),
+                )
+            }))
+            .pb(px(6.))
+            .on_mouse_down_out(cx.listener(|v, _, w, cx| {
+                v.picker = None;
+                v.focus_page(w, cx);
+                cx.notify()
+            }));
+        if compact && let Some(mut pos) = self.picker_anchor {
+            pos.y += px(14.);
+            return div().absolute().inset_0().occlude().child(
+                anchored()
+                    .position(pos)
+                    .snap_to_window_with_margin(px(8.))
+                    .child(appear(cx, "context-picker", popup)),
+            );
+        }
+        backdrop()
+            .items_start()
+            .pt(px(70.))
+            .child(appear(cx, "picker", popup))
     }
 }
 impl Render for Ide {
@@ -1110,7 +1146,11 @@ impl Render for Ide {
                     }
                 }),
             )
-            .child(self.toolbar(cx))
+            // Invalidate pending hover tooltips when an overlay takes the pointer.
+            .child(self.toolbar(cx).id((
+                "toolbar",
+                (self.picker.is_some() || self.options.open || self.data.form.is_some()) as usize,
+            )))
             .child(row().flex_1().min_h_0().px(px(7.)).child(center))
             .child(self.footer(cx))
             .when_some(self.data.form.as_ref(), |d, f| {
