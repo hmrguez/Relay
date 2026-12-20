@@ -66,7 +66,10 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
             "Sessions" => ("chat-0", "chat-499"),
             _ => ("result-0", "result-499"),
         };
-        assert!(cx.debug_bounds(first).is_some(), "{name}");
+        assert!(
+            cx.debug_bounds(first).expect(name).size.width > px(190.),
+            "{name} must span its list"
+        );
         assert!(cx.debug_bounds(last).is_none());
         if name == "Project" {
             cx.update(|_, cx| {

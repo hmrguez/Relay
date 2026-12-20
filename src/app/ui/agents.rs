@@ -85,6 +85,7 @@ impl Ide {
             cx,
         )
         .group("chat")
+        .w_full()
         .debug_selector(|| format!("chat-{i}"))
         .flex_none()
         .h(px(32.))

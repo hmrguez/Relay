@@ -27,6 +27,7 @@ impl Ide {
             ));
         let list = col()
             .py(px(8.))
+            .px(px(7.))
             .track_focus(&self.files.focus)
             .flex_1()
             .min_h_0();
@@ -94,7 +95,7 @@ impl Ide {
                 .h(px(29.))
                 .debug_selector(|| format!("file-{i}"))
                 .flex_none()
-                .mx(px(7.))
+                .w_full()
                 .pl(px(4. + *depth as f32 * 15.))
                 .gap(px(6.))
                 .text_color(tone(color))
