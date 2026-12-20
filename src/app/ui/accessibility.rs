@@ -39,12 +39,7 @@ impl Toolbar {
     }
     pub fn finish(self, ide: &Ide, cx: &Cx) -> impl IntoElement {
         let entity = cx.weak_entity();
-        let enabled = ide.ready
-            && ide.picker.mode.is_none()
-            && ide.dialog.is_none()
-            && ide.data.form.is_none()
-            && !ide.options.open
-            && ide.vcs.menu.is_none();
+        let enabled = ide.ready && !ide.overlay_active();
         canvas(
             |_, _, _| (),
             move |_, _, w, cx| {

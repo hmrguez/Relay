@@ -219,6 +219,12 @@ pub(super) fn compact_tab(
         .border_color(tone(LINE))
         .child(label)
 }
-pub(super) fn full_label(d: Stateful<Div>, label: String) -> Stateful<Div> {
-    d.tooltip(move |w, cx| Tooltip::new(label.clone()).build(w, cx))
+impl Ide {
+    // Removing the builder also clears GPUI's pending tooltip when a keyboard
+    // shortcut opens a picker under a stationary pointer.
+    pub(super) fn full_label(&self, d: Stateful<Div>, label: String) -> Stateful<Div> {
+        d.when(!self.overlay_active(), |d| {
+            d.tooltip(move |w, cx| Tooltip::new(label.clone()).build(w, cx))
+        })
+    }
 }

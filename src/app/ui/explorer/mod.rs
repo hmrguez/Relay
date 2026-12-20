@@ -135,7 +135,7 @@ impl Ide {
                 })
                 .pr(px(6.))
                 .child(fitted(name(p), true))
-                .map(|d| full_label(d, p.display().to_string()));
+                .map(|d| self.full_label(d, p.display().to_string()));
             rows.push(if visible < 1. {
                 col()
                     .relative()

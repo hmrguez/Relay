@@ -33,13 +33,15 @@ use palette::{Token, Token::*, tone};
 pub(super) use version::branches;
 use widgets::*;
 impl Ide {
-    fn history_button(&mut self, back: bool, w: &mut Window, cx: &mut Cx) {
-        if self.dialog.is_some()
+    fn overlay_active(&self) -> bool {
+        self.dialog.is_some()
             || self.options.open
             || self.data.form.is_some()
             || self.picker.mode.is_some()
             || self.vcs.menu.is_some()
-        {
+    }
+    fn history_button(&mut self, back: bool, w: &mut Window, cx: &mut Cx) {
+        if self.overlay_active() {
             return;
         }
         cx.stop_propagation();
@@ -111,13 +113,11 @@ impl Render for Ide {
                 }),
             )
             // Invalidate pending hover tooltips when an overlay takes the pointer.
-            .child(self.toolbar(w, cx).track_focus(&self.toolbar_focus).id((
-                "toolbar",
-                (self.picker.mode.is_some()
-                    || self.options.open
-                    || self.data.form.is_some()
-                    || self.dialog.is_some()) as usize,
-            )))
+            .child(
+                self.toolbar(w, cx)
+                    .track_focus(&self.toolbar_focus)
+                    .id(("toolbar", self.overlay_active() as usize)),
+            )
             .child(row().flex_1().min_h_0().px(px(7.)).pb(px(7.)).child(center))
             .when(
                 self.ready && !self.status.is_empty() && self.picker.mode.is_none(),

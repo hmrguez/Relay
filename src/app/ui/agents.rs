@@ -102,7 +102,7 @@ impl Ide {
             d.child(icon("star").size(px(12.)).text_color(tone(WARNING)))
         })
         .child(fitted(title.clone(), false))
-        .map(|d| full_label(d, title))
+        .map(|d| self.full_label(d, title))
         .child(
             dim(utils::age(chat.info.time))
                 .text_size(px(12.))

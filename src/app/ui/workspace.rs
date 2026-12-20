@@ -29,7 +29,7 @@ impl Ide {
                             })
                         .min(360.)))
                         .child(fitted(name(p), true))
-                        .map(|d| full_label(d, p.display().to_string()))
+                        .map(|d| self.full_label(d, p.display().to_string()))
                         .when(self.editor.buffers.get(p).is_some_and(|b| b.dirty()), |d| {
                             d.child(div().rounded_full().size(px(6.)).bg(tone(LINK)))
                         })

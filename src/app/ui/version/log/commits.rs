@@ -173,7 +173,7 @@ impl Ide {
                                 .child(fitted(r.date.clone(), false)),
                         )
                     })
-                    .tooltip(move |w, cx| Tooltip::new(msg.clone()).build(w, cx)),
+                    .map(|d| self.full_label(d, msg)),
             );
         }
         if g.log.len() >= f.limit.max(500) {

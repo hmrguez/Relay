@@ -42,7 +42,7 @@ impl Ide {
                     })
                     .child(file_icon(p))
                     .child(fitted(name(p), true).text_color(tone(color(&c.code))))
-                    .map(|d| full_label(d, c.path.clone())),
+                    .map(|d| self.full_label(d, c.path.clone())),
                 );
             }
             details = details

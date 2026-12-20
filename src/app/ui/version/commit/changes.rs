@@ -92,7 +92,7 @@ impl Ide {
                     )
                     .child(file_icon(p))
                     .child(file_label(p).text_color(tone(color(&c.code))))
-                    .map(|d| full_label(d, c.path.clone()))
+                    .map(|d| self.full_label(d, c.path.clone()))
                     .child(
                         click(("stage", i), A::Git(GitAction::Execute(op)), cx)
                             .flex_none()

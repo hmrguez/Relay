@@ -74,7 +74,7 @@ impl Ide {
                             .text_color(tone(if self.branch == *b { WARNING } else { LINK })),
                     )
                     .child(fitted(b.clone(), true))
-                    .map(|d| full_label(d, b.clone()))
+                    .map(|d| self.full_label(d, b.clone()))
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(move |v, _, w, cx| {
