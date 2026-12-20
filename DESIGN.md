@@ -111,7 +111,7 @@ Use a near-black frame, charcoal working surfaces and slightly raised menus in G
 
 The tokens above describe Graphite. In `src/palette.rs`, the same roles support Dusk, Grove, Paper and personal overrides. Token names map to Rust identifiers by uppercasing and replacing hyphens with underscores.
 
-- **Indigo** marks primary actions and hovered dividers. Lighter periwinkle marks links and focus.
+- **Indigo** marks primary actions. Lighter periwinkle marks links and focus.
 - **Graphite** separates the frame, panels, controls and menus. Use muted text for supporting detail and ink for working labels.
 - **Mint, amber and coral** signal success, warnings and errors. Git uses separate green, red and blue backgrounds under syntax highlighting.
 
@@ -119,7 +119,7 @@ The tokens above describe Graphite. In `src/palette.rs`, the same roles support 
 
 ## Typography
 
-Use the macOS system face at 13 points for controls and semibold pane headings. Set shortcut hints and secondary labels at 12. Give the project name and settings titles more room (20 and 23 points). JetBrains Mono at 13 points aligns source and diff rows on a 22-point rhythm and terminal rows on an 18-point rhythm.
+Use the macOS system face at 13 points for controls and semibold pane headings. Set shortcut hints and secondary labels at 12. Give the project name and settings titles more room (20 and 23 points). JetBrains Mono at 13 points aligns source and diff rows on a 22-point rhythm and terminal rows on an 18-point rhythm. Menlo and Monaco are optional code faces. Use 14-point type and 22-point leading for documentation.
 
 ## Layout
 
@@ -129,7 +129,7 @@ Start the sessions pane at 268 points and the data pane at 295. Keep tool header
 
 ## Elevation & Depth
 
-Keep panes flat with single-point dividers. Use the stronger control border and GPUI’s large shadow for floating menus and dialogs. A modal backdrop uses the scrim at 54% opacity. Panes and pickers rise 6 points while fading in over 155 ms. The Git menu fades in over 115 ms. Reduce Motion makes both entrances effectively immediate.
+Keep panes flat with single-point dividers. Use the stronger control border and GPUI’s large shadow for floating menus and dialogs. A modal backdrop uses the scrim at 54% opacity. Panes and pickers rise 6 points while fading in over 155 ms. The Git menu fades in over 115 ms. Closing panels slide behind a shrinking clip for 145 ms. Project folders rotate the chevron and reveal or hide descendants over 150 ms. Reduce Motion skips these transitions and the entrances.
 
 ## Shapes
 
@@ -137,11 +137,11 @@ Clip panel contents to 12-point corners. Use smaller curves for controls (7 poin
 
 ## Components
 
-- **Toolbar and buttons.** Show the action and available shortcut on hover. Use raised, bordered buttons for routine commands and an accent fill for Save changes.
-- **Navigation.** Indent the project tree 15 points per level. Use the hover fill for the open file and the selected fill for the keyboard cursor.
+- **Toolbar and buttons.** Number the central tools from left to right with ⌘1 through ⌘8. Show the action and available shortcut on hover. Outline focused controls with the link color. Use raised, bordered buttons for routine commands and an accent fill for Save changes.
+- **Navigation.** Indent the project tree 15 points per level. Fit custom file glyphs in 16-point slots and use the same colors in search, Git and object lists. Use the hover fill for the open file and the selected fill for the keyboard cursor.
 - **Search.** Give Git filters an outlined field. In a picker, integrate the field into the top row. Anchor compact menus to the triggering control.
 - **Settings.** Pair a searchable side index with grouped rows and right-aligned values. Preview color changes before saving.
-- **Dividers.** Highlight on hover, track the pointer immediately during resize and restore the default size on double-click.
+- **Dividers.** Keep the gap clear and show a resize cursor. Track the pointer immediately during resize and restore the default size on double-click.
 
 ## Do's and Don'ts
 

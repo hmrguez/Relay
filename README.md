@@ -5,10 +5,10 @@ Relay is a native macOS IDE for prompting coding agents and reviewing their chan
 ## First session
 
 1. Open `dist/Relay.app` and press **⌘O** to select a project. Relay remembers your last folder and recent files. If macOS holds the window at “Opening…”, use **⌘O** and select that folder again.
-2. Relay opens Agent Sessions with **New session** and **Review changes** when there is no recent file. Otherwise it restores the latest available file. Use **⌘1** for the project tree or **⇧⌘O** to search by path.
+2. Relay opens Agent Sessions with **New session** and **Review changes** when there is no recent file. Otherwise it restores the latest available file. Use **⌘2** for the project tree or **⇧⌘O** to search by path.
 3. Press **⌥⇧Return** and select Codex or Claude Code. The terminal starts in the project directory with your existing CLI configuration. Complete any sign-in or trust prompt there.
 4. Press **⌘\\** to put the last editor and session side by side. Use the **+** button in the session header to paste the current file path and line into the prompt. Review it before pressing Return.
-5. Press **⌘2** to switch sessions. Right-click a session to rename, pin, archive, or stop its terminal. Use **Archived** for older sessions. Green icons indicate a running process.
+5. Press **⌘1** to switch sessions. Right-click a session to rename, pin, archive, or stop its terminal. Use **Archived** for older sessions. Green icons indicate a running process.
 6. **Review changes** (⇧⌘R) opens the Commit tool window and the first changed file. Click another file to compare it with HEAD, including untracked files. Changes belong to the shared working directory. Every running session uses the same checkout.
 
 ## Keyboard navigation
@@ -16,11 +16,16 @@ Relay is a native macOS IDE for prompting coding agents and reviewing their chan
 | Shortcut | Action |
 | --- | --- |
 | ⌘, | Settings |
-| ⌘1 / ⌘2 / ⌘3 | Toggle Project, Agent Sessions or Data |
+| ⌘1 / ⌘2 / ⌘3 | Agent Sessions, Project, Commit |
+| ⌘4 / ⌘5 | Review changes, split editor and session |
+| ⌘6 / ⌘7 / ⌘8 | Git Log, Terminal, Database |
+| F6 / ⇧F6 | Focus the next or previous pane |
+| Tab / ⇧Tab | Move between controls in either direction |
 | ⇧⌘R | Review changes |
 | Double Shift, ⇧⌘O or ⌘P | Search files by path |
 | ⌘E | Recent files |
 | ⌘F / ⇧⌘F | Find in the editor or across files |
+| ⌘I | Show documentation at the caret or pin an open tooltip |
 | ⌘B or ⌘-click | Go to definition |
 | ⌥F7 | Find usages |
 | ⌘L | Go to a line or line and column, such as `42:8` |
@@ -37,21 +42,25 @@ Relay is a native macOS IDE for prompting coding agents and reviewing their chan
 | ⌃Return | Add a data source while Database is open |
 | ⌘Return | Commit checked files from the message field or run the SQL console |
 
-Use arrows and Return in the Project tree and search results. Escape returns focus to the editor. Hover over toolbar icons for their names and current shortcuts.
+The eight central tools follow toolbar order. Hover for names and shortcuts. Change the numbered keys and alternate bindings separately in **Settings → Shortcuts**. Mouse buttons 4 and 5 also navigate back and forward.
+
+Use arrows and Return in the Project tree and search results. Left collapses a folder or selects the parent. Right expands a folder or selects its first child. In a diff, scroll with the arrow keys, Page Up, Page Down, Home and End. Escape returns from the diff.
+
+Use Tab and Shift-Tab within Settings, then Return or Space to activate a focused button. Adjust focused color sliders with the arrow keys. Use F6 to leave the editor or terminal, where Tab stays available for indentation and completion.
 
 ## Layout and settings
 
-Drag a gap between panels to resize them. Double-click the divider to restore its default. Relay saves pane dimensions per project, including SQL results, Git sections and the agent split. When space gets tight, the agent moves below the file or diff.
+When the resize cursor appears, drag the gap between panels. Double-click the divider to restore its default. Relay saves pane dimensions per project, including SQL results, Git sections and the agent split. When space gets tight, the agent moves below the file or diff.
 
 Open **Settings** with **⌘,** or the gear in the toolbar. Search by option, command or color name. **⌘Return** saves your preferences across projects. Cancel or Escape discards the preview.
 
 - **General** controls the startup shell, Double Shift and reduced motion. The shell opens on demand by default.
-- **Appearance** offers Graphite, Dusk, Grove and Paper. Choosing a preset clears custom colors in the draft. Select a color to edit its hex value or move the hue, saturation and lightness sliders. The code preview reflects changes as you edit. Click a suggested hue to apply it or Reset to restore that color. Terminal settings cover the foreground, background and 16 ANSI colors. Programs can still request explicit RGB or extended terminal colors.
+- **Appearance** offers Graphite, Dusk, Grove and Paper. Switch the code font between JetBrains Mono (default), Menlo and Monaco above the live preview. Relay uses installed fonts. The File icons section previews the custom glyphs and their shared colors. Choosing a preset clears custom colors in the draft. Select a color to edit its hex value or move the hue, saturation and lightness sliders. The code preview reflects changes as you edit. Click a suggested hue to apply it or Reset to restore that color. Terminal settings cover the foreground, background and 16 ANSI colors. Programs can still request explicit RGB or extended terminal colors.
 - **Shortcuts** lets you select a command and press a new combination. Delete clears the binding and Escape stops recording. Duplicate combinations are flagged, except for the context-specific SQL and commit actions. Common text editing combinations are reserved. Use the undo icon for a single binding or **Reset all** for the default keymap.
 
 ## Editing and language services
 
-The editor uses Tree-sitter for coloring. The bundled TypeScript language server supplies completions, hover information, inline diagnostics, definitions, and references for JavaScript, TypeScript, JSX, and TSX. Install the project's own packages to resolve local imports. Relay needs Node.js 20 or newer on the Mac.
+The editor uses Tree-sitter for coloring. The bundled TypeScript language server supplies completions, hover information, inline diagnostics, definitions, and references for JavaScript, TypeScript, JSX, and TSX. Hover over a symbol or use **⌘I** to see its signature and JSDoc. While pinned, scroll with the arrow or page keys and dismiss with Escape or **⌘I**. Install the project's own packages to resolve local imports. Relay needs Node.js 20 or newer on the Mac.
 
 Save with **⌘S**. Relay also saves changed buffers before creating a session, switching projects, closing an editor, or quitting normally. It reloads clean files after external edits. If the file changed on disk while your buffer was dirty, Relay offers to copy your draft or reload the file. The editor accepts UTF-8 files up to 5 MB. File search respects ignore rules and indexes up to 100,000 files. Content search returns up to 100 matching lines and skips files over 2 MB.
 
@@ -71,7 +80,7 @@ Checkboxes select whole files. The plus or minus control on hover stages or unst
 
 ## Database
 
-Press **⌘3** or click the cylinder in the toolbar, then click **+** in Data. Data sources are saved per project. Removing a connection leaves the underlying data in place.
+Press **⌘8** or click the cylinder in the toolbar, then click **+** in Data. Data sources are saved per project. Removing a connection leaves the underlying data in place.
 
 ### PostgreSQL
 
@@ -85,7 +94,7 @@ Requires AWS CLI v2. Enter a bucket, region, optional prefix (include the traili
 
 ### SQLite
 
-Open Data with **⌘3**. Open an existing SQLite file or create one. Click a table or view to preview 200 rows. Run one SQL statement at a time. Connections start read-only. Click **Read-only** to explicitly enable writes. Successful writes commit immediately. A result grid shows at most 500 rows, with 2,048 characters per text cell. Click a row to copy its displayed cells as tab-separated text. Disconnecting leaves the database file in place.
+Open Data with **⌘8**. Open an existing SQLite file or create one. Click a table or view to preview 200 rows. Run one SQL statement at a time. Connections start read-only. Click **Read-only** to explicitly enable writes. Successful writes commit immediately. A result grid shows at most 500 rows, with 2,048 characters per text cell. Click a row to copy its displayed cells as tab-separated text. Disconnecting leaves the database file in place.
 
 ## Development
 

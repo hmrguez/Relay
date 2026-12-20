@@ -369,9 +369,19 @@
         "purpose": "Fade from 35% in place."
       },
       {
+        "name": "panel-exit",
+        "value": "145ms smoothstep",
+        "purpose": "Clip and fade the outgoing pane while returning focus immediately."
+      },
+      {
+        "name": "project-folder",
+        "value": "150ms smoothstep",
+        "purpose": "Rotate the chevron and reveal or hide descendants."
+      },
+      {
         "name": "reduce-motion",
         "value": "1ns",
-        "purpose": "Skip entrance motion."
+        "purpose": "Skip entrance, exit and folder motion."
       }
     ],
     "breakpoints": [
