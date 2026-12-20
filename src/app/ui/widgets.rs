@@ -182,6 +182,9 @@ pub(super) fn button(id: &'static str, label: &'static str, a: A, cx: &Cx) -> St
         .border_color(tone(EDGE))
         .child(label)
 }
+pub(super) fn editor_inset(d: Div) -> Div {
+    d.pt(px(8.)).pl(px(4.))
+}
 pub(super) fn code(field: &Field, cx: &App) -> Input {
     Input::new(field)
         .appearance(false)

@@ -47,7 +47,7 @@ pub fn query(path: &Path, sql: &str, write: bool) -> Result<Grid> {
     if columns.is_empty() {
         let n = stmt.execute([])?;
         return Ok(Grid {
-            message: format!("{n} rows affected"),
+            message: row_count(n, true),
             ..Default::default()
         });
     }
@@ -71,13 +71,20 @@ pub fn query(path: &Path, sql: &str, write: bool) -> Result<Grid> {
     }
     Ok(Grid {
         columns,
-        message: format!(
-            "{} rows{}",
-            rows.len(),
-            if rows.len() == 500 { " (limit)" } else { "" }
-        ),
+        message: row_count(rows.len(), false),
         rows,
     })
+}
+pub(crate) fn row_count(n: usize, affected: bool) -> String {
+    let unit = if n == 1 { "row" } else { "rows" };
+    let suffix = if affected {
+        " affected"
+    } else if n == 500 {
+        " (limit)"
+    } else {
+        ""
+    };
+    format!("{n} {unit}{suffix}")
 }
 #[cfg(test)]
 mod tests {
@@ -94,7 +101,14 @@ mod tests {
         assert_eq!(tables(&p).unwrap(), ["fruit"]);
         let insert = "INSERT INTO fruit VALUES ('lime')";
         assert!(query(&p, insert, false).is_err());
-        query(&p, insert, true).unwrap();
+        assert_eq!(query(&p, insert, true).unwrap().message, "1 row affected");
+        assert_eq!(
+            query(&p, &preview("fruit"), false).unwrap().message,
+            "1 row"
+        );
+        assert_eq!(row_count(0, false), "0 rows");
+        assert_eq!(row_count(500, false), "500 rows (limit)");
+        assert_eq!(row_count(500, true), "500 rows affected");
         assert_eq!(
             query(&p, &preview("fruit"), false).unwrap().rows[0][0],
             "lime"

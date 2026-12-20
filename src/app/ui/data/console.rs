@@ -19,7 +19,7 @@ impl Ide {
                     .map(|s| s.chars().take(40).count())
                     .max()
                     .unwrap_or_default();
-                (longest.max(name.chars().count()) as f32 * 7.8 + 24.).clamp(54., 320.)
+                (longest.max(name.chars().count()) as f32 * 7.8 + 28.).clamp(54., 320.)
             })
             .collect();
         let width = widths.iter().sum::<f32>();
@@ -28,7 +28,7 @@ impl Ide {
                 .w(px(widths.get(i).copied().unwrap_or(100.)))
                 .flex_none()
                 .truncate()
-                .px(px(10.))
+                .px(px(12.))
                 .border_r_1()
                 .border_color(tone(LINE))
                 .child(text)
@@ -60,16 +60,25 @@ impl Ide {
         } else if self.console.grid.message.is_empty() {
             table = table.child(
                 row()
-                    .p(px(16.))
+                    .p(px(12.))
+                    .items_start()
+                    .w_full()
                     .gap(px(7.))
                     .child(icon("frame"))
-                    .child(dim("Run a query or select a table to preview rows.")),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .whitespace_normal()
+                            .text_color(tone(MUTED))
+                            .child("Run a query or select a table to preview rows."),
+                    ),
             );
         } else {
             table = table.child(
                 div()
                     .whitespace_normal()
-                    .p(px(14.))
+                    .p(px(12.))
                     .text_color(tone(MUTED))
                     .child(self.console.grid.message.clone()),
             );
@@ -91,7 +100,7 @@ impl Ide {
                                 .flex_none()
                                 .w(px(width))
                                 .min_w_full()
-                                .when(i % 2 == 0, |d| d.bg(tone(RAISED)))
+                                .when(i % 2 == 1, |d| d.bg(tone(RAISED)))
                                 .hover(|d| d.bg(tone(SELECTED)))
                                 .children(values.iter().cloned().enumerate().map(&cell))
                                 .on_click(cx.listener(move |v, _, _, cx| {
@@ -115,7 +124,7 @@ impl Ide {
             .flex_1()
             .child(
                 row()
-                    .px(px(10.))
+                    .px(px(12.))
                     .gap(px(8.))
                     .h(px(42.))
                     .flex_none()
@@ -151,7 +160,7 @@ impl Ide {
             .child(
                 div()
                     .h(px(h))
-                    .pt(px(6.))
+                    .map(editor_inset)
                     .flex_none()
                     .bg(tone(EDITOR))
                     .child(code(&self.console.sql, cx)),

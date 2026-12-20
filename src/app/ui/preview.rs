@@ -32,8 +32,7 @@ impl Ide {
             }
             Some(Preview::Image(picture, _) | Preview::Svg(picture)) => body.child(picture.clone()),
             None => body
-                .pt(px(8.))
-                .pl(px(4.))
+                .map(editor_inset)
                 .child(code(&self.editor.buffers[path].input, cx).text_color(tone(CODE)))
                 .on_scroll_wheel(cx.listener(|v, _, _, cx| {
                     v.editor.docs.dismiss(cx);

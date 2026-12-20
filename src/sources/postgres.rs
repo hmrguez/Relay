@@ -50,7 +50,7 @@ impl Source {
             bail!("{}", String::from_utf8_lossy(&out.stderr).trim())
         }
         let mut csv = csv::Reader::from_reader(&out.stdout[..]);
-        let columns = csv
+        let mut columns = csv
             .headers()?
             .iter()
             .map(str::to_string)
@@ -65,13 +65,21 @@ impl Source {
             );
         }
         let message = if rows.is_empty() {
-            String::from_utf8_lossy(&out.stdout).trim().to_owned()
+            let status = String::from_utf8_lossy(&out.stdout);
+            let status = status.trim();
+            let parts = status.split_whitespace().collect::<Vec<_>>();
+            let affected = match parts.as_slice() {
+                ["UPDATE" | "DELETE" | "MERGE", n] | ["INSERT", "0", n] => n.parse().ok(),
+                _ => None,
+            };
+            if let Some(n) = affected {
+                columns.clear();
+                crate::database::row_count(n, true)
+            } else {
+                status.to_owned()
+            }
         } else {
-            format!(
-                "{} rows{}",
-                rows.len(),
-                if rows.len() == 500 { " (limit)" } else { "" }
-            )
+            crate::database::row_count(rows.len(), false)
         };
         Ok(Grid {
             columns,

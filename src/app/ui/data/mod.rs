@@ -125,15 +125,11 @@ impl Ide {
                         .child(icon("settings"))
                         .tooltip(|w, cx| Tooltip::new("Data Source Properties").build(w, cx)),
                     )
-                    .child(
-                        click(("forget-source", i), A::Data(SourceAction::Forget(i)), cx)
-                            .child(icon("close"))
-                            .invisible()
-                            .group_hover("source", |d| d.visible())
-                            .tooltip(|w, cx| {
-                                Tooltip::new("Remove connection from Relay").build(w, cx)
-                            }),
-                    ),
+                    .child(remove_connection(
+                        ("forget-source", i),
+                        A::Data(SourceAction::Forget(i)),
+                        cx,
+                    )),
             );
             if !active {
                 continue;
@@ -148,6 +144,7 @@ impl Ide {
             let active = self.console.db.as_ref() == Some(p);
             list = list.child(
                 click(("db", i), A::Sql(DatabaseAction::Open(p.clone())), cx)
+                    .group("source")
                     .h(px(29.))
                     .flex_none()
                     .gap(px(7.))
@@ -157,15 +154,12 @@ impl Ide {
                         "chevron-right"
                     }))
                     .child(icon("db"))
-                    .child(div().truncate().flex_1().child(name(p)))
-                    .child(
-                        click(
-                            ("forget-db", i),
-                            A::Sql(DatabaseAction::Forget(p.clone())),
-                            cx,
-                        )
-                        .child(icon("close")),
-                    ),
+                    .child(fitted(name(p), true))
+                    .child(remove_connection(
+                        ("forget-db", i),
+                        A::Sql(DatabaseAction::Forget(p.clone())),
+                        cx,
+                    )),
             );
             if active {
                 for (j, t) in self.console.tables.iter().enumerate() {
@@ -183,4 +177,15 @@ impl Ide {
         }
         panel.child(list)
     }
+}
+
+fn remove_connection(id: (&'static str, usize), a: A, cx: &Cx) -> Stateful<Div> {
+    click(id, a, cx)
+        .size(px(22.))
+        .flex_none()
+        .justify_center()
+        .child(icon("close").size(px(13.)))
+        .invisible()
+        .group_hover("source", |d| d.visible())
+        .tooltip(|w, cx| Tooltip::new("Remove connection from Relay").build(w, cx))
 }
