@@ -1,6 +1,9 @@
 use super::*;
 use serde::{Deserialize, Serialize};
-use std::cell::RefCell;
+use std::sync::{
+    LazyLock,
+    atomic::{AtomicU32, Ordering},
+};
 
 pub const PRESETS: [&str; 4] = ["Graphite", "Dusk", "Grove", "Paper"];
 
@@ -138,11 +141,12 @@ pub struct Palette {
     pub overrides: HashMap<String, u32>,
 }
 
-// GPUI paints on its main thread. Resolve overrides once on a theme change,
-// including for callbacks such as tooltips and virtual Git rows.
-thread_local! {static ACTIVE:RefCell<[u32;ALL.len()]>=RefCell::new(std::array::from_fn(|i|ALL[i].base(0)));}
+// One resolved palette for the app. Terminal reader threads also need the
+// current foreground and background when a program asks for them via OSC.
+static ACTIVE: LazyLock<[AtomicU32; ALL.len()]> =
+    LazyLock::new(|| std::array::from_fn(|i| AtomicU32::new(ALL[i].base(0))));
 pub fn value(key: Token) -> u32 {
-    ACTIVE.with_borrow(|p| p[key as usize])
+    ACTIVE[key as usize].load(Ordering::Relaxed)
 }
 pub fn tone(key: Token) -> Rgba {
     rgb(value(key))
@@ -186,7 +190,9 @@ impl Palette {
         }
     }
     pub fn apply(&self, cx: &mut App) {
-        ACTIVE.with_borrow_mut(|p| *p = std::array::from_fn(|i| self.get(ALL[i])));
+        for &key in ALL {
+            ACTIVE[key as usize].store(self.get(key), Ordering::Relaxed)
+        }
         Theme::change(
             if Hsla::from(tone(BG)).l > 0.5 {
                 ThemeMode::Light

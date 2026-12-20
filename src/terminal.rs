@@ -46,15 +46,15 @@ impl vt100::Callbacks for Replies {
     }
     fn unhandled_osc(&mut self, _: &mut Screen, p: &[&[u8]]) {
         if p.get(1) == Some(&b"?".as_slice()) {
-            match p[0] {
-                b"11" => {
-                    let _ = self.0.send("\x1b]11;rgb:1919/1a1a/1c1c\x1b\\".into());
-                }
-                b"10" => {
-                    let _ = self.0.send("\x1b]10;rgb:bcbc/bebe/c4c4\x1b\\".into());
-                }
-                _ => {}
-            }
+            let (code, key) = match p[0] {
+                b"11" => (11, Token::TERM_BG),
+                b"10" => (10, Token::TERM_FG),
+                _ => return,
+            };
+            let [_, r, g, b] = palette::value(key).to_be_bytes();
+            let _ = self.0.send(format!(
+                "\x1b]{code};rgb:{r:02x}{r:02x}/{g:02x}{g:02x}/{b:02x}{b:02x}\x1b\\"
+            ));
         }
     }
 }
@@ -73,6 +73,19 @@ impl Drop for Process {
             let _ = self.killer.kill();
         }
     }
+}
+// vt100 truncates rows from the bottom when the viewport shrinks. Scroll the
+// prompt into the retained region first. Use a separate decoder so a partial
+// escape sequence or UTF-8 character from the PTY can still finish normally.
+fn fit_screen(screen: &mut Screen, rows: u16, cols: u16) {
+    let (row, _) = screen.cursor_position();
+    if row >= rows && !screen.alternate_screen() {
+        let mut scroll = Parser::new(1, 1, 0);
+        std::mem::swap(scroll.screen_mut(), screen);
+        scroll.process(format!("\x1b[{}S", row - rows + 1).as_bytes());
+        std::mem::swap(scroll.screen_mut(), screen);
+    }
+    screen.set_size(rows, cols);
 }
 impl Process {
     fn start(root: &Path, program: &str, args: &[String]) -> anyhow::Result<Self> {
@@ -139,7 +152,7 @@ impl Process {
     fn resize(&self, rows: u16, cols: u16) {
         let mut parser = self.parser.lock().unwrap();
         if parser.screen().size() != (rows, cols) {
-            parser.screen_mut().set_size(rows, cols);
+            fit_screen(parser.screen_mut(), rows, cols);
             let _ = self.pty.resize(PtySize {
                 rows,
                 cols,
@@ -443,6 +456,16 @@ impl Render for Terminal {
 #[cfg(test)]
 mod tests {
     use super::{Duration, Ordering, Path, Process, thread};
+    #[test]
+    fn shrinking_keeps_prompt_and_scrollback() {
+        let mut p = vt100::Parser::new(8, 50, 100);
+        p.process(b"first\r\nsecond\r\nthird\r\nfourth\r\n> next");
+        super::fit_screen(p.screen_mut(), 3, 50);
+        assert!(p.screen().contents().ends_with("> next"));
+        assert_eq!(p.screen().cursor_position(), (2, 6));
+        p.screen_mut().set_scrollback(2);
+        assert!(p.screen().contents().starts_with("first"));
+    }
     #[test]
     fn interactive_shell() {
         let proc = Process::start(Path::new("/private/tmp"), "/bin/sh", &[]).unwrap();
