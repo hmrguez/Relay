@@ -6,7 +6,6 @@ use std::{
     fs,
     io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
-    process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
 use uuid::Uuid;
@@ -217,16 +216,6 @@ pub fn sessions(root: &Path) -> Vec<Session> {
     list
 }
 
-pub fn git(root: &Path, args: &[&str]) -> String {
-    Command::new("git")
-        .args(args)
-        .current_dir(root)
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim_end().to_owned())
-        .unwrap_or_default()
-}
 pub fn auto_reveal(root: &Path, file: &Path) -> bool {
     file.strip_prefix(root).is_ok_and(|relative| {
         !relative.ancestors().skip(1).any(|p| {

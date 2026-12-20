@@ -1,6 +1,7 @@
 pub(crate) mod appearance;
 pub(crate) mod layout;
 use layout::{Pane, divider, extent};
+pub(crate) mod branches;
 mod data;
 pub(crate) mod docs;
 mod file_icons;
@@ -247,7 +248,7 @@ impl Ide {
     fn pointer_action(&mut self, action: A, w: &mut Window, cx: &mut Cx) {
         let picker = matches!(action, A::Pick(_));
         self.act(action, w, cx);
-        if picker {
+        if picker && !(self.picker == Some(Picker::Branches) && w.mouse_position().y < px(46.)) {
             self.picker_anchor = Some(w.mouse_position());
         }
     }
@@ -298,6 +299,19 @@ impl Ide {
                     .when(!self.branch.is_empty(), |d| {
                         d.child(icon("chevron-right").size(px(12.))).child(
                             click("branch", A::Pick(Picker::Branches), cx)
+                                .relative()
+                                .child({
+                                    let cell = self.branches.anchor.clone();
+                                    canvas(
+                                        move |bounds, _, _| cell.set(bounds.bottom_left()),
+                                        |_, _, _, _| {},
+                                    )
+                                    .absolute()
+                                    .inset_0()
+                                })
+                                .when(self.picker == Some(Picker::Branches), |d| {
+                                    d.bg(tone(SELECTED))
+                                })
                                 .h(px(30.))
                                 .gap(px(6.))
                                 .px(px(7.))
@@ -970,11 +984,13 @@ impl Ide {
             Picker::Name(_) => "Rename Session",
             Picker::Actions => "Find Action",
             Picker::Session(_) => "Manage Session",
-            Picker::Branches => "Git",
-            Picker::BranchActions(_) => "Branch",
+            Picker::Branches
+            | Picker::NewBranch
+            | Picker::BranchActions(_)
+            | Picker::WorkingFiles(_)
+            | Picker::BranchPrompt(_) => return self.branch_overlay(mode, w, cx),
             Picker::GitRevision(_) => "Commit Actions",
             Picker::Sources => "Create Data Source",
-            Picker::NewBranch => "New Branch",
             Picker::Messages => "Commit Message History",
             Picker::GitFilter(label) => label,
             Picker::Conflict(_) => "Couldn’t save file",
@@ -983,11 +999,7 @@ impl Ide {
         let rows = ((f32::from(w.viewport_size().height) * 0.58 / 33.) as usize).clamp(1, 16);
         let compact = matches!(
             mode,
-            Picker::Agents
-                | Picker::Session(_)
-                | Picker::Sources
-                | Picker::GitRevision(_)
-                | Picker::BranchActions(_)
+            Picker::Agents | Picker::Session(_) | Picker::Sources | Picker::GitRevision(_)
         );
         let long = choices.len() > rows;
         let popup = col()
@@ -1038,7 +1050,7 @@ impl Ide {
         if choices.is_empty()
             && !matches!(
                 mode,
-                Picker::NewFile | Picker::Line | Picker::NewBranch | Picker::Name(_) | Picker::Text
+                Picker::NewFile | Picker::Line | Picker::Name(_) | Picker::Text
             )
         {
             results = results.child(dim("No matches").p(px(12.)));

@@ -64,6 +64,8 @@ enum Picker {
     Agents,
     Session(String),
     Branches,
+    BranchPrompt(ui::branches::Prompt),
+    WorkingFiles(String),
     NewBranch,
     GitRevision(String),
     BranchActions(String),
@@ -138,6 +140,7 @@ struct Ide {
     settings: Settings,
     options: preferences::Options,
     branch: String,
+    branches: ui::branches::BranchMenu,
     focus: FocusHandle,
     panel: Panel,
     tree_focus: FocusHandle,
@@ -216,6 +219,7 @@ impl Ide {
         cx.subscribe_in(&filter, w, |v, _, ev: &InputEvent, _, cx| {
             if matches!(ev, InputEvent::Change) {
                 v.selected = 0;
+                v.branches.reset();
                 v.results_scroll.scroll_to_item(0);
                 if v.picker == Some(Picker::Text) {
                     v.search(cx)
@@ -232,6 +236,7 @@ impl Ide {
             settings: Settings::default(),
             options: preferences::Options::new(w, cx),
             branch: String::new(),
+            branches: Default::default(),
             focus,
             panel: Panel::Files,
             tree_focus: cx.focus_handle(),
@@ -362,6 +367,7 @@ impl Ide {
         self.settings = Settings::load(&self.root);
         self.panel = Panel::Files;
         self.branch.clear();
+        self.branches = Default::default();
         self.picker = None;
         self.show_db = false;
         self.data = Default::default();
@@ -444,12 +450,9 @@ impl Ide {
         self.scan_chats(cx);
         let id = self.load_id;
         let root = self.root.clone();
-        let task = cx.background_executor().spawn(async move {
-            (
-                project::git(&root, &["branch", "--show-current"]),
-                project::index(&root),
-            )
-        });
+        let task = cx
+            .background_executor()
+            .spawn(async move { (git::current_branch(&root), project::index(&root)) });
         cx.spawn(async move |weak, cx| {
             let (branch, files) = task.await;
             let _ = weak.update(cx, |v, cx| {

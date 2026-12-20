@@ -1,0 +1,806 @@
+use super::*;
+use git::Operation as Op;
+use std::cell::Cell;
+
+const ROW: f32 = 30.;
+const WIDTH: f32 = 338.;
+const SUB: f32 = 318.;
+
+// Reserve the adjacent column before the user opens a flyout so the
+// highlighted ref never jumps, even on an 800-point window.
+fn menu_left(x: f32, width: f32) -> f32 {
+    let anchor = x.clamp(8., width - WIDTH - 8.);
+    let last_left = width - WIDTH - SUB - 8.;
+    if anchor > last_left && anchor < SUB + 8. {
+        if anchor < width / 2. - WIDTH / 2. {
+            last_left.max(8.)
+        } else {
+            SUB + 8.
+        }
+    } else {
+        anchor
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) enum Prompt {
+    Create(String),
+    Rename(String),
+    Worktree(String),
+    Revision,
+}
+impl Prompt {
+    fn title(&self) -> String {
+        match self {
+            Self::Create(b) => format!("New branch from {b}"),
+            Self::Rename(b) => format!("Rename {b}"),
+            Self::Worktree(b) => format!("New worktree from {b}"),
+            Self::Revision => "Checkout tag or revision".into(),
+        }
+    }
+    fn operation(&self, q: String) -> Op {
+        match self {
+            Self::Create(b) => Op::CreateFrom(b.clone(), q),
+            Self::Rename(b) => Op::Rename(b.clone(), q),
+            Self::Worktree(b) => Op::Worktree(b.clone(), q),
+            Self::Revision => Op::Detach(q),
+        }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct BranchMenu {
+    pub(super) anchor: Rc<Cell<Point<Pixels>>>,
+    folded: HashSet<String>,
+    submenu: Option<(String, usize)>,
+    hover: u64,
+    hovered: Option<(usize, bool)>,
+    files: Vec<String>,
+    loading: bool,
+    sub_scroll: ScrollHandle,
+}
+
+enum Kind {
+    Action(A),
+    Group(String),
+    Ref(String),
+}
+struct Entry {
+    label: String,
+    icon: &'static str,
+    kind: Kind,
+    level: usize,
+    line: bool,
+    detail: String,
+}
+impl Entry {
+    fn action(label: String, icon: &'static str, a: A) -> Self {
+        Self {
+            label,
+            icon,
+            kind: Kind::Action(a),
+            line: false,
+            level: 0,
+            detail: String::new(),
+        }
+    }
+    fn separated(mut self) -> Self {
+        self.line = true;
+        self
+    }
+    fn group(label: &str, key: String, level: usize) -> Self {
+        Self {
+            label: label.into(),
+            icon: "folder",
+            kind: Kind::Group(key),
+            line: level == 0,
+            level,
+            detail: String::new(),
+        }
+    }
+}
+fn run(op: Op) -> A {
+    A::Git(G::Run(op))
+}
+fn prompt(p: Prompt) -> A {
+    A::Pick(Picker::BranchPrompt(p))
+}
+fn log(branch: String) -> A {
+    A::Git(G::Filter(git::Filter {
+        branch,
+        ..Default::default()
+    }))
+}
+fn actions(repo: &git::Repo, b: &str) -> Vec<Entry> {
+    let current = &repo.branch;
+    let active = b == current;
+    let local = repo.locals.iter().any(|r| r == b);
+    let tracks = repo.upstreams.contains_key(b);
+    let item = Entry::action;
+    let mut list = Vec::new();
+    if !active {
+        list.push(item("Checkout".into(), "branch", run(repo.checkout(b))));
+    }
+    list.push(item(
+        format!("New Branch from {b}…"),
+        "plus",
+        prompt(Prompt::Create(b.into())),
+    ));
+    if local && !active {
+        if !current.is_empty() {
+            list.push(item(
+                format!("Checkout and Rebase onto {current}"),
+                "arrow-up",
+                run(Op::SwitchRebase(b.into(), current.clone())),
+            ));
+        }
+        if tracks {
+            list.push(item(
+                "Checkout and Update".into(),
+                "arrow-down",
+                run(Op::SwitchUpdate(b.into())),
+            ));
+        }
+    }
+    if !active {
+        list.push(
+            item(
+                format!(
+                    "Compare with {}",
+                    if current.is_empty() { "HEAD" } else { current }
+                ),
+                "history",
+                log(format!("HEAD...{b}")),
+            )
+            .separated(),
+        );
+    }
+    list.push(item(
+        "Show Diff with Working Tree".into(),
+        "split",
+        A::Pick(Picker::WorkingFiles(b.into())),
+    ));
+    list.push(item("Show in Git Log".into(), "branch", log(b.into())));
+    if !active {
+        list.push(
+            item(
+                format!("Rebase Current onto {b}"),
+                "arrow-up",
+                run(Op::Rebase(b.into())),
+            )
+            .separated(),
+        );
+        list.push(item(
+            format!("Merge {b} into Current"),
+            "arrow-down",
+            run(Op::Merge(b.into())),
+        ));
+    }
+    list.push(
+        item(
+            "New Worktree…".into(),
+            "folder",
+            prompt(Prompt::Worktree(b.into())),
+        )
+        .separated(),
+    );
+    if active {
+        list.push(item("Update Project…".into(), "arrow-down", run(Op::Pull)));
+        list.push(item("Push…".into(), "arrow-up", run(Op::Push)));
+    } else if tracks {
+        list.push(item(
+            "Push…".into(),
+            "arrow-up",
+            run(Op::PushBranch(b.into())),
+        ));
+    }
+    list.push(item("Copy Name".into(), "copy", A::Git(G::Copy(b.into()))).separated());
+    if local {
+        list.push(item(
+            "Rename…".into(),
+            "compose",
+            prompt(Prompt::Rename(b.into())),
+        ));
+        if !active {
+            list.push(item("Delete…".into(), "delete", run(Op::Delete(b.into()))));
+        }
+    }
+    list
+}
+
+fn entries(repo: &git::Repo, folded: &HashSet<String>, q: &str) -> Vec<Entry> {
+    let mut rows = vec![
+        Entry::action("Update Project…".into(), "arrow-down", run(Op::Pull)),
+        Entry::action("Commit…".into(), "commit", A::Panel(Panel::Commit)),
+        Entry::action("Push…".into(), "arrow-up", run(Op::Push)),
+        Entry::action("Fetch".into(), "refresh", A::Git(G::Execute(Op::Fetch))),
+        Entry::action("New Branch…".into(), "plus", A::Pick(Picker::NewBranch)).separated(),
+        Entry::action(
+            "New Worktree…".into(),
+            "folder",
+            prompt(Prompt::Worktree("HEAD".into())),
+        ),
+        Entry::action(
+            "Checkout Tag or Revision…".into(),
+            "tag",
+            prompt(Prompt::Revision),
+        ),
+    ];
+    rows.retain(|e| project::fuzzy(&e.label, q).is_some());
+    for (group, refs) in [
+        ("Recent", &repo.recent),
+        ("Local", &repo.locals),
+        ("Remote", &repo.remotes),
+        ("Tags", &repo.tags),
+    ] {
+        if refs.is_empty() || (group == "Recent" && !q.is_empty()) {
+            continue;
+        }
+        let mut refs: Vec<_> = refs
+            .iter()
+            .filter(|r| project::fuzzy(r, q).is_some())
+            .collect();
+        if refs.is_empty() {
+            continue;
+        }
+        if group == "Local" {
+            // Lift the whole namespace containing HEAD, preserving its tree.
+            let prefix = repo.branch.split('/').next();
+            refs.sort_by_key(|r| r.split('/').next() != prefix);
+        }
+        if q.is_empty() {
+            rows.push(Entry::group(group, group.into(), 0));
+            if folded.contains(group) {
+                continue;
+            }
+        }
+        // Keep namespace folders separate for local, remote and tag refs.
+        let mut seen = HashSet::new();
+        'refs: for b in refs {
+            let mut level = 1;
+            let mut label = b.as_str();
+            if q.is_empty() && group != "Recent" {
+                let mut key = group.to_string();
+                while let Some((folder, rest)) = label.split_once('/') {
+                    key.push('/');
+                    key.push_str(folder);
+                    if seen.insert(key.clone()) {
+                        rows.push(Entry::group(folder, key.clone(), level));
+                    }
+                    if folded.contains(&key) {
+                        continue 'refs;
+                    }
+                    level += 1;
+                    label = rest;
+                }
+            }
+            rows.push(Entry {
+                label: label.into(),
+                icon: if b == &repo.branch || group == "Tags" {
+                    "tag"
+                } else {
+                    "branch"
+                },
+                kind: Kind::Ref(b.clone()),
+                level: level.min(6),
+                line: false,
+                detail: repo.upstreams.get(b).cloned().unwrap_or_default(),
+            });
+        }
+    }
+    for e in [
+        Entry::action("Review Changes".into(), "review", A::Review).separated(),
+        Entry::action("Git Log".into(), "history", log(String::new())),
+        Entry::action("Stash Changes…".into(), "inbox", run(Op::Stash)),
+        Entry::action("Apply Latest Stash…".into(), "arrow-up", run(Op::Apply)),
+    ] {
+        if project::fuzzy(&e.label, q).is_some() {
+            rows.push(e)
+        }
+    }
+    rows
+}
+
+impl BranchMenu {
+    pub(crate) fn reset(&mut self) {
+        self.submenu = None;
+        self.hover += 1;
+        self.hovered = None;
+        self.sub_scroll = ScrollHandle::new();
+    }
+    fn open(&mut self, b: String) {
+        self.reset();
+        self.submenu = Some((b, 0));
+    }
+}
+impl Ide {
+    pub(crate) fn working_files(&mut self, base: String, cx: &mut Cx) {
+        self.branches.files.clear();
+        self.branches.loading = true;
+        let root = self.root.clone();
+        let id = self.load_id;
+        let rev = base.clone();
+        let task = cx
+            .background_executor()
+            .spawn(async move { git::working_files(&root, &rev) });
+        cx.spawn(async move |weak, cx| {
+            let result = task.await;
+            let _ = weak.update(cx, |v, cx| {
+                if v.load_id == id && v.picker == Some(Picker::WorkingFiles(base)) {
+                    v.branches.loading = false;
+                    match result {
+                        Ok(files) => v.branches.files = files,
+                        Err(e) => v.status = e.to_string(),
+                    }
+                    cx.notify()
+                }
+            });
+        })
+        .detach()
+    }
+    fn branch_rows(&self, cx: &App) -> Vec<Entry> {
+        let q = self.filter.read(cx).value().trim().to_lowercase();
+        match &self.picker {
+            Some(Picker::BranchActions(b)) => actions(&self.vcs.repo, b)
+                .into_iter()
+                .filter(|e| project::fuzzy(&e.label, &q).is_some())
+                .collect(),
+            Some(Picker::WorkingFiles(b)) => self
+                .branches
+                .files
+                .iter()
+                .filter(|f| project::fuzzy(f, &q).is_some())
+                .map(|f| {
+                    Entry::action(
+                        f.clone(),
+                        "review",
+                        A::Git(G::CompareFile(f.clone(), b.clone())),
+                    )
+                })
+                .collect(),
+            _ => entries(&self.vcs.repo, &self.branches.folded, &q),
+        }
+    }
+    fn branch_select(&mut self, i: usize, child: bool, w: &mut Window, cx: &mut Cx) {
+        let rows = if child {
+            let Some((b, _)) = &self.branches.submenu else {
+                return;
+            };
+            actions(&self.vcs.repo, b)
+        } else {
+            self.selected = i;
+            self.branch_rows(cx)
+        };
+        let Some(row) = rows.into_iter().nth(i) else {
+            return;
+        };
+        match row.kind {
+            Kind::Action(a) => self.act(a, w, cx),
+            Kind::Group(group) => {
+                self.branches.reset();
+                if !self.branches.folded.remove(&group) {
+                    self.branches.folded.insert(group);
+                }
+            }
+            Kind::Ref(b) => self.branches.open(b),
+        }
+        cx.notify();
+    }
+    fn dismiss_branches(&mut self, w: &mut Window, cx: &mut Cx) {
+        self.picker = None;
+        self.branches.reset();
+        self.focus_page(w, cx);
+        cx.notify()
+    }
+    pub(crate) fn branch_key(&mut self, key: &Keystroke, w: &mut Window, cx: &mut Cx) -> bool {
+        let k = key.key.as_str();
+        let Some(picker) = &self.picker else {
+            return false;
+        };
+        if !matches!(
+            picker,
+            Picker::Branches
+                | Picker::BranchActions(_)
+                | Picker::WorkingFiles(_)
+                | Picker::BranchPrompt(_)
+                | Picker::NewBranch
+        ) {
+            return false;
+        }
+        if k == "escape" || k == "left" && self.branches.submenu.is_some() {
+            if self.branches.submenu.is_some() {
+                self.branches.reset()
+            } else {
+                self.dismiss_branches(w, cx)
+            }
+            return true;
+        }
+        if matches!(picker, Picker::BranchPrompt(_) | Picker::NewBranch) {
+            if k != "enter" {
+                return false;
+            }
+            let q = self.filter.read(cx).value().trim().to_owned();
+            if !q.is_empty() {
+                let op = if let Picker::BranchPrompt(p) = picker {
+                    p.operation(q)
+                } else {
+                    Op::Switch(q, true)
+                };
+                self.act(run(op), w, cx);
+            }
+            return true;
+        }
+        if !matches!(
+            k,
+            "enter" | "down" | "up" | "left" | "right" | "tab" | "home" | "end"
+        ) || key.modifiers.platform
+        {
+            return false;
+        }
+        self.branches.hover += 1;
+        self.branches.hovered = None;
+        let child = self.branches.submenu.is_some();
+        let (rows, index, scroll) = if let Some((b, i)) = &self.branches.submenu {
+            (actions(&self.vcs.repo, b), *i, &self.branches.sub_scroll)
+        } else {
+            (self.branch_rows(cx), self.selected, &self.results_scroll)
+        };
+        let n = rows.len();
+        if n == 0 {
+            return true;
+        }
+        let i = index.min(n - 1);
+        let next = match k {
+            "home" => 0,
+            "end" => n - 1,
+            "up" | "tab" if k == "up" || key.modifiers.shift => (i + n - 1) % n,
+            "down" | "tab" => (i + 1) % n,
+            "left" | "right" if !child && self.filter.read(cx).value().is_empty() => {
+                let right = k == "right";
+                let e = &rows[i];
+                if matches!(&e.kind,Kind::Group(g) if self.branches.folded.contains(g)==right)
+                    || right && matches!(e.kind, Kind::Ref(_))
+                {
+                    self.branch_select(i, false, w, cx);
+                    return true;
+                }
+                if right {
+                    if matches!(e.kind, Kind::Group(_)) {
+                        (i + 1).min(n - 1)
+                    } else {
+                        return true;
+                    }
+                } else {
+                    (0..i).rev().find(|j| rows[*j].level < e.level).unwrap_or(i)
+                }
+            }
+            "enter" | "right" if k == "enter" || !child && matches!(rows[i].kind, Kind::Ref(_)) => {
+                self.branch_select(i, child, w, cx);
+                return true;
+            }
+            _ => return false,
+        };
+        scroll.scroll_to_item(next);
+        if let Some((_, index)) = &mut self.branches.submenu {
+            *index = next
+        } else {
+            self.selected = next
+        }
+        true
+    }
+    fn hover_branch(&mut self, i: usize, child: bool, reference: Option<&String>, cx: &mut Cx) {
+        if self.branches.hovered.replace((i, child)) == Some((i, child)) {
+            return;
+        }
+        if child {
+            if let Some((_, index)) = &mut self.branches.submenu {
+                self.branches.hover += 1;
+                if *index != i {
+                    *index = i;
+                    cx.notify()
+                }
+            }
+            return;
+        }
+        if self.selected == i && self.branches.submenu.is_some() {
+            self.branches.hover += 1;
+            return;
+        }
+        if self.branches.submenu.is_none() {
+            self.selected = i;
+            cx.notify();
+        }
+        self.branches.hover += 1;
+        let version = self.branches.hover;
+        let branch = reference.cloned();
+        if branch.is_none() && self.branches.submenu.is_none() {
+            return;
+        }
+        // Allow diagonal pointer travel into the flyout across neighboring rows.
+        cx.spawn(async move |weak, cx| {
+            Timer::after(Duration::from_millis(155)).await;
+            let _ = weak.update(cx, |v, cx| {
+                if v.branches.hover != version || v.picker != Some(Picker::Branches) {
+                    return;
+                }
+                v.selected = i;
+                if let Some(b) = branch {
+                    v.branches.open(b)
+                } else {
+                    v.branches.reset()
+                }
+                cx.notify();
+            });
+        })
+        .detach()
+    }
+    fn branch_list(&self, rows: Vec<Entry>, child: bool, limit: f32, cx: &Cx) -> Stateful<Div> {
+        let (scroll, selected) = if child {
+            (
+                &self.branches.sub_scroll,
+                self.branches.submenu.as_ref().map_or(0, |(_, i)| *i),
+            )
+        } else {
+            (&self.results_scroll, self.selected)
+        };
+        let mut list = col()
+            .id(("branch-list", child as usize))
+            .track_scroll(scroll)
+            .max_h(px(limit))
+            .overflow_y_scroll()
+            .on_scroll_wheel(cx.listener(move |v, _, _, cx| {
+                if !child {
+                    v.branches.reset();
+                    cx.notify()
+                }
+            }));
+        if rows.is_empty() {
+            let msg = if !self.status.is_empty() {
+                self.status.as_str()
+            } else if matches!(self.picker, Some(Picker::WorkingFiles(_))) && self.branches.loading
+            {
+                "Reading changes…"
+            } else if matches!(self.picker, Some(Picker::WorkingFiles(_)))
+                && self.branches.files.is_empty()
+            {
+                "No tracked files differ"
+            } else {
+                "No matches"
+            };
+            list = list.child(dim(msg.to_owned()).p(px(10.)));
+        }
+        for (i, e) in rows.into_iter().enumerate() {
+            let group = matches!(e.kind, Kind::Group(_));
+            let branch = matches!(e.kind, Kind::Ref(_));
+            let current = matches!(&e.kind,Kind::Ref(b) if b==&self.branch);
+            let name = if let Kind::Group(g) = &e.kind {
+                if self.branches.folded.contains(g) {
+                    "chevron-right"
+                } else {
+                    "chevron-down"
+                }
+            } else {
+                e.icon
+            };
+            let detail = match &e.kind {
+                Kind::Action(A::Git(G::Filter(f))) if f.branch.is_empty() => {
+                    hint(&A::Git(G::Toggle), cx)
+                }
+                Kind::Action(a) => hint(a, cx),
+                _ => e.detail,
+            };
+            let reference = if let Kind::Ref(b) = e.kind {
+                Some(b)
+            } else {
+                None
+            };
+            let selected = i == selected;
+            let item =
+                row()
+                    .id(("ref-choice", i))
+                    .h(px(ROW))
+                    .flex_none()
+                    .gap(px(8.))
+                    .px(px(9.))
+                    .pl(px(9. + e.level as f32 * 14.))
+                    .rounded(px(7.))
+                    .cursor_pointer()
+                    .when(e.line && i > 0 && !selected, |d| {
+                        d.border_t_1().border_color(tone(EDGE)).rounded_none()
+                    })
+                    .when(selected, |d| d.bg(tone(SELECTED)))
+                    .when(group && e.level == 0, |d| {
+                        d.text_color(tone(MUTED)).font_weight(FontWeight::MEDIUM)
+                    })
+                    .child(
+                        icon(name)
+                            .size(px(14.))
+                            .when(current, |d| d.text_color(tone(WARNING))),
+                    )
+                    .when(group && e.level > 0, |d| {
+                        d.child(icon("folder").size(px(14.)))
+                    })
+                    .child(div().truncate().flex_1().child(e.label))
+                    .when(!detail.is_empty(), |d| {
+                        d.child(dim(detail).text_size(px(12.)).max_w(relative(0.35)))
+                    })
+                    .when(branch, |d| d.child(icon("chevron-right").size(px(12.))))
+                    .on_mouse_move(cx.listener(move |v, _, _, cx| {
+                        v.hover_branch(i, child, reference.as_ref(), cx)
+                    }))
+                    .on_click(cx.listener(move |v, _, w, cx| {
+                        cx.stop_propagation();
+                        v.branch_select(i, child, w, cx)
+                    }));
+            list = list.child(item);
+        }
+        list
+    }
+    pub(super) fn branch_overlay(&self, mode: &Picker, w: &Window, cx: &Cx) -> Div {
+        let size = w.viewport_size();
+        let width = f32::from(size.width);
+        let height = f32::from(size.height);
+        let anchor = self.picker_anchor.unwrap_or(self.branches.anchor.get());
+        let left = menu_left(f32::from(anchor.x), width);
+        let y = f32::from(anchor.y).max(43.);
+        let title = match mode {
+            Picker::NewBranch => Some("New Branch".to_owned()),
+            Picker::BranchPrompt(p) => Some(p.title()),
+            Picker::WorkingFiles(b) => Some(format!("Changes since {b}")),
+            Picker::BranchActions(b) => Some(b.clone()),
+            _ => None,
+        };
+        let prompt = matches!(mode, Picker::BranchPrompt(_) | Picker::NewBranch);
+        let head = if title.is_some() { 72. } else { 44. };
+        let rows = if prompt { vec![] } else { self.branch_rows(cx) };
+        let limit = (height - 66. - head).min(ROW * 25.);
+        let top = y
+            .min(
+                height
+                    - head
+                    - (if prompt {
+                        0.
+                    } else {
+                        (rows.len().max(1) as f32 * ROW).min(limit)
+                    })
+                    - 16.,
+            )
+            .max(8.);
+        let menu = || {
+            col()
+                .bg(tone(MENU))
+                .rounded(px(12.))
+                .border_1()
+                .border_color(tone(EDGE))
+                .shadow_lg()
+                .overflow_hidden()
+                .occlude()
+                .p(px(5.))
+        };
+        let mut main = menu()
+            .w(px(WIDTH))
+            .when_some(title, |d, title| {
+                d.child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(title)
+                        .truncate()
+                        .px(px(8.))
+                        .py(px(5.)),
+                )
+            })
+            .child(
+                row()
+                    .h(px(36.))
+                    .flex_none()
+                    .gap(px(7.))
+                    .px(px(9.))
+                    .mb(px(4.))
+                    .border_b_1()
+                    .border_color(tone(EDGE))
+                    .child(icon(if prompt { "branch" } else { "search" }).size(px(14.)))
+                    .child(
+                        div().flex_1().child(
+                            Input::new(&self.filter)
+                                .appearance(false)
+                                .bordered(false)
+                                .text_size(px(13.)),
+                        ),
+                    )
+                    .when(prompt, |d| d.child(keycap("↵"))),
+            );
+        if !prompt {
+            main = main.child(self.branch_list(rows, false, limit, cx));
+        }
+        let mut overlay = div()
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|v, _, w, cx| {
+                            cx.stop_propagation();
+                            v.dismiss_branches(w, cx)
+                        }),
+                    )
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(|v, _, w, cx| {
+                            cx.stop_propagation();
+                            v.dismiss_branches(w, cx)
+                        }),
+                    ),
+            )
+            .child(div().absolute().left(px(left)).top(px(top)).child(appear(
+                cx,
+                "branch-menu",
+                main,
+            )));
+        if let Some((b, _)) = &self.branches.submenu {
+            let items = actions(&self.vcs.repo, b);
+            let h = (items.len() as f32 * ROW + 12.).min(height - 16.);
+            let x = if left + WIDTH + SUB + 8. <= width {
+                left + WIDTH - 2.
+            } else {
+                (left - SUB + 2.).max(8.)
+            };
+            let row_y =
+                top + head + ROW * self.selected as f32 + f32::from(self.results_scroll.offset().y);
+            let flyout = menu()
+                .w(px(SUB))
+                .child(self.branch_list(items, true, h - 12., cx));
+            overlay = overlay.child(
+                div()
+                    .absolute()
+                    .left(px(x))
+                    .top(px(row_y.clamp(8., height - h - 8.)))
+                    .child(appear(cx, "branch-actions", flyout)),
+            );
+        }
+        overlay
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Kind, actions, entries, git};
+    #[test]
+    fn room_for_adjacent_actions() {
+        for width in [800., 900., 1024., 1280.] {
+            for anchor in [0., 185., 290., 500., 1270.] {
+                let x = super::menu_left(anchor, width);
+                assert!(x >= 8. && x + super::WIDTH <= width - 8.);
+                assert!(x >= super::SUB + 8. || x + super::WIDTH + super::SUB <= width - 8.);
+            }
+        }
+    }
+    #[test]
+    fn search_reveals_nested_branches_and_keeps_actions_scoped() {
+        let repo = git::Repo {
+            branch: "main".into(),
+            locals: vec!["main".into(), "ui/review".into()],
+            tags: vec!["v1".into()],
+            ..Default::default()
+        };
+        let folded = ["Local/ui".into()].into();
+        let visible = |q| {
+            entries(&repo, &folded, q)
+                .iter()
+                .any(|e| matches!(&e.kind,Kind::Ref(r) if r=="ui/review"))
+        };
+        assert!(!visible(""));
+        assert!(visible("review"));
+        for b in ["main", "v1"] {
+            assert!(!actions(&repo, b).iter().any(|e| e.label == "Delete…"))
+        }
+        assert!(
+            actions(&repo, "ui/review")
+                .iter()
+                .any(|e| e.label == "Delete…")
+        );
+    }
+}

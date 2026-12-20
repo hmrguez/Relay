@@ -71,7 +71,7 @@ impl Ide {
                     | Database(_)
                     | Table(_)
                     | Data(D::Open(_) | D::Folder(_) | D::Preview(_) | D::Console)
-                    | Git(G::Diff(..))
+                    | Git(G::Diff(..) | G::CompareFile(..))
             )
         {
             self.zoom = None;
@@ -373,6 +373,10 @@ impl Ide {
             _ => String::new(),
         };
         self.picker_anchor = None;
+        self.branches.reset();
+        if let Picker::WorkingFiles(base) = &mode {
+            self.working_files(base.clone(), cx);
+        }
         self.filter.update(cx, |s, cx| {
             s.set_placeholder(
                 match mode {
@@ -381,6 +385,13 @@ impl Ide {
                     Picker::Sources => "Add data source…",
                     Picker::GitRevision(_) => "Commit actions…",
                     Picker::BranchActions(_) => "Branch actions…",
+                    Picker::Branches => "Search branches and actions…",
+                    Picker::WorkingFiles(_) => "Filter changed files…",
+                    Picker::BranchPrompt(ui::branches::Prompt::Revision) => "Tag or commit…",
+                    Picker::BranchPrompt(ui::branches::Prompt::Worktree(_)) => {
+                        "Absolute path for the new worktree…"
+                    }
+                    Picker::NewBranch | Picker::BranchPrompt(_) => "Branch name…",
                     _ => "",
                 },
                 w,
@@ -594,47 +605,6 @@ impl Ide {
                     choice("Revert Commit…", "", Git(G::Run(Op::Revert(hash.clone())))),
                 ]
             }
-            Picker::BranchActions(b) => vec![
-                choice("Checkout…", b, Git(G::Run(self.vcs.repo.checkout(b)))),
-                choice(
-                    "Show in Git Log",
-                    b,
-                    Git(G::Filter(git::Filter {
-                        branch: b.clone(),
-                        ..Default::default()
-                    })),
-                ),
-                choice(
-                    "Merge into Current…",
-                    b,
-                    Git(G::Run(git::Operation::Merge(b.clone()))),
-                ),
-                choice("Copy Name", b, Git(G::Copy(b.clone()))),
-            ],
-            Picker::Branches => {
-                use git::Operation as Op;
-                let mut a = vec![
-                    choice("New Branch…", "", Pick(Picker::NewBranch)),
-                    choice("Commit…", "", Panel(crate::Panel::Commit)),
-                    choice("Review Changes", "", Review),
-                    choice("Git Log", "", Git(G::Filter(Default::default()))),
-                    choice("Fetch", "", Git(G::Execute(Op::Fetch))),
-                    choice("Stash Changes…", "", Git(G::Run(Op::Stash))),
-                    choice("Apply Latest Stash…", "", Git(G::Run(Op::Apply))),
-                    choice("Pull…", "", Git(G::Run(Op::Pull))),
-                    choice("Push…", "", Git(G::Run(Op::Push))),
-                ];
-                for b in &self.vcs.repo.branches {
-                    if b != &self.branch {
-                        a.push(choice(
-                            b,
-                            "Checkout",
-                            Pick(Picker::BranchActions(b.clone())),
-                        ))
-                    }
-                }
-                a
-            }
             Picker::Messages => self
                 .vcs
                 .log
@@ -699,34 +669,12 @@ impl Ide {
                 .collect(),
             _ => vec![],
         };
-        if matches!(mode, Picker::Branches) {
-            for (_, key, a) in &mut choices {
-                if key != "Checkout" {
-                    *key = preferences::hint(
-                        if matches!(a, Git(G::Filter(_))) {
-                            &Git(G::Toggle)
-                        } else {
-                            a
-                        },
-                        cx,
-                    );
-                }
-            }
-        }
         choices.retain(|(title, _, _)| project::fuzzy(title, &q).is_some());
         choices
     }
     fn confirm(&mut self, w: &mut Window, cx: &mut Cx) {
         let q = self.filter.read(cx).value().trim().to_string();
         match self.picker.clone() {
-            Some(Picker::NewBranch) if !q.is_empty() => {
-                self.act(
-                    CommandId::Git(G::Run(git::Operation::Switch(q, true))),
-                    w,
-                    cx,
-                );
-                return;
-            }
             Some(Picker::Name(id)) if !q.is_empty() => {
                 self.settings.names.insert(id, q);
                 self.persist()
@@ -879,7 +827,9 @@ impl Ide {
         }
         let k = key.key.as_str();
         let m = key.modifiers;
-        if let Some(form) = &self.data.form {
+        if self.branch_key(key, w, cx) {
+            cx.notify();
+        } else if let Some(form) = &self.data.form {
             match k {
                 "escape" => self.act(CommandId::Data(D::Cancel), w, cx),
                 "enter"

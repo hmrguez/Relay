@@ -48,6 +48,8 @@ pub struct Commit {
 pub struct Repo {
     pub changes: Vec<Change>,
     pub locals: Vec<String>,
+    pub recent: Vec<String>,
+    pub upstreams: std::collections::HashMap<String, String>,
     pub remotes: Vec<String>,
     pub tags: Vec<String>,
     pub branches: Vec<String>,
@@ -63,6 +65,16 @@ impl Repo {
         } else {
             Operation::Switch(branch.into(), false)
         }
+    }
+}
+pub fn current_branch(root: &Path) -> String {
+    match git(root, &["branch", "--show-current"]) {
+        Ok(b) if b.trim().is_empty() => git(root, &["rev-parse", "--short", "HEAD"])
+            .unwrap_or_default()
+            .trim()
+            .into(),
+        Ok(b) => b.trim().into(),
+        Err(_) => String::new(),
     }
 }
 pub fn status(root: &Path) -> Result<Repo> {
@@ -103,7 +115,40 @@ pub fn status(root: &Path) -> Result<Repo> {
         )
     };
     let locals = refs("refs/heads")?;
-    let remotes = refs("refs/remotes")?;
+    let upstreams = git(
+        root,
+        &[
+            "for-each-ref",
+            "--format=%(refname:short)%09%(upstream:short)",
+            "refs/heads",
+        ],
+    )?
+    .lines()
+    .filter_map(|s| s.split_once('\t'))
+    .filter(|(_, r)| !r.is_empty())
+    .map(|(b, r)| (b.to_owned(), r.to_owned()))
+    .collect();
+    let mut recent = Vec::new();
+    for line in git(root, &["reflog", "-60", "--format=%gs", "HEAD"])
+        .unwrap_or_default()
+        .lines()
+    {
+        if let Some((from, to)) = line
+            .strip_prefix("checkout: moving from ")
+            .and_then(|s| s.split_once(" to "))
+        {
+            for b in [to, from] {
+                if recent.len() < 5
+                    && locals.iter().any(|l| l == b)
+                    && !recent.iter().any(|l| l == b)
+                {
+                    recent.push(b.to_owned());
+                }
+            }
+        }
+    }
+    let mut remotes = refs("refs/remotes")?;
+    remotes.retain(|r| !r.ends_with("/HEAD"));
     let tags = refs("refs/tags")?;
     let branches = locals
         .iter()
@@ -113,10 +158,12 @@ pub fn status(root: &Path) -> Result<Repo> {
         .collect();
     Ok(Repo {
         changes,
+        recent,
+        upstreams,
         locals,
         remotes,
         tags,
-        branch: git(root, &["branch", "--show-current"])?.trim().to_owned(),
+        branch: current_branch(root),
         branches,
         last: git(root, &["log", "-1", "--format=%B"])
             .unwrap_or_default()
@@ -226,6 +273,14 @@ pub enum Operation {
         push: bool,
     },
     Switch(String, bool),
+    CreateFrom(String, String),
+    Rename(String, String),
+    Delete(String),
+    Worktree(String, String),
+    Rebase(String),
+    SwitchRebase(String, String),
+    SwitchUpdate(String),
+    PushBranch(String),
     Track(String),
     Detach(String),
     Merge(String),
@@ -251,6 +306,14 @@ impl Operation {
                 paths.len(),
                 if *push { " and push" } else { "" }
             ),
+            Self::CreateFrom(base, name) => format!("Create and switch to {name} from {base}"),
+            Self::Rename(old, new) => format!("Rename {old} to {new}"),
+            Self::Delete(b) => format!("Delete merged local branch {b}"),
+            Self::Worktree(b, path) => format!("Create a detached worktree from {b} at {path}"),
+            Self::Rebase(b) => format!("Rebase the current branch onto {b}"),
+            Self::SwitchRebase(b, base) => format!("Switch to {b} and rebase onto {base}"),
+            Self::SwitchUpdate(b) => format!("Switch to {b} and pull fast-forward only"),
+            Self::PushBranch(b) => format!("Push {b} to its configured upstream"),
             Self::Track(b) => format!("Track remote branch {b}"),
             Self::Detach(b) => format!("Checkout {b} in detached HEAD mode"),
             Self::Merge(b) => format!("Merge {b} into current branch"),
@@ -285,6 +348,45 @@ pub fn run(root: &Path, op: &Operation) -> Result<String> {
             } else {
                 git(root, &["switch", "--", b])
             }
+        }
+        CreateFrom(base, name) => {
+            git(root, &["check-ref-format", "--branch", name])?;
+            git(root, &["switch", "-c", name, "--", base])
+        }
+        Rename(old, new) => {
+            git(root, &["check-ref-format", "--branch", new])?;
+            git(root, &["branch", "-m", "--", old, new])
+        }
+        Delete(b) => git(root, &["branch", "-d", "--", b]),
+        Worktree(b, path) => {
+            ensure!(
+                Path::new(path).is_absolute(),
+                "Enter an absolute worktree path"
+            );
+            git(root, &["worktree", "add", "--detach", "--", path, b])
+        }
+        Rebase(b) => git(root, &["rebase", "--", b]),
+        SwitchRebase(b, base) => {
+            run(root, &Switch(b.clone(), false))?;
+            run(root, &Rebase(base.clone()))
+        }
+        SwitchUpdate(b) => {
+            run(root, &Switch(b.clone(), false))?;
+            run(root, &Pull)
+        }
+        PushBranch(b) => {
+            let remote = git(root, &["config", "--get", &format!("branch.{b}.remote")])?;
+            let dest = git(root, &["config", "--get", &format!("branch.{b}.merge")])?;
+            ensure!(dest.trim().starts_with("refs/heads/"), "No upstream branch");
+            git(
+                root,
+                &[
+                    "push",
+                    "--",
+                    remote.trim(),
+                    &format!("refs/heads/{b}:{}", dest.trim()),
+                ],
+            )
         }
         Track(b) => git(root, &["switch", "--track", "--", b]),
         Detach(b) => git(root, &["switch", "--detach", "--", b]),
@@ -453,17 +555,46 @@ fn highlighted(
         })
         .collect()
 }
+pub fn working_files(root: &Path, base: &str) -> Result<Vec<String>> {
+    ensure!(!base.starts_with('-'));
+    Ok(git(
+        root,
+        &[
+            "diff",
+            "--relative",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            base,
+            "--",
+            ".",
+        ],
+    )?
+    .split_terminator('\0')
+    .map(str::to_owned)
+    .collect())
+}
+
+#[derive(Clone, PartialEq)]
+pub enum Revision {
+    Commit(String),
+    Against(String),
+}
 pub fn diff(
     root: &Path,
     path: &str,
-    hash: Option<&str>,
+    revision: Option<&Revision>,
     theme: &gpui_component::highlighter::HighlightTheme,
 ) -> Result<Diff> {
     let mut d = Diff {
         path: path.to_owned(),
         ..Default::default()
     };
-    let (a, b) = if let Some(h) = hash {
+    let (a, b) = if let Some(Revision::Against(base)) = revision {
+        d.left = base.clone();
+        d.right = "Local".into();
+        (base.clone(), String::new())
+    } else if let Some(Revision::Commit(h)) = revision {
         let parent = git(root, &["log", "-1", "--format=%P", h])?
             .split_whitespace()
             .next()
@@ -572,6 +703,44 @@ pub fn blame(root: &Path, path: &str, (a, b): (usize, usize)) -> Result<String> 
 mod tests {
     use super::*;
     #[test]
+    fn branch_actions_use_local_refs_without_forcing_changes() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        git(root, &["init", "-b", "main"])?;
+        git(root, &["config", "core.hooksPath", "/dev/null"])?;
+        git(
+            root,
+            &[
+                "-c",
+                "user.name=Relay",
+                "-c",
+                "user.email=test@example.invalid",
+                "commit",
+                "-m",
+                "initial",
+                "--allow-empty",
+                "--no-gpg-sign",
+            ],
+        )?;
+        run(
+            root,
+            &Operation::CreateFrom("main".into(), "ui/menus".into()),
+        )?;
+        run(
+            root,
+            &Operation::SwitchRebase("main".into(), "ui/menus".into()),
+        )?;
+        assert_eq!(current_branch(root), "main");
+        let other = dir.path().join("preview");
+        run(
+            root,
+            &Operation::Worktree("ui/menus".into(), other.display().to_string()),
+        )?;
+        assert_ne!(current_branch(&other), "main");
+        assert!(run(root, &Operation::Rename("main".into(), "ui/menus".into())).is_err());
+        Ok(())
+    }
+    #[test]
     fn selective_commit_and_history() -> Result<()> {
         let t = tempfile::tempdir()?;
         let root = t.path();
@@ -622,10 +791,32 @@ mod tests {
         assert_eq!(log.len(), 2);
         let h = &log[0].hash;
         assert_eq!(files(root, h)?[0].path, "a [1].ts");
-        assert_eq!(diff(root, "a [1].ts", Some(h), &theme)?.hunks, [1]);
+        assert_eq!(
+            diff(root, "a [1].ts", Some(&Revision::Commit(h.into())), &theme)?.hunks,
+            [1]
+        );
         assert!(blame(root, "a [1].ts", (2, 2))?.contains("Relay"));
         run(root, &Operation::Switch("topic".into(), true))?;
         run(root, &Operation::Switch("main".into(), false))?;
+        assert!(status(root)?.recent.contains(&"topic".to_string()));
+        run(root, &Operation::Rename("topic".into(), "another".into()))?;
+        run(
+            root,
+            &Operation::CreateFrom("another".into(), "branch-test".into()),
+        )?;
+        run(root, &Operation::Delete("another".into()))?;
+        assert_eq!(status(root)?.branch, "branch-test");
+        assert!(working_files(root, "main")?.contains(&"keep".to_owned()));
+        assert_eq!(
+            diff(
+                root,
+                "keep",
+                Some(&Revision::Against("main".into())),
+                &theme
+            )?
+            .left,
+            "main"
+        );
         write("keep", "both");
         assert!(commit("keep").is_err());
         Ok(())

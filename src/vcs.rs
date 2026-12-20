@@ -10,6 +10,7 @@ pub enum G {
     More,
     Select(usize),
     Diff(String, Option<String>),
+    CompareFile(String, String),
     Next(bool),
     ToggleDiff(bool),
     Expand,
@@ -47,7 +48,7 @@ pub struct Vcs {
     pub amend: bool,
     pub busy: bool,
     pub diff: Arc<Diff>,
-    pub revision: Option<String>,
+    pub revision: Option<git::Revision>,
     pub hunk: usize,
     pub scroll: UniformListScrollHandle,
     pub unified: bool,
@@ -289,9 +290,15 @@ impl Ide {
     }
     fn show_diff(&mut self, path: String, hash: Option<String>, cx: &mut Cx) {
         self.visit(Page::Review, cx);
-        self.load_diff(path, hash, false, cx)
+        self.load_diff(path, hash.map(git::Revision::Commit), false, cx)
     }
-    fn load_diff(&mut self, path: String, hash: Option<String>, preserve: bool, cx: &mut Cx) {
+    fn load_diff(
+        &mut self,
+        path: String,
+        hash: Option<git::Revision>,
+        preserve: bool,
+        cx: &mut Cx,
+    ) {
         self.vcs.revision = hash.clone();
         self.vcs.diff_id += 1;
         let id = (self.load_id, self.vcs.diff_id);
@@ -307,7 +314,7 @@ impl Ide {
         let theme = Theme::global(cx).highlight_theme.clone();
         let task = cx
             .background_executor()
-            .spawn(async move { git::diff(&root, &path, hash.as_deref(), &theme) });
+            .spawn(async move { git::diff(&root, &path, hash.as_ref(), &theme) });
         cx.spawn(async move |weak, cx| {
             let result = task.await;
             let _ = weak.update(cx, |v, cx| {
@@ -390,6 +397,7 @@ impl Ide {
                 let ok = result.is_ok();
                 let output = result.unwrap_or_else(|e| e.to_string());
                 if !ok || output.contains("Push failed:") {
+                    v.zoom = None;
                     g.visible = true;
                     g.console = true;
                     v.show_shell = false
@@ -460,6 +468,11 @@ impl Ide {
             Select(i) => {
                 w.focus(&g.log_focus);
                 self.select_commit(i, cx)
+            }
+            CompareFile(path, base) => {
+                self.visit(Page::Review, cx);
+                self.load_diff(path, Some(git::Revision::Against(base)), false, cx);
+                self.focus_page(w, cx)
             }
             Diff(p, h) => {
                 self.show_diff(p, h, cx);
