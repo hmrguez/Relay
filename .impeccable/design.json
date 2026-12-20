@@ -1,0 +1,468 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T01:30:19Z",
+  "title": "Relay desktop",
+  "extensions": {
+    "colorMeta": {
+      "accent": {
+        "role": "primary",
+        "displayName": "Accent",
+        "tonalRamp": [
+          "oklch(15% 0.0720 275.2)",
+          "oklch(26% 0.1156 275.2)",
+          "oklch(38% 0.1474 275.2)",
+          "oklch(49% 0.1584 275.2)",
+          "oklch(61% 0.1492 275.2)",
+          "oklch(72% 0.1221 275.2)",
+          "oklch(84% 0.0764 275.2)",
+          "oklch(95% 0.0248 275.2)"
+        ]
+      },
+      "on-accent": {
+        "role": "primary",
+        "displayName": "On accent",
+        "tonalRamp": [
+          "oklch(15% 0.0000 0.0)",
+          "oklch(26% 0.0000 0.0)",
+          "oklch(38% 0.0000 0.0)",
+          "oklch(49% 0.0000 0.0)",
+          "oklch(61% 0.0000 0.0)",
+          "oklch(72% 0.0000 0.0)",
+          "oklch(84% 0.0000 0.0)",
+          "oklch(95% 0.0000 0.0)"
+        ]
+      },
+      "link": {
+        "role": "primary",
+        "displayName": "Links and focus",
+        "tonalRamp": [
+          "oklch(15% 0.0581 278.4)",
+          "oklch(26% 0.0933 278.4)",
+          "oklch(38% 0.1190 278.4)",
+          "oklch(49% 0.1280 278.4)",
+          "oklch(61% 0.1205 278.4)",
+          "oklch(72% 0.0986 278.4)",
+          "oklch(84% 0.0617 278.4)",
+          "oklch(95% 0.0200 278.4)"
+        ]
+      },
+      "frame": {
+        "role": "neutral",
+        "displayName": "Window",
+        "tonalRamp": [
+          "oklch(15% 0.0019 285.9)",
+          "oklch(26% 0.0031 285.9)",
+          "oklch(38% 0.0039 285.9)",
+          "oklch(49% 0.0042 285.9)",
+          "oklch(61% 0.0040 285.9)",
+          "oklch(72% 0.0033 285.9)",
+          "oklch(84% 0.0020 285.9)",
+          "oklch(95% 0.0007 285.9)"
+        ]
+      },
+      "bg": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "tonalRamp": [
+          "oklch(15% 0.0000 0.0)",
+          "oklch(26% 0.0000 0.0)",
+          "oklch(38% 0.0000 0.0)",
+          "oklch(49% 0.0000 0.0)",
+          "oklch(61% 0.0000 0.0)",
+          "oklch(72% 0.0000 0.0)",
+          "oklch(84% 0.0000 0.0)",
+          "oklch(95% 0.0000 0.0)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Divider",
+        "tonalRamp": [
+          "oklch(15% 0.0017 286.1)",
+          "oklch(26% 0.0027 286.1)",
+          "oklch(38% 0.0035 286.1)",
+          "oklch(49% 0.0037 286.1)",
+          "oklch(61% 0.0035 286.1)",
+          "oklch(72% 0.0029 286.1)",
+          "oklch(84% 0.0018 286.1)",
+          "oklch(95% 0.0006 286.1)"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised surface",
+        "tonalRamp": [
+          "oklch(15% 0.0017 286.1)",
+          "oklch(26% 0.0028 286.1)",
+          "oklch(38% 0.0036 286.1)",
+          "oklch(49% 0.0038 286.1)",
+          "oklch(61% 0.0036 286.1)",
+          "oklch(72% 0.0030 286.1)",
+          "oklch(84% 0.0019 286.1)",
+          "oklch(95% 0.0006 286.1)"
+        ]
+      },
+      "menu": {
+        "role": "neutral",
+        "displayName": "Menus and groups",
+        "tonalRamp": [
+          "oklch(15% 0.0017 286.1)",
+          "oklch(26% 0.0027 286.1)",
+          "oklch(38% 0.0035 286.1)",
+          "oklch(49% 0.0037 286.1)",
+          "oklch(61% 0.0035 286.1)",
+          "oklch(72% 0.0029 286.1)",
+          "oklch(84% 0.0018 286.1)",
+          "oklch(95% 0.0006 286.1)"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Control border",
+        "tonalRamp": [
+          "oklch(15% 0.0024 286.1)",
+          "oklch(26% 0.0038 286.1)",
+          "oklch(38% 0.0048 286.1)",
+          "oklch(49% 0.0052 286.1)",
+          "oklch(61% 0.0049 286.1)",
+          "oklch(72% 0.0040 286.1)",
+          "oklch(84% 0.0025 286.1)",
+          "oklch(95% 0.0008 286.1)"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover",
+        "tonalRamp": [
+          "oklch(15% 0.0017 286.1)",
+          "oklch(26% 0.0027 286.1)",
+          "oklch(38% 0.0034 286.1)",
+          "oklch(49% 0.0037 286.1)",
+          "oklch(61% 0.0035 286.1)",
+          "oklch(72% 0.0028 286.1)",
+          "oklch(84% 0.0018 286.1)",
+          "oklch(95% 0.0006 286.1)"
+        ]
+      },
+      "selected": {
+        "role": "neutral",
+        "displayName": "Selected row",
+        "tonalRamp": [
+          "oklch(15% 0.0032 286.0)",
+          "oklch(26% 0.0051 286.0)",
+          "oklch(38% 0.0065 286.0)",
+          "oklch(49% 0.0070 286.0)",
+          "oklch(61% 0.0066 286.0)",
+          "oklch(72% 0.0054 286.0)",
+          "oklch(84% 0.0034 286.0)",
+          "oklch(95% 0.0011 286.0)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Text",
+        "tonalRamp": [
+          "oklch(15% 0.0012 286.3)",
+          "oklch(26% 0.0020 286.3)",
+          "oklch(38% 0.0025 286.3)",
+          "oklch(49% 0.0027 286.3)",
+          "oklch(61% 0.0025 286.3)",
+          "oklch(72% 0.0021 286.3)",
+          "oklch(84% 0.0013 286.3)",
+          "oklch(95% 0.0004 286.3)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Secondary text",
+        "tonalRamp": [
+          "oklch(15% 0.0033 286.2)",
+          "oklch(26% 0.0052 286.2)",
+          "oklch(38% 0.0067 286.2)",
+          "oklch(49% 0.0072 286.2)",
+          "oklch(61% 0.0067 286.2)",
+          "oklch(72% 0.0055 286.2)",
+          "oklch(84% 0.0035 286.2)",
+          "oklch(95% 0.0011 286.2)"
+        ]
+      },
+      "icon": {
+        "role": "neutral",
+        "displayName": "Icons",
+        "tonalRamp": [
+          "oklch(15% 0.0026 286.3)",
+          "oklch(26% 0.0041 286.3)",
+          "oklch(38% 0.0053 286.3)",
+          "oklch(49% 0.0057 286.3)",
+          "oklch(61% 0.0053 286.3)",
+          "oklch(72% 0.0044 286.3)",
+          "oklch(84% 0.0027 286.3)",
+          "oklch(95% 0.0009 286.3)"
+        ]
+      },
+      "scrim": {
+        "role": "neutral",
+        "displayName": "Backdrop",
+        "tonalRamp": [
+          "oklch(15% 0.0000 0.0)",
+          "oklch(26% 0.0000 0.0)",
+          "oklch(38% 0.0000 0.0)",
+          "oklch(49% 0.0000 0.0)",
+          "oklch(61% 0.0000 0.0)",
+          "oklch(72% 0.0000 0.0)",
+          "oklch(84% 0.0000 0.0)",
+          "oklch(95% 0.0000 0.0)"
+        ]
+      },
+      "success": {
+        "role": "secondary",
+        "displayName": "Success",
+        "tonalRamp": [
+          "oklch(15% 0.0494 161.5)",
+          "oklch(26% 0.0792 161.5)",
+          "oklch(38% 0.1011 161.5)",
+          "oklch(49% 0.1087 161.5)",
+          "oklch(61% 0.1023 161.5)",
+          "oklch(72% 0.0838 161.5)",
+          "oklch(84% 0.0524 161.5)",
+          "oklch(95% 0.0170 161.5)"
+        ]
+      },
+      "warning": {
+        "role": "secondary",
+        "displayName": "Warning",
+        "tonalRamp": [
+          "oklch(15% 0.0517 80.0)",
+          "oklch(26% 0.0831 80.0)",
+          "oklch(38% 0.1060 80.0)",
+          "oklch(49% 0.1139 80.0)",
+          "oklch(61% 0.1072 80.0)",
+          "oklch(72% 0.0878 80.0)",
+          "oklch(84% 0.0549 80.0)",
+          "oklch(95% 0.0178 80.0)"
+        ]
+      },
+      "danger": {
+        "role": "secondary",
+        "displayName": "Error",
+        "tonalRamp": [
+          "oklch(15% 0.0572 22.3)",
+          "oklch(26% 0.0919 22.3)",
+          "oklch(38% 0.1172 22.3)",
+          "oklch(49% 0.1260 22.3)",
+          "oklch(61% 0.1186 22.3)",
+          "oklch(72% 0.0972 22.3)",
+          "oklch(84% 0.0607 22.3)",
+          "oklch(95% 0.0197 22.3)"
+        ]
+      },
+      "code": {
+        "role": "neutral",
+        "displayName": "Plain text",
+        "tonalRamp": [
+          "oklch(15% 0.0044 279.7)",
+          "oklch(26% 0.0070 279.7)",
+          "oklch(38% 0.0089 279.7)",
+          "oklch(49% 0.0096 279.7)",
+          "oklch(61% 0.0090 279.7)",
+          "oklch(72% 0.0074 279.7)",
+          "oklch(84% 0.0046 279.7)",
+          "oklch(95% 0.0015 279.7)"
+        ]
+      },
+      "selection": {
+        "role": "neutral",
+        "displayName": "Text selection",
+        "tonalRamp": [
+          "oklch(15% 0.0353 275.2)",
+          "oklch(26% 0.0566 275.2)",
+          "oklch(38% 0.0722 275.2)",
+          "oklch(49% 0.0776 275.2)",
+          "oklch(61% 0.0731 275.2)",
+          "oklch(72% 0.0598 275.2)",
+          "oklch(84% 0.0374 275.2)",
+          "oklch(95% 0.0121 275.2)"
+        ]
+      },
+      "added": {
+        "role": "secondary",
+        "displayName": "Added lines",
+        "tonalRamp": [
+          "oklch(15% 0.0153 167.1)",
+          "oklch(26% 0.0246 167.1)",
+          "oklch(38% 0.0314 167.1)",
+          "oklch(49% 0.0338 167.1)",
+          "oklch(61% 0.0318 167.1)",
+          "oklch(72% 0.0260 167.1)",
+          "oklch(84% 0.0163 167.1)",
+          "oklch(95% 0.0053 167.1)"
+        ]
+      },
+      "removed": {
+        "role": "secondary",
+        "displayName": "Removed lines",
+        "tonalRamp": [
+          "oklch(15% 0.0162 11.1)",
+          "oklch(26% 0.0260 11.1)",
+          "oklch(38% 0.0332 11.1)",
+          "oklch(49% 0.0357 11.1)",
+          "oklch(61% 0.0336 11.1)",
+          "oklch(72% 0.0275 11.1)",
+          "oklch(84% 0.0172 11.1)",
+          "oklch(95% 0.0056 11.1)"
+        ]
+      },
+      "modified": {
+        "role": "secondary",
+        "displayName": "Modified lines",
+        "tonalRamp": [
+          "oklch(15% 0.0198 262.1)",
+          "oklch(26% 0.0319 262.1)",
+          "oklch(38% 0.0406 262.1)",
+          "oklch(49% 0.0437 262.1)",
+          "oklch(61% 0.0411 262.1)",
+          "oklch(72% 0.0337 262.1)",
+          "oklch(84% 0.0211 262.1)",
+          "oklch(95% 0.0068 262.1)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "purpose": "Settings titles"
+      },
+      "project": {
+        "purpose": "Project name on first open"
+      },
+      "heading": {
+        "purpose": "Pane headings"
+      },
+      "body": {
+        "purpose": "Interface text"
+      },
+      "label": {
+        "purpose": "Keycaps and secondary text"
+      },
+      "source": {
+        "purpose": "Editor and Git diff rows"
+      },
+      "terminal": {
+        "purpose": "Terminal cells"
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow_lg",
+        "value": "0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.1)",
+        "purpose": "GPUI floating menus and dialogs."
+      }
+    ],
+    "motion": [
+      {
+        "name": "appear",
+        "value": "155ms ease_out_quint",
+        "purpose": "Fade from 35% and rise 6 points."
+      },
+      {
+        "name": "git-menu",
+        "value": "115ms ease_out_quint",
+        "purpose": "Fade from 35% in place."
+      },
+      {
+        "name": "reduce-motion",
+        "value": "1ns",
+        "purpose": "Skip entrance motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "session-side-by-side",
+        "value": "510px"
+      },
+      {
+        "name": "review-side-by-side",
+        "value": "570px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Save changes",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Commit the settings preview."
+    },
+    {
+      "name": "Command",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Routine labeled action."
+    },
+    {
+      "name": "Toolbar action",
+      "kind": "button",
+      "refersTo": "tool",
+      "description": "Circular target with an icon and shortcut tooltip."
+    },
+    {
+      "name": "Git search",
+      "kind": "input",
+      "refersTo": "git-search",
+      "description": "Filter branches or commit history."
+    },
+    {
+      "name": "Project tree",
+      "kind": "nav",
+      "refersTo": "tree-row-focused",
+      "description": "Highlight the keyboard cursor independently of the open file."
+    },
+    {
+      "name": "Workspace panel",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Resizable pane with its own tools."
+    },
+    {
+      "name": "Shortcut",
+      "kind": "chip",
+      "refersTo": "keycap",
+      "description": "Show the assigned keys next to a command."
+    },
+    {
+      "name": "Command picker",
+      "kind": "custom",
+      "refersTo": "picker",
+      "description": "Search a scrollable command list."
+    },
+    {
+      "name": "Context menu",
+      "kind": "custom",
+      "refersTo": "picker-compact",
+      "description": "Present choices near the triggering control."
+    }
+  ],
+  "narrative": {
+    "northStar": "The review desk",
+    "overview": "Keep the prompt and the changes it produced in view together. Each working surface owns its navigation and actions so developers can rearrange the workspace without losing the controls they need.\n\nUse a near-black frame, charcoal working surfaces and slightly raised menus in Graphite. Keep contrast low at boundaries and high on the code being reviewed.",
+    "keyCharacteristics": [
+      "Resizable panels with compact headers",
+      "Small line icons with shortcut hints",
+      "Live theme previews against real code styles"
+    ],
+    "rules": [
+      {
+        "name": "The selection rule",
+        "body": "Use `selected` for focused rows and `selection` for ranges of text. Reserve the strongest fills for selection, state and primary actions.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do keep shortcuts discoverable through tooltips and keycaps.",
+      "Do check the theme preview against the editor background."
+    ],
+    "donts": [
+      "Don't hard-code Graphite colors in new controls.",
+      "Don't animate the pane size while dragging a divider."
+    ]
+  }
+}
