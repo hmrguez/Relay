@@ -22,6 +22,10 @@ pub struct Language {
 }
 
 impl Language {
+    pub fn server_name(&self) -> Option<&'static str> {
+        self.lsp.map(|binding| binding.server.name)
+    }
+
     pub(super) fn syntax_only(syntax: &'static str) -> Self {
         Self { syntax, lsp: None }
     }

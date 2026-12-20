@@ -56,6 +56,7 @@ impl Ide {
             for (section, label, n) in [
                 (Section::General, "General", "settings-2"),
                 (Section::Appearance, "Appearance", "palette"),
+                (Section::Languages, "Languages", "book-open"),
                 (Section::Keys, "Shortcuts", "keyboard"),
             ] {
                 nav = nav.child(

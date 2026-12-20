@@ -8,6 +8,7 @@ impl Ide {
         let content = match o.section {
             Section::Appearance => self.appearance(height, cx),
             Section::General => self.general(cx),
+            Section::Languages => self.languages(cx),
             Section::Keys => self.shortcuts(cx),
         };
         let body = col()

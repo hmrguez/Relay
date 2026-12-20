@@ -21,8 +21,8 @@ fn command(_: &Path) -> anyhow::Result<Command> {
     Ok(command)
 }
 
-static SERVER: ServerConfig = ServerConfig {
-    name: "TypeScript",
+pub(super) static SERVER: ServerConfig = ServerConfig {
+    name: "typescript-language-server",
     command,
     // The syntax-only server can return an import alias during project
     // startup. Route the first definition request to semantic analysis too.

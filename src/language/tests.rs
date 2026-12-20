@@ -9,12 +9,12 @@ fn javascript_cross_file_definition_after_edit() {
     let text = "import { square } from './math.js';";
     std::fs::write(&entry, text).unwrap();
     std::fs::write(&lib, "export function square(x) { return x * x }").unwrap();
-    let mut workspace = Workspace::new();
+    let mut workspace = Workspace::default();
     let doc = workspace
         .open(&root, &entry, text, for_path(&entry))
         .unwrap()
         .unwrap();
-    let rx = &workspace.events;
+    let rx = &workspace.servers[typescript::SERVER.name].events;
     assert!(matches!(
         rx.recv_timeout(std::time::Duration::from_secs(15)),
         Ok(Event::Ready)
@@ -37,13 +37,13 @@ fn typescript_round_trip() {
     let path = root.join("main.ts");
     let text = "const item = { total: 3 };\nitem.total;\nconst bad: string = 42;";
     std::fs::write(&path, text).unwrap();
-    let mut workspace = Workspace::new();
+    let mut workspace = Workspace::default();
     let doc = workspace
         .open(&root, &path, text, for_path(&path))
         .unwrap()
         .unwrap();
-    let rx = &workspace.events;
-    let server = &workspace.servers["TypeScript"];
+    let rx = &workspace.servers[typescript::SERVER.name].events;
+    let server = &workspace.servers[typescript::SERVER.name].server;
     let timeout = std::time::Duration::from_secs(15);
     assert!(matches!(rx.recv_timeout(timeout), Ok(Event::Ready)));
     let rope = Rope::from(text);
@@ -79,7 +79,7 @@ fn typescript_round_trip() {
 #[test]
 fn highlighting_works_before_starting_any_server() {
     use gpui_component::highlighter::{HighlightTheme, SyntaxHighlighter};
-    let mut workspace = Workspace::new();
+    let mut workspace = Workspace::default();
     for (file, source) in [
         ("main.rs", "fn main() {}"),
         ("main.py", "def f(): pass"),
@@ -134,7 +134,7 @@ fn browse(files: &[(&str, &str)], symbol: &str) {
     let source = files[0].1;
     let offset = source.rfind(symbol).unwrap() + 1;
     let text = Rope::from(source);
-    let mut workspace = Workspace::new();
+    let mut workspace = Workspace::default();
     let doc = workspace
         .open(&root, &path, source, for_path(&path))
         .unwrap()

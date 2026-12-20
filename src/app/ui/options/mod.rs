@@ -31,6 +31,7 @@ fn search_index(query: &str) -> Vec<(&'static str, Target)> {
         ("Reduce motion", Section::General),
         ("Appearance", Section::Appearance),
         ("Code font", Section::Appearance),
+        ("Language servers (LSP)", Section::Languages),
         ("Keyboard shortcuts", Section::Keys),
     ];
     let matches = |s: &str| s.to_lowercase().contains(query);
@@ -38,6 +39,13 @@ fn search_index(query: &str) -> Vec<(&'static str, Target)> {
         .into_iter()
         .filter(|(name, _)| matches(name))
         .map(|(name, section)| (name, Target::Page(section)))
+        .chain(
+            language::SERVERS
+                .iter()
+                .copied()
+                .filter(|(label, name)| matches(label) || matches(name))
+                .map(|(label, _)| (label, Target::Page(Section::Languages))),
+        )
         .chain(
             palette::ALL
                 .iter()
@@ -93,7 +101,7 @@ fn toggle(
     on: bool,
     help: &'static str,
     cx: &Cx,
-    change: fn(&mut Preferences),
+    change: impl Fn(&mut Preferences) + 'static,
 ) -> Stateful<Div> {
     control(id, cx, move |v, _, _| change(&mut v.options.draft))
         .min_h(px(66.))
@@ -131,6 +139,28 @@ fn rule() -> Div {
 }
 
 impl Ide {
+    fn languages(&self, cx: &Cx) -> Div {
+        let mut rows = group();
+        for (i, &(label, name)) in language::SERVERS.iter().enumerate() {
+            if i > 0 {
+                rows = rows.child(rule());
+            }
+            let enabled = !self.options.draft.disabled_servers.contains(name);
+            rows = rows.child(toggle(label, enabled, name, cx, move |p| {
+                p.toggle_server(name)
+            }));
+        }
+        col()
+            .flex_1()
+            .gap(px(18.))
+            .child(col().gap(px(5.)).child(title("Language servers")).child(
+                div().whitespace_normal().text_color(tone(MUTED)).child(
+                    "Enable documentation, definitions and usages. Syntax highlighting stays on.",
+                ),
+            ))
+            .child(rows)
+    }
+
     fn general(&self, cx: &Cx) -> Div {
         let d = &self.options.draft;
         col().flex_1().gap(px(26.)).child(title("General")).child(
@@ -171,6 +201,10 @@ mod tests {
             ("syntax", "Functions"),
             ("motion", "Reduce motion"),
             ("sql", "Run SQL query"),
+            ("lsp", "Language servers (LSP)"),
+            ("pyright", "Python"),
+            ("jdtls", "Java"),
+            ("rust-analyzer", "Rust"),
         ] {
             assert!(search_index(query).iter().any(|(name, _)| *name == label));
         }

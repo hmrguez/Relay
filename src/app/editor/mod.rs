@@ -21,7 +21,7 @@ impl Editor {
             preview: None,
             usages: vec![],
             buffers: Default::default(),
-            languages: language::Workspace::new(),
+            languages: language::Workspace::default(),
             docs: Default::default(),
             origin: Default::default(),
         }
@@ -30,7 +30,7 @@ impl Editor {
     pub(super) fn reset(&mut self) {
         self.preview = None;
         self.buffers.clear();
-        self.languages = language::Workspace::new();
+        self.languages = language::Workspace::default();
         self.usages.clear();
     }
 }
@@ -67,28 +67,6 @@ impl Ide {
 
         let language = language::for_path(path);
         let input = code_input(language.syntax, original.clone(), w, cx);
-        let doc = match self
-            .editor
-            .languages
-            .open(&self.root, path, &original, language)
-        {
-            Ok(doc) => doc.map(Rc::new),
-            Err(error) => {
-                self.status = format!("{error:#}");
-                None
-            }
-        };
-        if let Some(link) = &doc {
-            let provider =
-                self.editor
-                    .docs
-                    .provider(link.clone(), path.to_owned(), cx.weak_entity());
-            input.update(cx, |s, _| {
-                s.lsp.hover_provider = Some(provider);
-                s.lsp.definition_provider = Some(link.clone());
-                s.lsp.completion_provider = Some(link.clone());
-            });
-        }
         let p = path.to_owned();
         let sub = cx.subscribe_in(&input, w, move |v, input, event: &InputEvent, w, cx| {
             if matches!(event, InputEvent::Blur) {
@@ -110,15 +88,75 @@ impl Ide {
             path.to_owned(),
             Buffer {
                 input,
-                doc,
+                doc: None,
                 original,
                 stamp: stamp(path),
                 state: SaveState::Clean,
                 _sub: sub,
             },
         );
+        self.connect_server(path, cx);
         Ok(())
     }
+
+    fn connect_server(&mut self, path: &Path, cx: &mut Cx) {
+        let language = language::for_path(path);
+        let Some(name) = language.server_name() else {
+            return;
+        };
+        let buffer = self.editor.buffers.get_mut(path).unwrap();
+        if cx.global::<Preferences>().disabled_servers.contains(name) {
+            buffer.doc = None;
+            buffer.input.update(cx, |state, cx| {
+                state.lsp = Default::default();
+                let text = state.text().clone();
+                if let Some(set) = state.diagnostics_mut() {
+                    set.reset(&text);
+                }
+                cx.notify();
+            });
+            return;
+        }
+        let text = buffer.input.read(cx).value();
+        let doc = match self
+            .editor
+            .languages
+            .open(&self.root, path, &text, language)
+        {
+            Ok(Some(doc)) => Rc::new(doc),
+            Ok(None) => return,
+            Err(error) => {
+                self.status = format!("{error:#}");
+                return;
+            }
+        };
+        let provider = self
+            .editor
+            .docs
+            .provider(doc.clone(), path.to_owned(), cx.weak_entity());
+        buffer.input.update(cx, |s, _| {
+            s.lsp.hover_provider = Some(provider);
+            s.lsp.definition_provider = Some(doc.clone());
+            s.lsp.completion_provider = Some(doc.clone());
+        });
+        buffer.doc = Some(doc);
+    }
+
+    pub(super) fn refresh_server(&mut self, name: &str, cx: &mut Cx) {
+        self.editor.docs.dismiss(cx);
+        self.editor.languages.stop(name);
+        let paths: Vec<_> = self
+            .editor
+            .buffers
+            .keys()
+            .filter(|p| language::for_path(p).server_name() == Some(name))
+            .cloned()
+            .collect();
+        for path in paths {
+            self.connect_server(&path, cx);
+        }
+    }
+
     pub(super) fn reload_clean(&mut self, w: &mut Window, cx: &mut Cx) {
         let mut changed = None;
         for (path, b) in self.editor.buffers.iter_mut() {

@@ -60,6 +60,7 @@ Open **Settings** with **⌘,** or the gear in the toolbar. Search by option, co
 
 - **General** controls the startup shell, Double Shift and reduced motion. The shell opens on demand by default.
 - **Appearance** offers Graphite, Dusk, Grove and Paper. Switch the code font between JetBrains Mono (default), Menlo and Monaco above the live preview. Relay uses installed fonts. The File icons section previews the custom glyphs and their shared colors. Choosing a preset clears custom colors in the draft. Select a color to edit its hex value or move the hue, saturation and lightness sliders. The code preview reflects changes as you edit. Click a suggested hue to apply it or Reset to restore that color. Terminal settings cover the foreground, background and 16 ANSI colors. Programs can still request explicit RGB or extended terminal colors.
+- **Languages** lets you switch language servers on or off across projects. JavaScript and TypeScript share one switch. Saving updates open files immediately and keeps syntax highlighting on.
 - **Shortcuts** lets you select a command and press a new combination. Delete clears the binding and Escape stops recording. **New file** and **New session** can share a shortcut that follows the sidebar, or use separate shortcuts that work anywhere. The SQL and commit actions can also share a shortcut. Relay flags other duplicates and reserves common text editing combinations. Use the undo icon for a single binding or **Reset all** for the default keymap.
 
 ## Editing and language services

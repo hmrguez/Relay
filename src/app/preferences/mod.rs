@@ -31,6 +31,7 @@ pub struct Preferences {
     pub disable_double_shift: bool,
     pub reduce_motion: bool,
     pub open_shell: bool,
+    pub disabled_servers: HashSet<String>,
 }
 impl Global for Preferences {}
 
@@ -75,6 +76,11 @@ impl Preferences {
             .map(String::as_str)
             .unwrap_or(s.default)
     }
+    pub fn toggle_server(&mut self, name: &str) {
+        if !self.disabled_servers.remove(name) {
+            self.disabled_servers.insert(name.to_owned());
+        }
+    }
     pub fn reset_keys(&mut self) {
         self.bindings.clear()
     }
@@ -118,6 +124,26 @@ mod tests {
     use super::{Preferences, SHORTCUTS, chord};
     use crate::app::actions::display;
     use gpui::Keystroke;
+    #[test]
+    fn language_servers_are_opt_out_and_saved_independently() {
+        use crate::language::{SERVERS, for_path};
+        use std::path::Path;
+        let mut prefs: Preferences = serde_json::from_str("{}").unwrap();
+        assert!(prefs.disabled_servers.is_empty());
+        for path in ["x.ts", "x.js", "x.rs", "x.py", "X.java"] {
+            let name = for_path(Path::new(path)).server_name().unwrap();
+            assert!(SERVERS.iter().any(|&(_, id)| id == name));
+            prefs.toggle_server(name);
+            let mut saved: Preferences =
+                serde_json::from_str(&serde_json::to_string(&prefs).unwrap()).unwrap();
+            assert_eq!(saved.disabled_servers.len(), 1);
+            assert!(saved.disabled_servers.contains(name));
+            saved.toggle_server(name);
+            assert!(saved.disabled_servers.is_empty());
+            prefs = saved;
+        }
+    }
+
     #[test]
     fn code_font_is_backwards_compatible() {
         let old: Preferences = serde_json::from_str("{}").unwrap();

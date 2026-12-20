@@ -24,25 +24,30 @@ pub fn file(uri: &str) -> Option<PathBuf> {
     Url::parse(uri).ok()?.to_file_path().ok()
 }
 
-/// Each project owns its servers and event stream. Dropping this workspace
-/// disconnects late diagnostics when switching projects.
-pub struct Workspace {
-    servers: HashMap<&'static str, Arc<Server>>,
-    sender: mpsc::Sender<Event>,
+pub const SERVERS: &[(&str, &str)] = &[
+    ("JavaScript & TypeScript", typescript::SERVER.name),
+    ("Rust", browsing::RUST.name),
+    ("Python", browsing::PYTHON.name),
+    ("Java", browsing::JAVA.name),
+];
+
+// Dropping a single server also disconnects its queued diagnostics and exit event.
+struct Running {
+    server: Arc<Server>,
     events: mpsc::Receiver<Event>,
 }
 
+#[derive(Default)]
+pub struct Workspace {
+    servers: HashMap<&'static str, Running>,
+}
+
 impl Workspace {
-    pub fn new() -> Self {
-        let (sender, events) = mpsc::channel();
-        Self {
-            servers: HashMap::new(),
-            sender,
-            events,
-        }
+    pub fn stop(&mut self, name: &str) {
+        self.servers.remove(name);
     }
     pub fn next_event(&self) -> Option<Event> {
-        self.events.try_recv().ok()
+        self.servers.values().find_map(|s| s.events.try_recv().ok())
     }
     pub fn open(
         &mut self,
@@ -55,16 +60,17 @@ impl Workspace {
             return Ok(None);
         };
         let config = binding.server;
-        let server = match self.servers.entry(config.name) {
+        let running = match self.servers.entry(config.name) {
             std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
             std::collections::hash_map::Entry::Vacant(e) => {
-                let server = Server::spawn(root, self.sender.clone(), config)
+                let (sender, events) = mpsc::channel();
+                let server = Server::spawn(root, sender, config)
                     .with_context(|| format!("{} unavailable", config.name))?;
-                e.insert(server)
+                e.insert(Running { server, events })
             }
         };
         Ok(Some(Document::new(
-            server.clone(),
+            running.server.clone(),
             path,
             binding,
             text.to_owned(),

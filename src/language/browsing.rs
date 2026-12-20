@@ -7,7 +7,7 @@ use std::{
 
 pub(super) struct Browsing;
 
-static RUST: ServerConfig = ServerConfig {
+pub(super) static RUST: ServerConfig = ServerConfig {
     name: "rust-analyzer",
     command: |_| Ok(Command::new("rust-analyzer")),
     // Browsing a project shouldn't run cargo check or compile build scripts.
@@ -20,7 +20,7 @@ static RUST: ServerConfig = ServerConfig {
     },
 };
 
-static PYTHON: ServerConfig = ServerConfig {
+pub(super) static PYTHON: ServerConfig = ServerConfig {
     name: "pyright-langserver",
     command: |_| {
         let mut cmd = Command::new("pyright-langserver");
@@ -30,7 +30,7 @@ static PYTHON: ServerConfig = ServerConfig {
     options: || json!({}),
 };
 
-static JAVA: ServerConfig = ServerConfig {
+pub(super) static JAVA: ServerConfig = ServerConfig {
     name: "jdtls",
     command: |root| {
         // Eclipse needs a separate writable workspace per project.

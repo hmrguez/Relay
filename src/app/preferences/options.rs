@@ -3,6 +3,7 @@ use super::*;
 pub enum Section {
     General,
     Appearance,
+    Languages,
     Keys,
 }
 
@@ -162,7 +163,13 @@ impl Ide {
                 cx.notify();
                 return;
             }
+            let previous = cx.global::<Preferences>().disabled_servers.clone();
             cx.set_global(self.options.draft.clone());
+            for &(_, name) in language::SERVERS {
+                if previous.contains(name) != self.options.draft.disabled_servers.contains(name) {
+                    self.refresh_server(name, cx);
+                }
+            }
             if changed {
                 self.refresh_diff_colors(cx)
             }
