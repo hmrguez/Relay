@@ -2,6 +2,8 @@ pub(crate) mod appearance;
 pub(crate) mod layout;
 use layout::{Pane, divider, extent};
 mod data;
+mod file_icons;
+use file_icons::file_icon;
 pub(crate) mod options;
 mod version;
 use super::*;
@@ -13,6 +15,9 @@ use std::borrow::Cow;
 pub struct Assets;
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
+        if let Some(svg) = file_icons::asset(path) {
+            return Ok(Some(Cow::Borrowed(svg)));
+        }
         let body = match path {
             "icons/upload.svg" => {
                 r#"<path d="M12 16V3m-6 6 6-6 6 6M3 16v3q0 2 2 2h14q2 0 2-2v-3"/>"#
@@ -45,9 +50,6 @@ impl AssetSource for Assets {
             }
             "icons/codex.svg" => {
                 r#"<path d="M12 3a5 5 0 0 1 8 5 5 5 0 0 1 0 8 5 5 0 0 1-8 5 5 5 0 0 1-8-5 5 5 0 0 1 0-8 5 5 0 0 1 8-5ZM8 10l4-2 4 2v5l-4 2-4-2zM8 10V6l5-3m3 7 4-2m-4 7 4 1m-8 1v4m-4-6-4 1m8-8V3"/>"#
-            }
-            "icons/react.svg" => {
-                r#"<ellipse cx="12" cy="12" rx="11" ry="4"/><ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(-60 12 12)"/><circle cx="12" cy="12" r="1"/>"#
             }
             "icons/target.svg" => {
                 r#"<circle cx="12" cy="12" r="9"/><path d="M12 0v7m0 10v7M0 12h7m10 0h7"/>"#
@@ -159,28 +161,6 @@ fn badge(s: String, c: Token, sz: f32) -> Div {
         .font_weight(FontWeight::SEMIBOLD)
         .text_size(px(sz * 0.62))
         .child(s)
-}
-fn file_icon(p: &Path) -> Div {
-    if p.file_name().is_some_and(|s| s == ".gitignore") {
-        return row().size(px(16.)).justify_center().child("⊘");
-    }
-    let ext = p.extension().and_then(|s| s.to_str()).unwrap_or("");
-    let d = row().justify_center().flex_none().size(px(16.));
-    match ext {
-        "tsx" | "jsx" => d.child(icon("react").text_color(tone(REACT))),
-        "ts" | "mts" | "cts" => d.child(badge("TS".into(), TS, 12.)),
-        "js" | "mjs" | "cjs" => d.child(badge("JS".into(), JS, 12.)),
-        "css" | "scss" => d.child(badge("≡".into(), CSS, 13.)),
-        "json" | "jsonc" => d
-            .text_size(px(12.))
-            .font_family("JetBrains Mono")
-            .text_color(tone(JSON))
-            .child("{}"),
-        "rs" => d.child(badge("R".into(), RUST, 12.)),
-        "sqlite" | "db" | "sqlite3" => d.child(icon("db").text_color(tone(SQLITE))),
-        "gitignore" => d.child("⊘"),
-        _ => d.child(icon("file").size(px(14.)).text_color(tone(MUTED))),
-    }
 }
 fn keyboard_control(d: Stateful<Div>) -> Stateful<Div> {
     d.tab_index(0).focus(|d| {
