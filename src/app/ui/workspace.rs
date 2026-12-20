@@ -1,6 +1,6 @@
 use super::*;
 impl Ide {
-    pub(in crate::app::ui) fn page_header(&self, width: f32, cx: &Cx) -> Div {
+    pub(in crate::app::ui) fn page_header(&self, width: f32, w: &Window, cx: &Cx) -> Div {
         let compact = width < 420.;
         let bar = strip()
             .pl(px(8.))
@@ -20,8 +20,14 @@ impl Ide {
                         .px(px(6.))
                         .h(px(28.))
                         .child(file_icon(p))
-                        .flex_1()
-                        .max_w(px(360.))
+                        .w(px((label_width(&name(p), w)
+                            + 58.
+                            + if self.editor.buffers.get(p).is_some_and(|b| b.dirty()) {
+                                13.
+                            } else {
+                                0.
+                            })
+                        .min(360.)))
                         .child(fitted(name(p), true))
                         .map(|d| full_label(d, p.display().to_string()))
                         .when(self.editor.buffers.get(p).is_some_and(|b| b.dirty()), |d| {
@@ -29,7 +35,7 @@ impl Ide {
                         })
                         .child(down()),
                 )
-                .child(div().flex_grow())
+                .child(spacer())
                 .when(compact, |d| {
                     d.child(tool(
                         "ellipsis",
@@ -83,7 +89,7 @@ impl Ide {
                 .child(tool("history", "Recent Files", A::Pick(Picker::Recent), cx)),
         }
     }
-    pub(in crate::app::ui) fn home(&self, width: f32, cx: &Cx) -> Div {
+    pub(in crate::app::ui) fn home(&self, width: f32, w: &Window, cx: &Cx) -> Div {
         let mut actions = col()
             .w(px(300.))
             .max_w(relative(0.95))
@@ -125,15 +131,24 @@ impl Ide {
                     .when(!key.is_empty(), |d| d.child(keycap(key))),
             );
         }
-        panel().flex_1().child(self.page_header(width, cx)).child(
-            col()
-                .flex_1()
-                .items_center()
-                .justify_center()
-                .child(appear(cx, "home", actions)),
-        )
+        panel()
+            .flex_1()
+            .child(self.page_header(width, w, cx))
+            .child(
+                col()
+                    .flex_1()
+                    .items_center()
+                    .justify_center()
+                    .child(appear(cx, "home", actions)),
+            )
     }
-    pub(in crate::app::ui) fn workspace(&mut self, top: f32, width: f32, cx: &Cx) -> Div {
+    pub(in crate::app::ui) fn workspace(
+        &mut self,
+        top: f32,
+        width: f32,
+        w: &Window,
+        cx: &Cx,
+    ) -> Div {
         if self.page == Page::Review {
             self.vcs.fit_review(top, width);
         }
@@ -145,11 +160,11 @@ impl Ide {
                 .gap(px(14.))
                 .child(dim(self.status.clone()))
                 .child(button("choose-folder", "Open Project…", A::Project, cx)),
-            Page::Empty => self.home(width, cx),
+            Page::Empty => self.home(width, w, cx),
             Page::File(p) => panel()
                 .flex_1()
                 .h_full()
-                .child(self.page_header(width, cx))
+                .child(self.page_header(width, w, cx))
                 .child(self.file_view(p, width, cx)),
             Page::DataSource => {
                 if let Some(bucket) = self.bucket() {

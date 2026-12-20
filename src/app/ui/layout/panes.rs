@@ -23,7 +23,7 @@ impl Ide {
             Area::Sidebar if self.panel != Panel::Hidden => self.sidebar(self.panel, height, w, cx),
             Area::Workspace => {
                 self.editor.origin = point(px(7.), px(97.));
-                self.workspace(height, width, cx)
+                self.workspace(height, width, w, cx)
                     .track_focus(&self.workspace_focus)
             }
             Area::Data if self.console.visible => {
@@ -152,7 +152,7 @@ impl Ide {
             split_view = Some((pane, n, session));
         }
         work = work.child(
-            self.workspace(work_height, work_width, cx)
+            self.workspace(work_height, work_width, w, cx)
                 .track_focus(&self.workspace_focus),
         );
         if let Some((pane, n, session)) = split_view {
