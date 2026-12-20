@@ -266,7 +266,7 @@ impl Ide {
             .flex_1()
             .min_w_0()
             .min_h_0()
-            .child(self.workspace(top, cx));
+            .child(self.workspace(top, cx).track_focus(&self.workspace_focus));
         let mut work_height = top;
         let (split, split_fraction) =
             self.exits

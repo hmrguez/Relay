@@ -132,6 +132,26 @@ impl Vcs {
             }
         })
     }
+    pub fn pan_horizontal(&mut self, dx: f32) {
+        self.x = (self.x + dx).clamp(0., (self.diff.max_width as f32 * 8. - 80.).max(0.));
+    }
+    pub fn pan_review(&mut self, key: &str) {
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        let mut offset = handle.offset();
+        let page = (handle.bounds().size.height - px(22.)).max(px(22.));
+        match key {
+            "up" => offset.y += px(22.),
+            "down" => offset.y -= px(22.),
+            "pageup" => offset.y += page,
+            "pagedown" => offset.y -= page,
+            "home" => offset.y = px(0.),
+            "end" => offset.y = -handle.max_offset().height,
+            "left" => return self.pan_horizontal(-32.),
+            "right" => return self.pan_horizontal(32.),
+            _ => return,
+        }
+        handle.set_offset(offset);
+    }
     fn scroll_hunk(&self) {
         if let Some(index) = self.hunk_index() {
             self.scroll

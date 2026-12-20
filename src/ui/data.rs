@@ -187,7 +187,7 @@ impl Ide {
             let active = self.data.active == Some(i);
             let pg = s.kind == Kind::Postgres;
             list = list.child(
-                keyboard_control(click(("source", i), A::Data(D::Open(i)), cx))
+                click(("source", i), A::Data(D::Open(i)), cx)
                     .group("source")
                     .h(px(29.))
                     .flex_none()
@@ -238,22 +238,18 @@ impl Ide {
                     if t[0] != schema {
                         schema = t[0].clone();
                         list = list.child(
-                            keyboard_control(click(
-                                ("schema", j),
-                                A::Data(D::Schema(schema.clone())),
-                                cx,
-                            ))
-                            .pl(px(19.))
-                            .gap(px(7.))
-                            .h(px(29.))
-                            .flex_none()
-                            .child(icon(if folded {
-                                "chevron-right"
-                            } else {
-                                "chevron-down"
-                            }))
-                            .child(icon("folder"))
-                            .child(schema.clone()),
+                            click(("schema", j), A::Data(D::Schema(schema.clone())), cx)
+                                .pl(px(19.))
+                                .gap(px(7.))
+                                .h(px(29.))
+                                .flex_none()
+                                .child(icon(if folded {
+                                    "chevron-right"
+                                } else {
+                                    "chevron-down"
+                                }))
+                                .child(icon("folder"))
+                                .child(schema.clone()),
                         )
                     }
                     if folded {
@@ -270,7 +266,7 @@ impl Ide {
                         t[1].replace('\'', "''")
                     );
                     list = list.child(
-                        keyboard_control(click(("relation", j), A::Data(D::Preview(sql)), cx))
+                        click(("relation", j), A::Data(D::Preview(sql)), cx)
                             .pl(px(56.))
                             .gap(px(7.))
                             .h(px(29.))
@@ -281,13 +277,9 @@ impl Ide {
                             )
                             .child(div().truncate().flex_1().child(t[1].clone()))
                             .child(
-                                keyboard_control(click(
-                                    ("columns", j),
-                                    A::Data(D::Preview(columns)),
-                                    cx,
-                                ))
-                                .child(icon("inspector").size(px(14.)))
-                                .tooltip(|w, cx| Tooltip::new("Columns").build(w, cx)),
+                                click(("columns", j), A::Data(D::Preview(columns)), cx)
+                                    .child(icon("inspector").size(px(14.)))
+                                    .tooltip(|w, cx| Tooltip::new("Columns").build(w, cx)),
                             ),
                     );
                 }
@@ -315,7 +307,7 @@ impl Ide {
                         .unwrap_or("/");
                     let open = self.data.prefix.starts_with(key);
                     list = list.child(
-                        keyboard_control(click(("prefix", j), A::Data(D::Folder(key.clone())), cx))
+                        click(("prefix", j), A::Data(D::Folder(key.clone())), cx)
                             .gap(px(7.))
                             .h(px(29.))
                             .pl(px(44. + 16. * depth as f32))
@@ -333,7 +325,7 @@ impl Ide {
         for (i, p) in self.settings.databases.iter().enumerate() {
             let active = self.db.as_ref() == Some(p);
             list = list.child(
-                keyboard_control(click(("db", i), A::Database(p.clone()), cx))
+                click(("db", i), A::Database(p.clone()), cx)
                     .h(px(29.))
                     .flex_none()
                     .gap(px(7.))
@@ -352,7 +344,7 @@ impl Ide {
             if active {
                 for (j, t) in self.tables.iter().enumerate() {
                     list = list.child(
-                        keyboard_control(click(("table", j), A::Table(t.clone()), cx))
+                        click(("table", j), A::Table(t.clone()), cx)
                             .h(px(29.))
                             .pl(px(37.))
                             .gap(px(6.))
@@ -405,7 +397,7 @@ impl Ide {
                 D::Download(key.clone())
             };
             list = list.child(
-                keyboard_control(click(("object", i), A::Data(action), cx))
+                click(("object", i), A::Data(action), cx)
                     .h(px(38.))
                     .px(px(10.))
                     .gap(px(10.))
@@ -418,8 +410,7 @@ impl Ide {
                     .child(div().truncate().flex_1().child(name))
                     .child(dim(size.clone()).text_size(px(12.)))
                     .child(
-                        row()
-                            .id(("copy-uri", i))
+                        keyboard_control(row().id(("copy-uri", i)))
                             .size(px(26.))
                             .justify_center()
                             .rounded(px(7.))

@@ -776,7 +776,7 @@ impl Ide {
             panes.push((self.sidebar_focus.clone(), target));
         }
         let page = self.page_handle(cx);
-        panes.push((page.clone(), Some(page)));
+        panes.push((self.workspace_focus.clone(), Some(page)));
         if self.split_visible()
             && let Some(t) = self.last_agent.as_deref().and_then(|id| self.terminal(id))
         {
@@ -794,11 +794,10 @@ impl Ide {
             let f = t.read(cx).focus.clone();
             panes.push((f.clone(), Some(f)));
         }
-        let current = panes.iter().position(|(f, _)| f.is_focused(w)).or_else(|| {
-            panes
-                .iter()
-                .position(|(f, _)| f != &self.focus && f.contains_focused(w, cx))
-        });
+        let current = panes
+            .iter()
+            .position(|(f, _)| f.is_focused(w))
+            .or_else(|| panes.iter().position(|(f, _)| f.contains_focused(w, cx)));
         let n = panes.len();
         let next = current.map_or(0, |i| {
             if reverse {
@@ -866,6 +865,16 @@ impl Ide {
             self.act(a, w, cx)
         } else if k == "tab"
             && self.picker.is_none()
+            && self.panel == Panel::Commit
+            && self.vcs.message.focus_handle(cx).is_focused(w)
+        {
+            if m.shift {
+                w.focus_prev()
+            } else {
+                w.focus_next()
+            }
+        } else if k == "tab"
+            && self.picker.is_none()
             && let Some(t) = self
                 .shells
                 .iter()
@@ -873,7 +882,19 @@ impl Ide {
                 .find(|t| t.read(cx).focus.is_focused(w))
         {
             t.read(cx).send_tab(m.shift)
+        } else if self.picker.is_none()
+            && self.page == Page::Review
+            && self.workspace_focus.is_focused(w)
+            && !m.modified()
+            && matches!(
+                k,
+                "up" | "down" | "left" | "right" | "pageup" | "pagedown" | "home" | "end"
+            )
+        {
+            self.vcs.pan_review(k);
+            cx.notify()
         } else if self.vcs.visible
+            && !self.vcs.console
             && self.vcs.log_focus.is_focused(w)
             && matches!(k, "up" | "down" | "enter")
             && !m.platform
@@ -953,7 +974,7 @@ impl Ide {
             self.results_scroll.scroll_to_item(self.selected);
             cx.notify()
         } else {
-            if k == "escape" && self.page == Page::Review && self.focus.is_focused(w) {
+            if k == "escape" && self.page == Page::Review && self.workspace_focus.is_focused(w) {
                 self.act(CommandId::Back, w, cx)
             } else if self.picker.is_some()
                 && let Some(a) = self.shortcut(key, w, cx)

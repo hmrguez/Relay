@@ -303,7 +303,7 @@ impl Ide {
             );
         for (i, (label, a)) in self.vcs.menu_items().into_iter().enumerate() {
             menu = menu.child(
-                click(("git-item", i), a, cx)
+                list_item(("git-item", i), a, cx)
                     .h(px(31.))
                     .px(px(9.))
                     .gap(px(9.))
@@ -532,8 +532,7 @@ impl Ide {
                 .on_scroll_wheel(cx.listener(|v, e: &ScrollWheelEvent, _, cx| {
                     let dx = f32::from(e.delta.pixel_delta(px(22.)).x);
                     if dx != 0. {
-                        v.vcs.x = (v.vcs.x - dx)
-                            .clamp(0., (v.vcs.diff.max_width as f32 * 8. - 80.).max(0.));
+                        v.vcs.pan_horizontal(-dx);
                         cx.notify()
                     }
                 }))
@@ -880,7 +879,7 @@ impl Ide {
             let msg = format!("{}  {}", hash, r.subject);
             let graph = graph(r, &mut lanes);
             list = list.child(
-                click(("commit-row", i), A::Git(G::Select(i)), cx)
+                list_item(("commit-row", i), A::Git(G::Select(i)), cx)
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(move |v, _, w, cx| {

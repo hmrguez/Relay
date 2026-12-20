@@ -142,6 +142,7 @@ struct Ide {
     tree_focus: FocusHandle,
     toolbar_focus: FocusHandle,
     sidebar_focus: FocusHandle,
+    workspace_focus: FocusHandle,
     data_focus: FocusHandle,
     tree_scroll: ScrollHandle,
     tree_index: usize,
@@ -230,6 +231,7 @@ impl Ide {
             tree_focus: cx.focus_handle(),
             toolbar_focus: cx.focus_handle(),
             sidebar_focus: cx.focus_handle(),
+            workspace_focus: cx.focus_handle(),
             data_focus: cx.focus_handle(),
             tree_scroll: ScrollHandle::new(),
             tree_index: 0,
@@ -397,7 +399,7 @@ impl Ide {
         self.status.clear();
         self.refresh(cx);
 
-        w.focus(&self.focus);
+        w.focus(&self.workspace_focus);
         let path = self.settings.recent.iter().find(|p| p.is_file()).cloned();
         if let Some(path) = path {
             self.open(path, None, w, cx)
@@ -607,14 +609,14 @@ impl Ide {
     fn page_handle(&self, cx: &App) -> FocusHandle {
         match &self.page {
             Page::File(p) => self.buffers[p].input.focus_handle(cx),
-            Page::DataSource if self.bucket().is_some() => self.focus.clone(),
+            Page::DataSource if self.bucket().is_some() => self.workspace_focus.clone(),
             Page::DataSource => self.sql.focus_handle(cx),
-            Page::Review => self.focus.clone(),
+            Page::Review => self.workspace_focus.clone(),
             Page::Agent(id) => self
                 .terminal(id)
                 .map(|t| t.read(cx).focus.clone())
-                .unwrap_or(self.focus.clone()),
-            Page::Empty => self.focus.clone(),
+                .unwrap_or(self.workspace_focus.clone()),
+            Page::Empty => self.workspace_focus.clone(),
         }
     }
     fn focus_page(&self, w: &mut Window, cx: &App) {

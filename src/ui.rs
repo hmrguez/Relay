@@ -166,16 +166,14 @@ fn badge(s: String, c: Token, sz: f32) -> Div {
         .child(s)
 }
 fn keyboard_control(d: Stateful<Div>) -> Stateful<Div> {
-    d.tab_index(0).focus(|d| {
-        d.shadow(vec![BoxShadow {
-            color: tone(LINK).into(),
-            offset: point(px(0.), px(0.)),
-            blur_radius: px(0.),
-            spread_radius: px(1.),
-        }])
-    })
+    d.tab_index(0)
+        .focus(|d| d.visible().border_1().border_color(tone(LINK)))
 }
 fn click(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
+    keyboard_control(list_item(id, action, cx))
+}
+// Arrow-key lists have a single focus stop, independent of their length.
+fn list_item(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
     row()
         .id(id)
         .rounded(px(7.))
@@ -198,7 +196,7 @@ fn tool(n: &'static str, tip: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
     } else {
         format!("{tip}   {key}")
     };
-    keyboard_control(click(tip, a, cx))
+    click(tip, a, cx)
         .justify_center()
         .size(px(28.))
         .rounded_full()
@@ -207,7 +205,7 @@ fn tool(n: &'static str, tip: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
         .tooltip(move |w, cx| Tooltip::new(title.clone()).build(w, cx))
 }
 fn button(id: &'static str, label: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
-    keyboard_control(click(id, a, cx))
+    click(id, a, cx)
         .h(px(29.))
         .bg(tone(RAISED))
         .px(px(10.))
@@ -423,7 +421,7 @@ impl Ide {
         ] {
             let key = hint(&a, cx);
             actions = actions.child(
-                keyboard_control(click(label, a, cx))
+                click(label, a, cx)
                     .h(px(36.))
                     .gap(px(10.))
                     .px(px(12.))
@@ -496,7 +494,7 @@ impl Ide {
             } else {
                 A::Open(p.clone(), None)
             };
-            let item = click(("file", i), action, cx)
+            let item = list_item(("file", i), action, cx)
                 .h(px(29.))
                 .flex_none()
                 .mx(px(7.))
@@ -583,7 +581,8 @@ impl Ide {
                     .border_1()
                     .border_color(tone(LINE))
                     .when(!selected, |d| {
-                        d.cursor_pointer()
+                        keyboard_control(d)
+                            .cursor_pointer()
                             .hover(|d| d.bg(tone(HOVER)))
                             .on_click(cx.listener(|v, _, w, cx| v.act(A::Filter, w, cx)))
                     })
@@ -601,7 +600,7 @@ impl Ide {
             let live = chat.terminal.as_ref().is_some_and(|t| !t.read(cx).ended());
             let menu = A::Pick(Picker::Session(id.clone()));
             list = list.child(
-                keyboard_control(click(("chat", i), A::Session(id.clone()), cx))
+                click(("chat", i), A::Session(id.clone()), cx)
                     .group("chat")
                     .flex_none()
                     .h(px(32.))
@@ -1089,7 +1088,7 @@ impl Ide {
         }
         for (i, (label, hint, a)) in choices.into_iter().enumerate() {
             results = results.child(
-                click(("choice", i), a.clone(), cx)
+                list_item(("choice", i), a.clone(), cx)
                     .h(px(33.))
                     .flex_none()
                     .mx(px(5.))
