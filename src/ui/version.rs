@@ -5,31 +5,22 @@ fn check(on: bool) -> Div {
         .justify_center()
         .size(px(15.))
         .flex_none()
-        .rounded(px(3.))
+        .rounded(px(5.))
         .border_1()
-        .border_color(rgb(0x5d6066))
-        .bg(rgb(if on { 0x3574d9 } else { LINE }))
+        .border_color(rgb(EDGE))
+        .bg(rgb(if on { ACCENT } else { LINE }))
         .when(on, |d| {
-            d.child(icon("check").size(px(13.)).text_color(rgb(0xffffff)))
+            d.child(icon("check").size(px(13.)).text_color(rgb(ON_ACCENT)))
         })
-}
-fn strip() -> Div {
-    row()
-        .h(px(32.))
-        .gap(px(2.))
-        .flex_none()
-        .px(px(6.))
-        .border_b_1()
-        .border_color(rgb(LINE))
 }
 fn text_field(f: &Field) -> Div {
     row()
-        .h(px(26.))
-        .rounded(px(3.))
+        .h(px(31.))
+        .rounded(px(7.))
         .px(px(6.))
         .gap(px(6.))
         .border_1()
-        .border_color(rgb(0x45484e))
+        .border_color(rgb(EDGE))
         .child(icon("search").size(px(14.)))
         .child(
             div().min_w_0().flex_1().child(
@@ -43,16 +34,16 @@ fn text_field(f: &Field) -> Div {
 }
 fn color(code: &str) -> u32 {
     match code.trim() {
-        "D" => 0x999999,
-        "A" => 0x79aa72,
-        "??" => 0xc57866,
-        _ => 0x65a9c7,
+        "D" => MUTED,
+        "A" => SUCCESS,
+        "??" => DANGER,
+        _ => LINK,
     }
 }
 impl Ide {
     pub(super) fn commit_panel(&self, cx: &Cx) -> Div {
         let g = &self.vcs;
-        let mut list = col().id("changes").overflow_y_scroll().flex_1().px(px(13.));
+        let mut list = col().id("changes").overflow_y_scroll().flex_1().px(px(7.));
         for new in [false, true] {
             let files: Vec<_> = g
                 .repo
@@ -66,13 +57,15 @@ impl Ide {
             }
             let folded = g.folded[new as usize];
             let checked = files.iter().all(|(_, r)| g.checked.contains(&r.path));
-            let label = if new { "Unversioned Files" } else { "Changes" };
+            let label = if new { "Untracked" } else { "Changes" };
             list = list.child(
                 click(label, A::Git(G::Fold(new)), cx)
                     .gap(px(4.))
-                    .h(px(22.))
+                    .h(px(28.))
                     .flex_none()
-                    .bg(rgb(HOVER))
+                    .bg(rgb(RAISED))
+                    .px(px(6.))
+                    .gap(px(7.))
                     .child(
                         icon(if folded {
                             "chevron-right"
@@ -93,13 +86,7 @@ impl Ide {
                         )
                     })
                     .child(heading(label))
-                    .when(!files.is_empty(), |d| {
-                        d.child(dim(format!(
-                            "{} file{}",
-                            files.len(),
-                            if files.len() == 1 { "" } else { "s" }
-                        )))
-                    }),
+                    .when(!files.is_empty(), |d| d.child(dim(files.len().to_string()))),
             );
             if folded {
                 continue;
@@ -116,12 +103,12 @@ impl Ide {
                 let title = op.label();
                 list = list.child(
                     click(("change", i), A::Git(G::Diff(c.path.clone(), None)), cx)
-                        .h(px(23.))
+                        .h(px(29.))
                         .flex_none()
                         .pl(px(17.))
                         .gap(px(5.))
                         .group("change")
-                        .when(active, |d| d.bg(rgb(BLUE)))
+                        .when(active, |d| d.bg(rgb(SELECTED)))
                         .child(
                             click(("check", i), A::Git(G::Check(c.path.clone())), cx)
                                 .child(check(g.checked.contains(&c.path))),
@@ -150,10 +137,12 @@ impl Ide {
                 );
             }
         }
-        let mut tools =
-            strip()
-                .border_0()
-                .child(tool("refresh", "Refresh Changes", A::Git(G::Refresh), cx));
+        let mut tools = strip().px(px(8.)).gap(px(2.)).border_0().child(tool(
+            "refresh",
+            "Refresh Changes",
+            A::Git(G::Refresh),
+            cx,
+        ));
         if let Some(c) = g.repo.changes.iter().find(|c| {
             self.page == Page::Review
                 && g.revision.is_none()
@@ -177,9 +166,15 @@ impl Ide {
             .child(
                 strip()
                     .px(px(13.))
+                    .child(icon("commit"))
                     .child(heading("Commit"))
                     .child(spacer())
-                    .child(tool("minus", "Hide Commit", A::Panel(Panel::Commit), cx)),
+                    .child(tool(
+                        "panel-left-close",
+                        "Hide Commit",
+                        A::Panel(Panel::Commit),
+                        cx,
+                    )),
             )
             .child(
                 tools
@@ -211,7 +206,7 @@ impl Ide {
             .child(
                 col()
                     .h(relative(0.48))
-                    .max_h(px(367.))
+                    .max_h(px(225.))
                     .flex_none()
                     .border_t_1()
                     .border_color(rgb(LINE))
@@ -229,7 +224,7 @@ impl Ide {
                             )
                             .child(
                                 click("last", A::Git(G::Message(g.repo.last.clone())), cx)
-                                    .text_color(rgb(0x77a8ed))
+                                    .text_color(rgb(LINK))
                                     .child("last commit")
                                     .child(down()),
                             )
@@ -244,15 +239,15 @@ impl Ide {
                         div()
                             .flex_1()
                             .min_h_0()
-                            .rounded(px(3.))
+                            .rounded(px(7.))
                             .border_1()
-                            .border_color(rgb(0x45474c))
+                            .border_color(rgb(EDGE))
                             .p(px(6.))
                             .child(code(&g.message).line_height(px(19.))),
                     )
                     .child(
                         row()
-                            .h(px(40.))
+                            .h(px(46.))
                             .gap(px(6.))
                             .flex_none()
                             .child(
@@ -263,10 +258,11 @@ impl Ide {
                                     cx,
                                 )
                                 .px(px(13.))
-                                .when(enabled, |d| d.bg(rgb(0x3574d9))),
+                                .when(enabled, |d| d.bg(rgb(ACCENT)).text_color(rgb(ON_ACCENT)))
+                                .when(!enabled, |d| d.opacity(0.5)),
                             )
-                            .child(button(
-                                "commit-push",
+                            .child(tool(
+                                "arrow-up",
                                 "Commit and Push…",
                                 A::Git(G::Commit(true)),
                                 cx,
@@ -286,18 +282,18 @@ impl Ide {
         let mut menu = col()
             .absolute()
             .left(pos.x.min(size.width - px(300.)).max(px(0.)))
-            .top(pos.y.min(size.height - px(250.)).max(px(0.)))
+            .top(pos.y.min(size.height - px(275.)).max(px(0.)))
             .w(px(288.))
-            .bg(rgb(LINE))
+            .bg(rgb(MENU))
             .border_1()
-            .border_color(rgb(0x4c4e52))
-            .rounded(px(8.))
+            .border_color(rgb(EDGE))
+            .rounded(px(12.))
             .shadow_lg()
             .p(px(5.))
             .on_mouse_down_out(cx.listener(|v, _, w, cx| v.act(A::Git(G::CloseMenu), w, cx)))
             .child(
                 strip()
-                    .h(px(26.))
+                    .h(px(31.))
                     .gap(px(6.))
                     .child(icon("branch"))
                     .child(heading("Git"))
@@ -307,10 +303,10 @@ impl Ide {
         for (i, (label, a)) in self.vcs.menu_items().into_iter().enumerate() {
             menu = menu.child(
                 click(("git-item", i), a, cx)
-                    .h(px(26.))
+                    .h(px(31.))
                     .px(px(9.))
                     .gap(px(9.))
-                    .when(i == self.vcs.menu_index, |d| d.bg(rgb(BLUE)))
+                    .when(i == self.vcs.menu_index, |d| d.bg(rgb(SELECTED)))
                     .child(icon(
                         [
                             "commit", "review", "history", "history", "user", "branch", "tag",
@@ -319,7 +315,15 @@ impl Ide {
                     .child(label),
             );
         }
-        div().absolute().inset_0().occlude().child(menu)
+        div()
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(menu.with_animation(
+                "git-menu",
+                Animation::new(Duration::from_millis(115)).with_easing(ease_out_quint()),
+                |d, t| d.opacity(0.35 + 0.65 * t),
+            ))
     }
     pub(super) fn diff_view(&self, cx: &Cx) -> Div {
         let g = &self.vcs;
@@ -343,10 +347,8 @@ impl Ide {
             .flex_1()
             .child(
                 strip()
-                    .h(px(38.))
-                    .m(px(5.))
-                    .rounded(px(5.))
-                    .bg(rgb(0x242528))
+                    .px(px(8.))
+                    .gap(px(1.))
                     .child(tool(
                         "arrow-up",
                         "Previous Difference",
@@ -368,11 +370,11 @@ impl Ide {
                         ))
                     })
                     .child(spacer())
-                    .child(format!(
-                        "{} difference{}",
-                        diff.hunks.len(),
-                        if diff.hunks.len() == 1 { "" } else { "s" }
-                    ))
+                    .child(dim(format!(
+                        "{} / {}",
+                        (g.hunk + 1).min(diff.hunks.len()),
+                        diff.hunks.len()
+                    )))
                     .child(spacer())
                     .child(
                         tool("split", "Side by Side", A::Git(G::ToggleDiff(false)), cx)
@@ -392,7 +394,8 @@ impl Ide {
             )
             .child(
                 strip()
-                    .h(px(25.))
+                    .h(px(33.))
+                    .bg(rgb(RAISED))
                     .child(header(&diff.left))
                     .child(header(&diff.right)),
             );
@@ -455,7 +458,7 @@ impl Ide {
                         let bg = if !l.changed {
                             BG
                         } else if v.is_none() {
-                            0x222326
+                            RAISED
                         } else if !unified && l.a.is_some() && l.b.is_some() {
                             0x243b55
                         } else if left {
@@ -524,7 +527,7 @@ impl Ide {
             col()
                 .flex_1()
                 .font_family("JetBrains Mono")
-                .text_color(rgb(ICON))
+                .text_color(rgb(CODE))
                 .on_scroll_wheel(cx.listener(|v, e: &ScrollWheelEvent, _, cx| {
                     let dx = f32::from(e.delta.pixel_delta(px(22.)).x);
                     if dx != 0. {
@@ -619,8 +622,10 @@ impl Ide {
             head = head.child(
                 click(tab, A::Git(G::Console(on)), cx)
                     .px(px(9.))
-                    .h(px(24.))
-                    .when(g.console == on, |d| d.bg(rgb(BLUE)))
+                    .h(px(27.))
+                    .rounded_full()
+                    .bg(rgb(RAISED))
+                    .when(g.console == on, |d| d.bg(rgb(SELECTED)))
                     .child(tab),
             )
         }
@@ -723,7 +728,7 @@ impl Ide {
                         cx,
                     )
                     .pl(px(22.))
-                    .h(px(23.))
+                    .h(px(29.))
                     .flex_none()
                     .child("HEAD (Current Branch)"),
                 );
@@ -750,36 +755,33 @@ impl Ide {
                     .filter(|b| items.contains(*b) && b.to_lowercase().contains(&q))
                 {
                     let branch = b.clone();
-                    list =
-                        list.child(
-                            click(
-                                SharedString::from(format!("{group}-{b}")),
-                                A::Git(G::Filter(git::Filter {
-                                    branch: b.clone(),
-                                    ..Default::default()
-                                })),
-                                cx,
-                            )
-                            .flex_none()
-                            .h(px(22.))
-                            .pl(px(40.))
-                            .gap(px(4.))
-                            .when(f.branch == *b, |d| d.bg(rgb(BLUE)))
-                            .child(icon("tag").size(px(14.)).text_color(rgb(
-                                if self.branch == *b {
-                                    0xedbe62
-                                } else {
-                                    0x699ec4
-                                },
-                            )))
-                            .child(div().truncate().child(b.clone()))
-                            .on_mouse_down(
-                                MouseButton::Right,
-                                cx.listener(move |v, _, w, cx| {
-                                    v.act(A::Pick(Picker::BranchActions(branch.clone())), w, cx)
-                                }),
-                            ),
-                        );
+                    list = list.child(
+                        click(
+                            SharedString::from(format!("{group}-{b}")),
+                            A::Git(G::Filter(git::Filter {
+                                branch: b.clone(),
+                                ..Default::default()
+                            })),
+                            cx,
+                        )
+                        .flex_none()
+                        .h(px(22.))
+                        .pl(px(40.))
+                        .gap(px(4.))
+                        .when(f.branch == *b, |d| d.bg(rgb(SELECTED)))
+                        .child(
+                            icon("tag")
+                                .size(px(14.))
+                                .text_color(rgb(if self.branch == *b { WARNING } else { LINK })),
+                        )
+                        .child(div().truncate().child(b.clone()))
+                        .on_mouse_down(
+                            MouseButton::Right,
+                            cx.listener(move |v, _, w, cx| {
+                                v.act(A::Pick(Picker::BranchActions(branch.clone())), w, cx)
+                            }),
+                        ),
+                    );
                 }
             }
             body = body.child(
@@ -824,7 +826,7 @@ impl Ide {
             .flex_1()
             .overflow_y_scroll()
             .px(px(4.))
-            .bg(rgb(0x1f2332));
+            .bg(rgb(BG));
         let mut lanes = vec![];
         let matches = g.matching(cx);
         if matches.is_empty() {
@@ -853,11 +855,11 @@ impl Ide {
                     .h(px(24.))
                     .gap(px(3.))
                     .flex_none()
-                    .when(g.selected == Some(i), |d| d.bg(rgb(BLUE)))
+                    .when(g.selected == Some(i), |d| d.bg(rgb(SELECTED)))
                     .child(graph)
                     .child(div().flex_1().truncate().child(r.subject.clone()))
                     .when(!r.refs.is_empty(), |d| {
-                        d.child(icon("tag").size(px(13.)).text_color(rgb(0xd9b965)))
+                        d.child(icon("tag").size(px(13.)).text_color(rgb(WARNING)))
                             .child(dim(r.refs.clone()).text_size(px(11.)).max_w(px(95.)))
                     })
                     .child(div().truncate().w(px(68.)).child(r.author.clone()))
@@ -870,7 +872,7 @@ impl Ide {
         if g.log.len() >= f.limit.max(500) {
             list = list.child(
                 click("older", A::Git(G::More), cx)
-                    .h(px(26.))
+                    .h(px(31.))
                     .flex_none()
                     .child("Load Older Commits…"),
             )

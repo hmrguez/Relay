@@ -384,8 +384,8 @@ impl Render for Terminal {
                 } else {
                     line.push(' ')
                 }
-                let mut fg = color(cell.fgcolor(), 0xbcbec4);
-                let mut bg = color(cell.bgcolor(), 0x191a1c);
+                let mut fg = color(cell.fgcolor(), 0xd7d8df);
+                let mut bg = color(cell.bgcolor(), 0x121212);
                 if cell.inverse() {
                     std::mem::swap(&mut fg, &mut bg)
                 }
@@ -393,7 +393,7 @@ impl Render for Terminal {
                     .selection
                     .is_some_and(|(a, b)| a != b && (a.min(b)..=a.max(b)).contains(&(row, col)))
                 {
-                    bg = rgb(0x314d79).into()
+                    bg = rgb(0x343b68).into()
                 }
                 let style = HighlightStyle {
                     color: Some(fg),

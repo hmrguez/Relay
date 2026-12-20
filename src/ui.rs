@@ -4,18 +4,37 @@ use super::*;
 use CommandId as A;
 use gpui_component::{input::Input, tooltip::Tooltip};
 use std::borrow::Cow;
-const BG: u32 = 0x191a1c;
-const FRAME: u32 = 0x25272a;
-const LINE: u32 = 0x2b2d30;
-const HOVER: u32 = 0x34363b;
-const BLUE: u32 = 0x2e436e;
-const INK: u32 = 0xd4d6db;
-const MUTED: u32 = 0x858991;
-const ICON: u32 = 0xbcbec4;
+const BG: u32 = 0x121212;
+const FRAME: u32 = 0x0b0b0d;
+const LINE: u32 = 0x212123;
+const HOVER: u32 = 0x222325;
+const SELECTED: u32 = 0x303135;
+const INK: u32 = 0xe7e7e9;
+const MUTED: u32 = 0x9b9ba0;
+const ICON: u32 = 0xababaf;
+const MENU: u32 = 0x222224;
+const EDGE: u32 = 0x363639;
+const RAISED: u32 = 0x1b1b1d;
+const ACCENT: u32 = 0x5e6ad2;
+const ON_ACCENT: u32 = 0xffffff;
+const LINK: u32 = 0x9da6ff;
+const SUCCESS: u32 = 0x64bf94;
+const WARNING: u32 = 0xeabb69;
+const DANGER: u32 = 0xf18a87;
+const CODE: u32 = 0xd7d8df;
 pub struct Assets;
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
         let body = match path {
+            "icons/compose.svg" => {
+                r#"<path d="M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6"/><path d="m11 10 8-8 3 3-8 8-4 1z"/>"#
+            }
+            "icons/agents.svg" => {
+                r#"<path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-6 4v-4a3 3 0 0 1-2-3V7a3 3 0 0 1 3-3z"/><path d="m8 8 3 3-3 3m5 0h3"/>"#
+            }
+            "icons/keyboard.svg" => {
+                r#"<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M9 15h6"/>"#
+            }
             "icons/commit.svg" => r#"<circle cx="12" cy="12" r="4"/><path d="M1 12h7m8 0h7"/>"#,
             "icons/refresh.svg" => {
                 r#"<path d="M2 12a9 9 0 0 1 16-6l2 3m0-6v6h-6m8 3a9 9 0 0 1-16 6l-2-3m0 6v-6h6"/>"#
@@ -29,9 +48,6 @@ impl AssetSource for Assets {
             }
             "icons/branch.svg" => {
                 r#"<circle cx="6" cy="5" r="3"/><circle cx="18" cy="8" r="3"/><path d="M6 8v14m0-4c0-6 12 0 12-7"/>"#
-            }
-            "icons/agents.svg" => {
-                r#"<rect x="7" y="3" width="13" height="4" rx="1"/><rect x="4" y="10" width="13" height="4" rx="1"/><rect x="7" y="17" width="13" height="4" rx="1"/>"#
             }
             "icons/claude.svg" => {
                 r#"<path stroke-width="2.1" d="M12 2v20M2 12h20M5 5l14 14M5 19L19 5M8 3l8 18M3 16l18-8M3 8l18 8M8 21l8-18"/>"#
@@ -65,15 +81,20 @@ pub fn theme(cx: &mut App) {
     t.mono_font_size = px(13.);
     t.colors.background = rgb(BG).into();
     t.colors.foreground = rgb(INK).into();
-    t.colors.border = rgb(HOVER).into();
-    t.colors.caret = rgb(0xdcdfe4).into();
-    t.colors.selection = rgb(0x244775).into();
+    t.colors.border = rgb(EDGE).into();
+    t.colors.input = rgb(EDGE).into();
+    t.colors.primary = rgb(ACCENT).into();
+    t.colors.muted_foreground = rgb(MUTED).into();
+    t.colors.popover = rgb(MENU).into();
+    t.colors.ring = rgb(LINK).into();
+    t.colors.caret = rgb(INK).into();
+    t.colors.selection = rgb(0x343b68).into();
     let h = &mut Arc::make_mut(&mut t.highlight_theme).style;
     h.editor_background = Some(rgb(BG).into());
-    h.editor_foreground = Some(rgb(ICON).into());
-    h.editor_active_line = Some(rgb(0x211f25).into());
-    h.editor_line_number = Some(rgb(0x555962).into());
-    h.editor_active_line_number = Some(rgb(0xa6aabb).into());
+    h.editor_foreground = Some(rgb(CODE).into());
+    h.editor_active_line = Some(rgb(0x1b1b1e).into());
+    h.editor_line_number = Some(rgb(0x797980).into());
+    h.editor_active_line_number = Some(rgb(INK).into());
     let syntax = &mut h.syntax;
     let style = |v: &str| serde_json::from_value(serde_json::json!({"color":v})).ok();
     syntax.keyword = style("#cf8e6d");
@@ -98,7 +119,46 @@ fn col() -> Div {
     div().flex().flex_col().min_h_0().min_w_0()
 }
 fn panel() -> Div {
-    col().bg(rgb(BG)).rounded(px(7.)).overflow_hidden()
+    col()
+        .bg(rgb(BG))
+        .border_1()
+        .border_color(rgb(LINE))
+        .rounded(px(12.))
+        .overflow_hidden()
+}
+fn strip() -> Div {
+    row()
+        .h(px(42.))
+        .px(px(12.))
+        .gap(px(5.))
+        .flex_none()
+        .border_b_1()
+        .border_color(rgb(LINE))
+}
+fn keycap(text: impl Into<SharedString>) -> Div {
+    dim(text)
+        .text_size(px(12.))
+        .px(px(5.))
+        .rounded(px(5.))
+        .border_1()
+        .border_color(rgb(EDGE))
+}
+fn appear(id: &'static str, view: Div) -> impl IntoElement {
+    view.relative().with_animation(
+        id,
+        Animation::new(Duration::from_millis(155)).with_easing(ease_out_quint()),
+        |d, t| d.opacity(0.35 + 0.65 * t).top(px((1. - t) * 6.)),
+    )
+}
+fn backdrop() -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .flex()
+        .justify_center()
+        .items_center()
+        .occlude()
+        .bg(rgba(0x00000088))
 }
 fn spacer() -> Div {
     div().flex_1()
@@ -115,7 +175,7 @@ fn heading(s: &'static str) -> Div {
 fn icon(n: &str) -> Svg {
     svg()
         .path(format!("icons/{n}.svg"))
-        .size(px(16.))
+        .size(px(15.))
         .flex_none()
         .text_color(rgb(ICON))
 }
@@ -136,7 +196,7 @@ fn badge(s: String, c: u32, sz: f32) -> Div {
         .rounded(px(2.))
         .bg(rgb(c))
         .size(px(sz))
-        .text_color(rgb(0xffffff))
+        .text_color(rgb(ON_ACCENT))
         .font_weight(FontWeight::SEMIBOLD)
         .text_size(px(sz * 0.62))
         .child(s)
@@ -166,8 +226,9 @@ fn file_icon(p: &Path) -> Div {
 fn click(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
     row()
         .id(id)
-        .rounded(px(4.))
+        .rounded(px(7.))
         .cursor_pointer()
+        .active(|d| d.bg(rgb(SELECTED)).opacity(0.82))
         .hover(|d| d.bg(rgb(HOVER)))
         .on_click(cx.listener(move |v, _, w, cx| {
             cx.stop_propagation();
@@ -177,18 +238,20 @@ fn click(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
 fn tool(n: &'static str, tip: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
     click(tip, a, cx)
         .justify_center()
-        .size(px(24.))
+        .size(px(28.))
+        .rounded_full()
         .flex_none()
         .child(icon(n))
         .tooltip(move |w, cx| Tooltip::new(tip).build(w, cx))
 }
 fn button(id: &'static str, label: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
     click(id, a, cx)
-        .h(px(25.))
-        .px(px(9.))
+        .h(px(29.))
+        .bg(rgb(RAISED))
+        .px(px(10.))
         .gap(px(5.))
         .border_1()
-        .border_color(rgb(0x484b50))
+        .border_color(rgb(EDGE))
         .child(label)
 }
 fn code(field: &Field) -> Input {
@@ -205,192 +268,231 @@ fn code(field: &Field) -> Input {
 impl Ide {
     fn toolbar(&self, cx: &Cx) -> Div {
         let title = name(&self.root);
-        let mut current = click("current", A::Pick(Picker::Recent), cx)
-            .max_w(px(280.))
-            .gap(px(5.))
-            .px(px(6.))
-            .h(px(25.));
-        current = match &self.page {
-            Page::File(p) => current
-                .child(file_icon(p))
-                .child(div().truncate().child(format!(
-                    "{}{}",
-                    name(p),
-                    if self.buffers[p].dirty { " •" } else { "" }
-                ))),
-            Page::Agent(id) => current
-                .child(agent(self.settings.agent))
-                .child(div().truncate().child(self.title(id))),
-            Page::Sql => current.child(icon("db")).child("Query Console"),
-            Page::Review => current.child(icon("review")).child(format!(
-                "{} Diff: {}",
-                if self.vcs.revision.is_some() {
-                    "Repository"
-                } else {
-                    "Local"
-                },
-                name(Path::new(&self.vcs.diff.path))
-            )),
-            Page::Empty => current.child("Recent Files"),
-        };
         let drag = || {
             div()
                 .flex_1()
                 .h_full()
                 .on_mouse_down(MouseButton::Left, |_, w, _| w.start_window_move())
         };
+        let divider = || div().h(px(16.)).w(px(1.)).bg(rgb(LINE)).mx(px(6.));
+        let active = |d: Stateful<Div>| d.bg(rgb(SELECTED)).rounded(px(8.));
         row()
-            .w_full()
-            .h(px(34.))
+            .h(px(46.))
             .flex_none()
-            .pl(px(86.))
-            .pr(px(6.))
-            .text_size(px(12.))
-            .text_color(rgb(ICON))
-            .bg(linear_gradient(
-                90.,
-                linear_color_stop(rgb(0x40344e), 0.),
-                linear_color_stop(rgb(FRAME), 0.58),
-            ))
+            .pl(px(84.))
+            .pr(px(10.))
+            .gap(px(3.))
             .child(
                 row()
                     .flex_1()
-                    .h_full()
                     .overflow_hidden()
-                    .gap(px(10.))
+                    .h_full()
                     .child(
                         click("project", A::Project, cx)
-                            .px(px(5.))
-                            .gap(px(5.))
-                            .h(px(24.))
-                            .child(badge(title.chars().take(1).collect(), 0x824ca9, 16.))
-                            .child(div().truncate().child(title))
+                            .h(px(30.))
+                            .px(px(6.))
+                            .gap(px(6.))
+                            .child(
+                                badge(
+                                    title.chars().take(2).collect::<String>().to_uppercase(),
+                                    0xc76a36,
+                                    20.,
+                                )
+                                .rounded_full()
+                                .text_size(px(10.)),
+                            )
+                            .child(
+                                div()
+                                    .truncate()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(title),
+                            )
                             .child(down()),
                     )
                     .when(!self.branch.is_empty(), |d| {
-                        d.child(
+                        d.child(icon("chevron-right").size(px(12.))).child(
                             click("branch", A::Pick(Picker::Branches), cx)
-                                .px(px(6.))
-                                .h(px(24.))
+                                .h(px(30.))
                                 .gap(px(6.))
+                                .px(px(7.))
                                 .child(icon("branch"))
-                                .child(div().truncate().child(self.branch.clone()))
+                                .child(dim(self.branch.clone()))
                                 .child(down()),
                         )
                     })
                     .child(drag()),
             )
-            .child(current.child(down()))
+            .child(
+                tool("agents", "Agent Sessions   ⌘2", A::Panel(Panel::Agents), cx)
+                    .when(self.panel == Panel::Agents, active),
+            )
+            .child(
+                tool("folder", "Project   ⌘1", A::Panel(Panel::Files), cx)
+                    .when(self.panel == Panel::Files, active),
+            )
+            .child(
+                tool("commit", "Commit   ⌘K", A::Panel(Panel::Commit), cx)
+                    .when(self.panel == Panel::Commit, active),
+            )
+            .child(divider())
+            .child(
+                tool("review", "Review Code", A::Review, cx)
+                    .when(self.page == Page::Review, active),
+            )
+            .child(
+                tool("split", "Split Editor and Session   ⌘\\", A::Split, cx)
+                    .when(self.split, active),
+            )
+            .child(divider())
+            .child(
+                tool("branch", "Git Log   ⌘9", A::Git(G::Toggle), cx)
+                    .when(self.vcs.visible, active),
+            )
+            .child(
+                tool("square-terminal", "Terminal   ⌥F12", A::Shell, cx)
+                    .when(self.show_shell, active),
+            )
+            .child(tool("db", "Database", A::Db, cx).when(self.show_db, active))
             .child(
                 row()
                     .flex_1()
                     .h_full()
                     .justify_end()
-                    .gap(px(5.))
+                    .gap(px(3.))
                     .child(drag())
-                    .child(
-                        tool("arrow-left", "Back   ⌘⌥←", A::Back, cx)
-                            .when(self.history.is_empty(), |d| d.opacity(0.35)),
-                    )
-                    .child(
-                        tool("arrow-right", "Forward   ⌘⌥→", A::Forward, cx)
-                            .when(self.forward.is_empty(), |d| d.opacity(0.35)),
-                    )
-                    .child(
-                        tool("split", "Split Editor and Session   ⌘\\", A::Split, cx)
-                            .when(self.split, |d| d.bg(rgb(BLUE))),
-                    )
-                    .child(
-                        click("new", A::New(self.settings.agent), cx)
-                            .h(px(24.))
-                            .gap(px(6.))
-                            .px(px(5.))
-                            .child(agent(self.settings.agent))
-                            .child("New Session"),
-                    )
-                    .child(tool(
-                        "chevron-down",
-                        "Choose agent   ⌥⇧↩",
-                        A::Pick(Picker::Agents),
-                        cx,
-                    ))
                     .child(tool(
                         "search",
-                        "Search Everywhere   ⇧⇧",
+                        "Go to File   ⇧⌘O",
                         A::Pick(Picker::Files),
                         cx,
                     ))
                     .child(tool(
-                        "settings",
-                        "Actions and shortcuts   ⇧⌘A",
+                        "ellipsis",
+                        "Find Action   ⇧⌘A",
                         A::Pick(Picker::Actions),
                         cx,
-                    )),
+                    ))
+                    .child(divider())
+                    .child(
+                        tool("compose", "New Session", A::New(self.settings.agent), cx)
+                            .bg(rgb(RAISED))
+                            .border_1()
+                            .border_color(rgb(EDGE)),
+                    )
+                    .child(
+                        tool(
+                            "chevron-down",
+                            "Choose agent   ⌥⇧↩",
+                            A::Pick(Picker::Agents),
+                            cx,
+                        )
+                        .w(px(20.)),
+                    ),
             )
     }
-    fn rail(&self, left: bool, cx: &Cx) -> Div {
-        let rail = col()
-            .items_center()
-            .w(px(35.))
-            .h_full()
-            .flex_none()
-            .py(px(3.))
-            .gap(px(8.));
-        let active = |d: Stateful<Div>| d.bg(rgb(0x3574d9));
-        if !left {
-            return rail.child(tool("db", "Database", A::Db, cx).when(self.show_db, active));
+    fn page_header(&self, cx: &Cx) -> Div {
+        let bar = strip()
+            .pl(px(8.))
+            .child(
+                tool("arrow-left", "Back   ⌘⌥←", A::Back, cx)
+                    .when(self.history.is_empty(), |d| d.opacity(0.4)),
+            )
+            .child(
+                tool("arrow-right", "Forward   ⌘⌥→", A::Forward, cx)
+                    .when(self.forward.is_empty(), |d| d.opacity(0.4)),
+            );
+        let bar = match &self.page {
+            Page::File(p) => bar
+                .child(
+                    click("current", A::Pick(Picker::Recent), cx)
+                        .gap(px(7.))
+                        .px(px(6.))
+                        .h(px(28.))
+                        .child(file_icon(p))
+                        .child(div().truncate().child(name(p)))
+                        .when(self.buffers[p].dirty, |d| {
+                            d.child(div().rounded_full().size(px(6.)).bg(rgb(LINK)))
+                        })
+                        .child(down()),
+                )
+                .child(spacer())
+                .child(tool("target", "Reveal in Project", A::Reveal, cx))
+                .child(tool("close", "Close Editor", A::Close, cx)),
+            _ => bar
+                .child(icon("folder"))
+                .child(dim(name(&self.root)))
+                .child(icon("chevron-right").size(px(12.)))
+                .child(heading("Workspace"))
+                .child(spacer())
+                .child(tool("history", "Recent Files", A::Pick(Picker::Recent), cx)),
+        };
+        bar
+    }
+    fn home(&self, cx: &Cx) -> Div {
+        let mut actions = col()
+            .w(px(300.))
+            .max_w(relative(0.95))
+            .gap(px(3.))
+            .child(
+                row()
+                    .justify_center()
+                    .mb(px(8.))
+                    .child(icon("agents").size(px(44.))),
+            )
+            .child(
+                div()
+                    .text_center()
+                    .text_size(px(20.))
+                    .line_height(px(28.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .truncate()
+                    .child(name(&self.root))
+                    .mb(px(15.)),
+            );
+        for (n, label, key, a) in [
+            ("compose", "New session", "⌥⇧↩", A::Pick(Picker::Agents)),
+            ("review", "Review changes", "", A::Review),
+            ("search", "Go to file", "⇧⌘O", A::Pick(Picker::Files)),
+            ("folder-open", "Open project", "⌘O", A::Project),
+        ] {
+            actions = actions.child(
+                click(label, a, cx)
+                    .h(px(36.))
+                    .gap(px(10.))
+                    .px(px(12.))
+                    .when(n == "compose", |d| {
+                        d.bg(rgb(RAISED)).border_1().border_color(rgb(EDGE))
+                    })
+                    .child(icon(n))
+                    .child(label)
+                    .child(spacer())
+                    .when(!key.is_empty(), |d| d.child(keycap(key))),
+            );
         }
-        rail.child(
-            tool("folder", "Project   ⌘1", A::Panel(Panel::Files), cx)
-                .when(self.panel == Panel::Files, active),
+        panel().flex_1().child(self.page_header(cx)).child(
+            col()
+                .flex_1()
+                .items_center()
+                .justify_center()
+                .child(appear("home", actions)),
         )
-        .child(
-            tool("commit", "Commit   ⌘K", A::Panel(Panel::Commit), cx)
-                .when(self.panel == Panel::Commit, active),
-        )
-        .child(
-            tool("agents", "Agent Sessions   ⌘2", A::Panel(Panel::Agents), cx)
-                .when(self.panel == Panel::Agents, active),
-        )
-        .child(tool(
-            "ellipsis",
-            "Find Action   ⇧⌘A",
-            A::Pick(Picker::Actions),
-            cx,
-        ))
-        .child(spacer())
-        .child(
-            tool("square-terminal", "Terminal   ⌥F12", A::Shell, cx)
-                .when(self.show_shell, |d| d.bg(rgb(0x404247))),
-        )
-        .child(tool("branch", "Git   ⌘9", A::Git(G::Toggle), cx).when(self.vcs.visible, active))
     }
     fn project_panel(&self, w: &Window, cx: &Cx) -> Div {
-        let header = row()
-            .h(px(34.))
-            .flex_none()
-            .pl(px(13.))
-            .pr(px(10.))
-            .gap(px(4.))
-            .child(
-                click("projectMenu", A::Pick(Picker::Files), cx)
-                    .gap(px(4.))
-                    .child(heading("Project"))
-                    .child(down()),
-            )
+        let header = strip()
+            .child(heading("Project"))
             .child(spacer())
-            .child(tool("plus", "New File   ⌘N", A::Pick(Picker::NewFile), cx))
             .child(tool("target", "Select Opened File", A::Reveal, cx))
             .child(tool("chevrons-up-down", "Collapse All", A::Collapse, cx))
+            .child(tool("plus", "New File   ⌘N", A::Pick(Picker::NewFile), cx))
             .child(tool(
-                "ellipsis-vertical",
-                "Project actions",
-                A::Pick(Picker::Actions),
+                "panel-left-close",
+                "Hide Project",
+                A::Panel(Panel::Files),
                 cx,
-            ))
-            .child(tool("minus", "Hide Project", A::Panel(Panel::Files), cx));
+            ));
         let mut list = col()
             .id("files")
+            .py(px(8.))
             .track_focus(&self.tree_focus)
             .track_scroll(&self.tree_scroll)
             .flex_1()
@@ -398,22 +500,22 @@ impl Ide {
         for (i, (p, depth, folder)) in self.tree.iter().enumerate() {
             let excluded = project::excluded(p);
             let selected = matches!(&self.page,Page::File(path) if path==p);
-            let color = if excluded { 0xc78d77 } else { INK };
+            let color = if excluded { MUTED } else { INK };
             let action = if *folder {
                 A::Toggle(p.clone())
             } else {
                 A::Open(p.clone(), None)
             };
             let item = click(("file", i), action, cx)
-                .h(px(22.))
-                .min_h(px(22.))
-                .mx(px(12.))
-                .pl(px(*depth as f32 * 19.))
-                .gap(px(3.))
+                .h(px(29.))
+                .flex_none()
+                .mx(px(7.))
+                .pl(px(4. + *depth as f32 * 15.))
+                .gap(px(6.))
                 .text_color(rgb(color))
                 .when(selected, |d| d.bg(rgb(HOVER)))
                 .when(self.tree_focus.is_focused(w) && self.tree_index == i, |d| {
-                    d.bg(rgb(BLUE))
+                    d.bg(rgb(SELECTED))
                 })
                 .when(*depth == 0, |d| d.font_weight(FontWeight::SEMIBOLD))
                 .child(
@@ -440,110 +542,53 @@ impl Ide {
                 } else {
                     file_icon(p)
                 })
-                .child(div().truncate().child(name(p)))
-                .when(*depth == 0, |d| {
-                    d.child(
-                        dim(project::short(p))
-                            .font_weight(FontWeight::NORMAL)
-                            .ml(px(3.)),
-                    )
-                })
-                .when(name(p) == "node_modules", |d| d.child(dim("library root")));
-            list = list.child(
-                col()
-                    .flex_none()
-                    .when(excluded, |d| d.bg(rgb(0x2b211c)))
-                    .child(item),
-            )
+                .child(div().truncate().child(name(p)));
+            list = list.child(item)
         }
         panel().h_full().child(header).child(list)
     }
     fn agent_panel(&self, cx: &Cx) -> Div {
-        let top = row()
-            .h(px(32.))
-            .flex_none()
-            .pl(px(13.))
-            .pr(px(10.))
-            .border_b_1()
-            .border_color(rgb(LINE))
-            .child(heading("Agent Sessions"))
+        let top = strip()
+            .child(heading("Sessions"))
             .child(spacer())
-            .child(tool(
-                "ellipsis-vertical",
-                "Session actions",
-                A::Pick(Picker::Actions),
-                cx,
-            ))
-            .child(tool(
-                "minus",
-                "Hide Agent Sessions",
-                A::Panel(Panel::Agents),
-                cx,
-            ));
-        let bar = row()
-            .h(px(31.))
-            .flex_none()
-            .px(px(13.))
-            .gap(px(5.))
-            .child(
-                row()
-                    .rounded(px(4.))
-                    .border_1()
-                    .border_color(rgb(0x45484e))
-                    .h(px(24.))
-                    .child(
-                        click("start", A::New(self.settings.agent), cx)
-                            .w(px(132.))
-                            .h_full()
-                            .px(px(12.))
-                            .gap(px(5.))
-                            .child(agent(self.settings.agent))
-                            .child("New Session"),
-                    )
-                    .child(
-                        click("choose", A::Pick(Picker::Agents), cx)
-                            .w(px(26.))
-                            .justify_center()
-                            .border_l_1()
-                            .border_color(rgb(0x45484e))
-                            .child(down()),
-                    ),
-            )
-            .child(
-                tool("folder", "Open Project   ⌘O", A::Project, cx)
-                    .border_1()
-                    .border_color(rgb(0x45484e)),
-            )
-            .child(spacer())
-            .child(
-                tool("settings-2", "Toggle archived sessions", A::Filter, cx)
-                    .when(self.show_archived, |d| d.bg(rgb(BLUE))),
-            )
             .child(tool(
                 "search",
                 "Search Sessions",
                 A::Pick(Picker::Sessions),
                 cx,
+            ))
+            .child(tool("compose", "Choose Agent", A::Pick(Picker::Agents), cx))
+            .child(tool(
+                "panel-left-close",
+                "Hide Sessions",
+                A::Panel(Panel::Agents),
+                cx,
             ));
-        let mut list = col()
-            .id("chats")
-            .flex_1()
-            .px(px(13.))
-            .overflow_y_scroll()
-            .child(
+        let bar = row()
+            .h(px(46.))
+            .px(px(10.))
+            .gap(px(4.))
+            .flex_none()
+            .children([("Recent", false), ("Archived", true)].map(|(label, on)| {
+                let selected = on == self.show_archived;
                 row()
-                    .h(px(31.))
-                    .flex_none()
-                    .pl(px(3.))
-                    .gap(px(6.))
-                    .child(icon("folder-open"))
-                    .child(name(&self.root))
-                    .child(dim(if self.show_archived {
-                        "Archived"
-                    } else {
-                        "Opened as project"
-                    })),
-            );
+                    .id(label)
+                    .px(px(11.))
+                    .h(px(27.))
+                    .rounded_full()
+                    .bg(rgb(if selected { SELECTED } else { RAISED }))
+                    .text_size(px(12.))
+                    .text_color(rgb(if selected { INK } else { MUTED }))
+                    .border_1()
+                    .border_color(rgb(LINE))
+                    .when(!selected, |d| {
+                        d.cursor_pointer()
+                            .hover(|d| d.bg(rgb(HOVER)))
+                            .on_click(cx.listener(|v, _, w, cx| v.act(A::Filter, w, cx)))
+                    })
+                    .child(label)
+            }));
+        let mut list = col().id("chats").flex_1().px(px(7.)).overflow_y_scroll();
         let mut count = 0;
         for (i, chat) in self.chats.iter().enumerate() {
             let id = &chat.info.id;
@@ -558,14 +603,14 @@ impl Ide {
                 click(("chat", i), A::Session(id.clone()), cx)
                     .group("chat")
                     .flex_none()
-                    .h(px(28.))
-                    .gap(px(5.))
-                    .pl(px(23.))
+                    .h(px(32.))
+                    .gap(px(8.))
+                    .pl(px(9.))
                     .pr(px(4.))
                     .when(selected, |d| d.bg(rgb(HOVER)))
-                    .child(agent(chat.info.agent).when(live, |d| d.text_color(rgb(0x6bb78d))))
+                    .child(agent(chat.info.agent).when(live, |d| d.text_color(rgb(SUCCESS))))
                     .when(self.settings.pins.contains(id), |d| {
-                        d.child(icon("star").size(px(12.)).text_color(rgb(0xe4b765)))
+                        d.child(icon("star").size(px(12.)).text_color(rgb(WARNING)))
                     })
                     .child(div().flex_1().truncate().child(self.title(id)))
                     .child(
@@ -592,19 +637,21 @@ impl Ide {
         }
         if count == 0 {
             list = list.child(
-                dim(if self.show_archived {
-                    "No archived sessions"
-                } else {
-                    "No sessions yet"
-                })
-                .ml(px(23.))
-                .mt(px(7.)),
+                div()
+                    .text_color(rgb(MUTED))
+                    .child(if self.show_archived {
+                        "No archived sessions"
+                    } else {
+                        "No sessions yet"
+                    })
+                    .text_center()
+                    .mt(px(20.)),
             )
         }
         panel().h_full().child(top).child(bar).child(list)
     }
     fn console(&self, cx: &Cx) -> Div {
-        let mut head = row().h(px(26.)).flex_none();
+        let mut head = row().h(px(32.)).bg(rgb(RAISED)).flex_none();
         let cell = |text: String| {
             div()
                 .w(px(156.))
@@ -624,11 +671,13 @@ impl Ide {
             table = table.child(
                 row()
                     .id(("result", i))
-                    .h(px(23.))
+                    .h(px(29.))
+                    .font_family("JetBrains Mono")
+                    .text_size(px(12.))
                     .flex_none()
                     .w(px(156. * values.len() as f32))
-                    .when(i % 2 == 0, |d| d.bg(rgb(0x202124)))
-                    .hover(|d| d.bg(rgb(BLUE)))
+                    .when(i % 2 == 0, |d| d.bg(rgb(RAISED)))
+                    .hover(|d| d.bg(rgb(SELECTED)))
                     .children(values.iter().cloned().map(cell))
                     .on_click(move |_, _, cx| {
                         cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()))
@@ -642,7 +691,8 @@ impl Ide {
                 row()
                     .px(px(10.))
                     .gap(px(8.))
-                    .h(px(36.))
+                    .h(px(42.))
+                    .flex_none()
                     .border_b_1()
                     .border_color(rgb(LINE))
                     .child(icon("db"))
@@ -664,9 +714,13 @@ impl Ide {
                             A::Writes,
                             cx,
                         )
-                        .when(self.writes, |d| d.text_color(rgb(0xe4ac67))),
+                        .when(self.writes, |d| d.text_color(rgb(WARNING))),
                     )
-                    .child(button("query", "Run   ⌘↩", A::Query, cx).bg(rgb(BLUE))),
+                    .child(
+                        button("query", "Run   ⌘↩", A::Query, cx)
+                            .bg(rgb(ACCENT))
+                            .text_color(rgb(ON_ACCENT)),
+                    ),
             )
             .child(div().h(relative(0.35)).child(code(&self.sql)))
             .child(
@@ -682,31 +736,15 @@ impl Ide {
             .child(table)
     }
     fn session_page(&self, id: &str, cx: &Cx) -> Div {
-        let top = row()
-            .h(px(40.))
-            .flex_none()
-            .px(px(14.))
-            .gap(px(6.))
-            .text_color(rgb(ICON))
-            .border_b_1()
-            .border_color(rgb(LINE))
-            .child(name(&self.root))
-            .child(icon("branch").ml(px(12.)))
-            .child(self.branch.clone())
-            .child(spacer())
+        let top = strip()
+            .child(agent(self.settings.agent))
+            .child(div().truncate().flex_1().child(self.title(id)))
             .when(self.split && matches!(self.page, Page::File(_)), |d| {
                 d.child(tool("plus", "Attach current file and line", A::Attach, cx))
             })
-            .child(
-                click("review", A::Review, cx)
-                    .h(px(24.))
-                    .px(px(7.))
-                    .gap(px(5.))
-                    .child(icon("review"))
-                    .child("Review Code"),
-            )
+            .child(tool("review", "Review changes", A::Review, cx))
             .child(tool(
-                "ellipsis-vertical",
+                "ellipsis",
                 "Manage session",
                 A::Pick(Picker::Session(id.into())),
                 cx,
@@ -741,36 +779,15 @@ impl Ide {
                     A::Project,
                     cx,
                 )),
-            Page::Empty => panel()
-                .flex_1()
-                .justify_center()
-                .items_center()
-                .gap(px(8.))
-                .children(
-                    [
-                        ("Go to File", "⇧⌘O", A::Pick(Picker::Files)),
-                        ("Recent Files", "⌘E", A::Pick(Picker::Recent)),
-                        ("New Session", "⌥⇧↩", A::Pick(Picker::Agents)),
-                        ("Open Project", "⌘O", A::Project),
-                    ]
-                    .into_iter()
-                    .map(|(label, key, a)| {
-                        click(label, a, cx)
-                            .w(px(235.))
-                            .px(px(12.))
-                            .h(px(28.))
-                            .child(dim(label))
-                            .child(spacer())
-                            .child(dim(key))
-                    }),
-                ),
-            Page::File(p) => panel().flex_1().h_full().child(
+            Page::Empty => self.home(cx),
+            Page::File(p) => panel().flex_1().h_full().child(self.page_header(cx)).child(
                 div()
                     .flex_1()
                     .min_h_0()
                     .size_full()
-                    .pl(px(2.))
-                    .child(code(&self.buffers[p].input).text_color(rgb(ICON)))
+                    .pt(px(8.))
+                    .pl(px(4.))
+                    .child(code(&self.buffers[p].input).text_color(rgb(CODE)))
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(|v, e: &MouseDownEvent, w, cx| {
@@ -792,13 +809,8 @@ impl Ide {
         }
     }
     fn bottom(&self, height: f32, cx: &Cx) -> Div {
-        let mut header = row()
-            .h(px(32.))
-            .gap(px(8.))
-            .flex_none()
-            .px(px(13.))
-            .border_b_1()
-            .border_color(rgb(LINE))
+        let mut header = strip()
+            .child(icon("square-terminal"))
             .child(heading("Terminal").mr(px(8.)));
         for (i, _) in self.shells.iter().enumerate() {
             header = header.child(
@@ -808,9 +820,7 @@ impl Ide {
                     .pl(px(9.))
                     .pr(px(4.))
                     .text_size(px(12.))
-                    .when(i == self.shell, |d| {
-                        d.bg(rgb(0x282a2e)).border_1().border_color(rgb(0x43454b))
-                    })
+                    .when(i == self.shell, |d| d.bg(rgb(HOVER)).rounded_full())
                     .child(if i == 0 {
                         "Local".into()
                     } else {
@@ -847,7 +857,7 @@ impl Ide {
         match &self.page {
             Page::File(p) => {
                 bar = bar
-                    .child(icon("folder").size(px(12.)).text_color(rgb(0x5b9aff)))
+                    .child(icon("folder").size(px(12.)).text_color(rgb(LINK)))
                     .child(name(&self.root));
                 for s in p
                     .strip_prefix(&self.root)
@@ -874,7 +884,7 @@ impl Ide {
                     if errors > 0 {
                         bar = bar.child(
                             div()
-                                .text_color(rgb(0xe98e83))
+                                .text_color(rgb(DANGER))
                                 .child(format!("{errors} diagnostics")),
                         )
                     }
@@ -901,7 +911,7 @@ impl Ide {
                 })
             }
             Page::Review => bar = bar.child(icon("branch")).child(self.branch.clone()),
-            Page::Empty => bar = bar.child(name(&self.root)),
+            Page::Empty => bar = bar.child(dim(project::short(&self.root))),
         }
         bar.child(spacer()).child(dim(self.status.clone()))
     }
@@ -928,36 +938,44 @@ impl Ide {
             Picker::Conflict(_) => "Couldn’t save file",
         };
         let choices = self.choices(cx);
-        let rows = ((f32::from(w.viewport_size().height) * 0.58 / 29.) as usize).min(16);
+        let rows = ((f32::from(w.viewport_size().height) * 0.58 / 33.) as usize).clamp(1, 16);
+        let compact = matches!(
+            mode,
+            Picker::Agents
+                | Picker::Session(_)
+                | Picker::Sources
+                | Picker::GitRevision(_)
+                | Picker::BranchActions(_)
+        );
         let mut popup = col()
-            .w(px(590.))
-            .rounded(px(9.))
-            .bg(rgb(0x2b2d30))
+            .w(px(if compact { 350. } else { 590. }))
+            .rounded(px(12.))
+            .bg(rgb(MENU))
             .border_1()
-            .border_color(rgb(0x494c50))
+            .border_color(rgb(EDGE))
             .shadow_lg()
             .overflow_hidden()
             .child(
                 row()
                     .px(px(13.))
-                    .h(px(31.))
+                    .h(px(40.))
                     .child(heading(title))
                     .child(spacer())
-                    .child(dim("esc")),
+                    .child(keycap("esc")),
             )
             .child(
                 row()
                     .px(px(12.))
                     .gap(px(8.))
                     .h(px(38.))
-                    .bg(rgb(0x202124))
+                    .bg(rgb(RAISED))
                     .child(icon("search"))
                     .child(
                         div().flex_1().child(
                             Input::new(&self.filter)
                                 .appearance(false)
                                 .bordered(false)
-                                .text_size(px(15.)),
+                                .text_size(px(14.)),
                         ),
                     ),
             )
@@ -968,38 +986,36 @@ impl Ide {
         for (i, (label, hint, a)) in choices.into_iter().enumerate().skip(start).take(rows) {
             popup = popup.child(
                 click(("choice", i), a.clone(), cx)
-                    .h(px(29.))
+                    .h(px(33.))
                     .mx(px(5.))
                     .gap(px(8.))
                     .px(px(10.))
-                    .when(i == self.selected, |d| d.bg(rgb(0x315384)))
+                    .when(i == self.selected, |d| d.bg(rgb(SELECTED)))
                     .map(|d| match a {
                         A::Open(p, _) | A::Usage(p, _) => d.child(file_icon(&p)),
                         A::New(provider) => d.child(agent(provider)),
-                        _ => d,
+                        A::Data(D::Form(sources::Kind::S3, _)) => d.child(icon("inbox")),
+                        A::Data(_) | A::Connect | A::CreateDatabase => d.child(icon("db")),
+                        A::Git(_) => d.child(icon("branch")),
+                        A::Pin(_) => d.child(icon("star")),
+                        A::Archive(_) => d.child(icon("inbox")),
+                        A::Stop(_) => d.child(icon("circle-x")),
+                        _ => d.child(icon("chevron-right").size(px(13.))),
                     })
                     .child(div().flex_1().truncate().child(label))
-                    .child(dim(hint).max_w(px(280.))),
+                    .child(dim(hint).text_size(px(12.)).max_w(relative(0.48))),
             )
         }
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .justify_center()
-            .pt(px(78.))
-            .items_start()
-            .bg(rgba(0x00000030))
-            .occlude()
-            .child(
-                popup
-                    .pb(px(6.))
-                    .on_mouse_down_out(cx.listener(|v, _, w, cx| {
-                        v.picker = None;
-                        v.focus_page(w, cx);
-                        cx.notify()
-                    })),
-            )
+        backdrop().items_start().pt(px(70.)).child(appear(
+            "picker",
+            popup
+                .pb(px(6.))
+                .on_mouse_down_out(cx.listener(|v, _, w, cx| {
+                    v.picker = None;
+                    v.focus_page(w, cx);
+                    cx.notify()
+                })),
+        ))
     }
 }
 impl Render for Ide {
@@ -1010,11 +1026,11 @@ impl Render for Ide {
             .min(self.settings.sidebar);
         self.editor_origin = point(
             px(if self.panel == Panel::Hidden {
-                37.
+                7.
             } else {
-                40. + width
+                10. + width
             }),
-            px(34.),
+            px(89.),
         );
         let height = (f32::from(size.height) - 370.)
             .max(95.)
@@ -1046,7 +1062,7 @@ impl Render for Ide {
                         .w(px(3.))
                         .flex_none()
                         .cursor(CursorStyle::ResizeLeftRight)
-                        .hover(|d| d.bg(rgb(BLUE)))
+                        .hover(|d| d.bg(rgb(SELECTED)))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|v, _, _, _| v.drag = Some('x')),
@@ -1073,7 +1089,7 @@ impl Render for Ide {
                         .h(px(3.))
                         .flex_none()
                         .cursor(CursorStyle::ResizeUpDown)
-                        .hover(|d| d.bg(rgb(BLUE)))
+                        .hover(|d| d.bg(rgb(SELECTED)))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|v, _, _, _| v.drag = Some('y')),
@@ -1104,7 +1120,7 @@ impl Render for Ide {
                 }
                 match v.drag {
                     Some('x') => {
-                        v.settings.sidebar = (f32::from(e.position.x) - 35.).clamp(190., 650.)
+                        v.settings.sidebar = (f32::from(e.position.x) - 7.).clamp(190., 650.)
                     }
                     Some('y') => {
                         let h = (f32::from(w.viewport_size().height - e.position.y) - 26.).max(85.);
@@ -1127,14 +1143,7 @@ impl Render for Ide {
                 }),
             )
             .child(self.toolbar(cx))
-            .child(
-                row()
-                    .flex_1()
-                    .min_h_0()
-                    .child(self.rail(true, cx))
-                    .child(center)
-                    .child(self.rail(false, cx)),
-            )
+            .child(row().flex_1().min_h_0().px(px(7.)).child(center))
             .child(self.footer(cx))
             .when_some(self.data.form.as_ref(), |d, f| {
                 d.child(self.source_form(f, cx))

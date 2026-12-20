@@ -297,7 +297,7 @@ impl Ide {
         self.search_id += 1;
         self.settings = Settings::load(&self.root);
         if self.settings.sidebar < 190. {
-            self.settings.sidebar = 318.
+            self.settings.sidebar = 268.
         }
         if self.settings.bottom < 80. {
             self.settings.bottom = 247.
@@ -359,33 +359,13 @@ impl Ide {
         self.ready = true;
         self.status.clear();
         self.refresh(cx);
-        self.new_shell(false, w, cx);
+
         w.focus(&self.focus);
-        let path = self
-            .settings
-            .recent
-            .iter()
-            .find(|p| p.is_file())
-            .cloned()
-            .or_else(|| {
-                [
-                    "src/main.tsx",
-                    "src/main.ts",
-                    "src/index.ts",
-                    "src/App.tsx",
-                    "src/main.jsx",
-                    "index.ts",
-                    "index.js",
-                    "src/main.rs",
-                    "package.json",
-                    "README.md",
-                ]
-                .iter()
-                .map(|s| self.root.join(s))
-                .find(|p| p.is_file())
-            });
+        let path = self.settings.recent.iter().find(|p| p.is_file()).cloned();
         if let Some(path) = path {
             self.open(path, None, w, cx)
+        } else {
+            self.panel = Panel::Agents;
         }
         self.persist();
     }
@@ -515,7 +495,7 @@ impl Ide {
         (self.page.clone(), pos)
     }
     fn visit(&mut self, page: Page, cx: &App) {
-        if self.page != Page::Empty && self.page != page {
+        if self.page != page {
             self.history.push(self.location(cx));
             self.forward.clear()
         }
@@ -992,7 +972,7 @@ fn main() {
                         titlebar: Some(TitlebarOptions {
                             title: Some("Relay".into()),
                             appears_transparent: true,
-                            traffic_light_position: Some(point(px(13.), px(10.))),
+                            traffic_light_position: Some(point(px(14.), px(15.))),
                         }),
                         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                             None, size, cx,

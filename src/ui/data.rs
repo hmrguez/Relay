@@ -17,98 +17,101 @@ impl Ide {
                 "Root prefix",
             ]
         };
-        let mut fields = col().gap(px(8.)).p(px(16.)).flex_1();
+        let mut fields = col()
+            .px(px(16.))
+            .rounded(px(11.))
+            .bg(rgb(MENU))
+            .border_1()
+            .border_color(rgb(EDGE));
         for (i, label) in labels.iter().enumerate() {
             fields = fields.child(
                 row()
-                    .gap(px(10.))
-                    .child(div().w(px(100.)).child(*label))
+                    .h(px(43.))
+                    .gap(px(14.))
+                    .when(i > 0, |d| d.border_t_1().border_color(rgb(EDGE)))
+                    .child(div().w(px(130.)).child(*label))
                     .child(
-                        div()
+                        row()
                             .flex_1()
-                            .child(Input::new(&f.fields[i]).text_size(px(13.))),
+                            .h(px(30.))
+                            .bg(rgb(RAISED))
+                            .border_1()
+                            .border_color(rgb(EDGE))
+                            .rounded(px(8.))
+                            .px(px(9.))
+                            .child(
+                                Input::new(&f.fields[i])
+                                    .appearance(false)
+                                    .p_0()
+                                    .bordered(false)
+                                    .text_size(px(13.)),
+                            ),
                     ),
-            )
+            );
         }
         let dialog = panel()
-            .w(px(625.))
-            .bg(rgb(LINE))
-            .border_1()
-            .border_color(rgb(0x505257))
+            .w(px(588.))
+            .p(px(22.))
+            .gap(px(14.))
+            .bg(rgb(RAISED))
+            .border_color(rgb(EDGE))
             .shadow_lg()
             .child(
                 row()
-                    .h(px(36.))
-                    .justify_center()
-                    .child(heading("Data Sources and Drivers")),
-            )
-            .child(
-                row()
-                    .items_start()
-                    .bg(rgb(BG))
+                    .gap(px(9.))
+                    .child(icon(if pg { "db" } else { "inbox" }).size(px(19.)))
                     .child(
-                        col().w(px(144.)).p(px(8.)).child(
-                            row()
-                                .p(px(6.))
-                                .gap(px(6.))
-                                .rounded(px(4.))
-                                .bg(rgb(BLUE))
-                                .child(icon(if pg { "db" } else { "inbox" }))
-                                .child(if pg { "PostgreSQL" } else { "Amazon S3" }),
-                        ),
+                        heading(if pg {
+                            "PostgreSQL connection"
+                        } else {
+                            "S3 connection"
+                        })
+                        .text_size(px(18.))
+                        .line_height(px(25.)),
                     )
-                    .child(
-                        fields
-                            .border_l_1()
-                            .border_color(rgb(LINE))
-                            .child(
-                                dim(if pg {
-                                    "Password stays in memory. Leave blank for .pgpass."
-                                } else {
-                                    "Leave endpoint blank for AWS. Uses AWS CLI credentials."
-                                })
-                                .text_size(px(12.)),
-                            )
-                            .child(
-                                row()
-                                    .gap(px(9.))
-                                    .child(button(
-                                        "test-conn",
-                                        "Test Connection",
-                                        A::Data(D::Save(true)),
-                                        cx,
-                                    ))
-                                    .child(
-                                        dim(f.feedback.clone())
-                                            .whitespace_normal()
-                                            .max_h(px(65.))
-                                            .flex_1(),
-                                    ),
-                            ),
-                    ),
+                    .child(spacer())
+                    .child(tool(
+                        "close",
+                        "Close connection settings",
+                        A::Data(D::Cancel),
+                        cx,
+                    )),
             )
+            .child(fields)
+            .child(dim(if pg {
+                "The password stays in memory. Leave it blank to use .pgpass."
+            } else {
+                "Relay uses AWS CLI credentials. Leave the endpoint blank for AWS."
+            }))
+            .when(!f.feedback.is_empty(), |d| {
+                d.child(
+                    div()
+                        .id("test-feedback")
+                        .max_h(px(40.))
+                        .overflow_y_scroll()
+                        .whitespace_normal()
+                        .text_color(rgb(MUTED))
+                        .child(f.feedback.clone()),
+                )
+            })
             .child(
                 row()
-                    .h(px(44.))
-                    .gap(px(7.))
-                    .px(px(14.))
-                    .justify_end()
+                    .gap(px(8.))
+                    .child(button(
+                        "test-conn",
+                        "Test connection",
+                        A::Data(D::Save(true)),
+                        cx,
+                    ))
+                    .child(spacer())
                     .child(button("cancel-conn", "Cancel", A::Data(D::Cancel), cx))
                     .child(
-                        button("save-conn", "OK", A::Data(D::Save(false)), cx)
-                            .px(px(24.))
-                            .bg(rgb(0x3574d9)),
+                        button("save-conn", "Save connection", A::Data(D::Save(false)), cx)
+                            .bg(rgb(ACCENT))
+                            .text_color(rgb(ON_ACCENT)),
                     ),
             );
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .justify_center()
-            .items_center()
-            .occlude()
-            .bg(rgba(0x00000055))
-            .child(dialog)
+        backdrop().child(appear("connection", dialog))
     }
     pub(super) fn db_panel(&self, w: &Window, cx: &Cx) -> Div {
         let add = A::Pick(Picker::Sources);
@@ -120,19 +123,11 @@ impl Ide {
             })
         .clamp(245., 458.);
         let bucket = self.source().is_some_and(|s| s.kind == Kind::S3);
-        let mut tools = row()
-            .flex_none()
-            .h(px(30.))
-            .gap(px(2.))
-            .px(px(6.))
-            .child(tool("plus", "New Data Source", add.clone(), cx))
+        let mut tools = strip()
+            .child(heading("Data"))
+            .child(spacer())
             .child(tool("folder-open", "Connect SQLite", A::Connect, cx))
-            .child(tool(
-                "refresh",
-                "Refresh Data Source",
-                A::Data(D::Refresh),
-                cx,
-            ));
+            .child(tool("plus", "New Data Source", add.clone(), cx));
         if bucket {
             tools = tools.child(tool("arrow-up", "Upload File…", A::Data(D::Upload), cx))
         } else if self.db.is_some() || self.source().is_some() {
@@ -143,37 +138,35 @@ impl Ide {
                 cx,
             ))
         }
-        let mut panel = panel()
-            .w(px(width))
-            .flex_none()
-            .h_full()
-            .ml(px(3.))
-            .child(
-                row()
-                    .h(px(32.))
-                    .gap(px(3.))
-                    .px(px(12.))
-                    .flex_none()
-                    .border_b_1()
-                    .border_color(rgb(LINE))
-                    .child(heading("Database"))
-                    .child(spacer())
-                    .child(tool("target", "Refresh Schema", A::Data(D::Refresh), cx))
-                    .child(tool("ellipsis-vertical", "Data Sources", add.clone(), cx))
-                    .child(tool("minus", "Hide Database", A::Db, cx)),
-            )
-            .child(tools);
+        let mut panel = panel().w(px(width)).flex_none().h_full().child(
+            tools
+                .child(tool(
+                    "refresh",
+                    "Refresh Data Source",
+                    A::Data(D::Refresh),
+                    cx,
+                ))
+                .child(tool("panel-right-close", "Hide Database", A::Db, cx)),
+        );
         if self.settings.databases.is_empty() && self.settings.sources.is_empty() {
-            return panel.child(col().h(relative(0.29))).child(
+            return panel.child(
                 col()
-                    .gap(px(4.))
+                    .flex_1()
+                    .justify_center()
                     .items_center()
-                    .child(div().text_color(rgb(MUTED)).child("No data sources"))
+                    .gap(px(9.))
+                    .child(icon("db").size(px(32.)).mb(px(5.)))
+                    .child(heading("No data sources"))
                     .child(
-                        click("add-data", add, cx)
-                            .text_color(rgb(0x76a6ed))
-                            .child("Create data source…")
-                            .child(dim("  (⌃↵)")),
+                        div()
+                            .text_color(rgb(MUTED))
+                            .child("SQLite, PostgreSQL or S3")
+                            .text_size(px(12.)),
+                    )
+                    .child(
+                        button("add-data", "Add data source", add, cx)
+                            .mt(px(6.))
+                            .child(keycap("⌃↩")),
                     ),
             );
         }
@@ -185,7 +178,7 @@ impl Ide {
                     .max_h(px(96.))
                     .p(px(8.))
                     .whitespace_normal()
-                    .text_color(rgb(0xd0a47c))
+                    .text_color(rgb(WARNING))
                     .child(self.data.feedback.clone()),
             )
         }
@@ -200,10 +193,10 @@ impl Ide {
             list = list.child(
                 click(("source", i), A::Data(D::Open(i)), cx)
                     .group("source")
-                    .h(px(23.))
+                    .h(px(29.))
                     .flex_none()
-                    .gap(px(5.))
-                    .when(active, |d| d.bg(rgb(HOVER)))
+                    .gap(px(7.))
+                    .when(active, |d| d.bg(rgb(SELECTED)))
                     .child(
                         icon(if active {
                             "chevron-down"
@@ -213,9 +206,9 @@ impl Ide {
                         .size(px(13.)),
                     )
                     .child(icon(if pg { "db" } else { "inbox" }).text_color(rgb(if pg {
-                        0x69a3d8
+                        LINK
                     } else {
-                        0xd89049
+                        WARNING
                     })))
                     .child(div().truncate().child(s.name.clone()))
                     .child(dim(s.database.clone()).flex_1())
@@ -249,8 +242,8 @@ impl Ide {
                         list = list.child(
                             click(("schema", j), A::Data(D::Schema(schema.clone())), cx)
                                 .pl(px(19.))
-                                .gap(px(5.))
-                                .h(px(23.))
+                                .gap(px(7.))
+                                .h(px(29.))
                                 .flex_none()
                                 .child(icon(if folded {
                                     "chevron-right"
@@ -277,12 +270,12 @@ impl Ide {
                     list = list.child(
                         click(("relation", j), A::Data(D::Preview(sql)), cx)
                             .pl(px(56.))
-                            .gap(px(5.))
-                            .h(px(23.))
+                            .gap(px(7.))
+                            .h(px(29.))
                             .flex_none()
                             .child(
                                 icon(if t[2] == "VIEW" { "eye" } else { "frame" })
-                                    .text_color(rgb(0x6daee0)),
+                                    .text_color(rgb(LINK)),
                             )
                             .child(div().truncate().flex_1().child(t[1].clone()))
                             .child(
@@ -326,7 +319,7 @@ impl Ide {
                         click(("obj", j), A::Data(a), cx)
                             .pl(px(32.))
                             .gap(px(6.))
-                            .h(px(23.))
+                            .h(px(29.))
                             .flex_none()
                             .child(icon(if *dir { "folder" } else { "file" }))
                             .child(
@@ -335,7 +328,7 @@ impl Ide {
                                     .flex_1()
                                     .child(key.strip_prefix(pre).unwrap_or(key).to_owned()),
                             )
-                            .child(dim(size.clone()))
+                            .child(dim(size.clone()).text_size(px(12.)).flex_none())
                             .when(!*dir, |d| d.child(icon("arrow-down"))),
                     );
                 }
@@ -348,9 +341,9 @@ impl Ide {
             let active = self.db.as_ref() == Some(p);
             list = list.child(
                 click(("db", i), A::Database(p.clone()), cx)
-                    .h(px(23.))
+                    .h(px(29.))
                     .flex_none()
-                    .gap(px(5.))
+                    .gap(px(7.))
                     .child(icon(if active {
                         "chevron-down"
                     } else {
@@ -367,12 +360,12 @@ impl Ide {
                 for (j, t) in self.tables.iter().enumerate() {
                     list = list.child(
                         click(("table", j), A::Table(t.clone()), cx)
-                            .h(px(23.))
+                            .h(px(29.))
                             .pl(px(37.))
                             .gap(px(6.))
                             .flex_none()
-                            .child(icon("frame").text_color(rgb(0x71a1dc)))
-                            .child(t.clone()),
+                            .child(icon("frame").text_color(rgb(LINK)))
+                            .child(div().truncate().child(t.clone())),
                     )
                 }
             }
