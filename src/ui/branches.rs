@@ -237,7 +237,7 @@ fn entries(repo: &git::Repo, folded: &HashSet<String>, q: &str) -> Vec<Entry> {
             prompt(Prompt::Worktree("HEAD".into())),
         ),
     ];
-    rows.retain(|e| project::fuzzy(&e.label, q).is_some());
+    rows.retain(|e| utils::fuzzy(&e.label, q).is_some());
     for (group, refs) in [
         ("Recent", &repo.recent),
         ("Local", &repo.locals),
@@ -249,7 +249,7 @@ fn entries(repo: &git::Repo, folded: &HashSet<String>, q: &str) -> Vec<Entry> {
         }
         let mut refs: Vec<_> = refs
             .iter()
-            .filter(|r| project::fuzzy(r, q).is_some())
+            .filter(|r| utils::fuzzy(r, q).is_some())
             .collect();
         if refs.is_empty() {
             continue;
@@ -303,7 +303,7 @@ fn entries(repo: &git::Repo, folded: &HashSet<String>, q: &str) -> Vec<Entry> {
         Entry::action("Stash Changes…".into(), "inbox", run(Op::Stash)).separated(),
         Entry::action("Apply Latest Stash…".into(), "arrow-up", run(Op::Apply)),
     ] {
-        if project::fuzzy(&e.label, q).is_some() {
+        if utils::fuzzy(&e.label, q).is_some() {
             rows.push(e)
         }
     }
@@ -376,13 +376,13 @@ impl Ide {
         match &self.picker {
             Some(Picker::BranchActions(b)) => actions(&self.vcs.repo, b)
                 .into_iter()
-                .filter(|e| project::fuzzy(&e.label, &q).is_some())
+                .filter(|e| utils::fuzzy(&e.label, &q).is_some())
                 .collect(),
             Some(Picker::WorkingFiles(b)) => self
                 .branches
                 .files
                 .iter()
-                .filter(|f| project::fuzzy(f, &q).is_some())
+                .filter(|f| utils::fuzzy(f, &q).is_some())
                 .map(|f| {
                     Entry::action(
                         f.clone(),

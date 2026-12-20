@@ -25,7 +25,7 @@ impl IdeAction for SessionAction {
                     return;
                 }
                 let id = uuid::Uuid::new_v4().to_string();
-                let time = project::now();
+                let time = utils::now();
                 ide.chats.insert(
                     0,
                     Chat {

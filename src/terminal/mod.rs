@@ -1,0 +1,147 @@
+mod process;
+mod render;
+use gpui::{prelude::*, *};
+use process::Process;
+use std::{path::Path, sync::atomic::Ordering, time::Duration};
+const DEFAULT_CELL: f32 = 7.8;
+const LINE: f32 = 18.;
+type Coord = (u16, u16);
+pub struct Terminal {
+    pub focus: FocusHandle,
+    process: Process,
+    origin: Point<Pixels>,
+    cell: f32,
+    selection: Option<(Coord, Coord)>,
+}
+impl Terminal {
+    pub fn spawn(
+        root: &Path,
+        program: &str,
+        args: &[String],
+        cx: &mut App,
+    ) -> anyhow::Result<Entity<Self>> {
+        let process = Process::start(root, program, args)?;
+        Ok(cx.new(|cx: &mut Context<Self>| {
+            cx.spawn(async move |weak, cx| {
+                loop {
+                    Timer::after(Duration::from_millis(32)).await;
+                    if weak
+                        .update(cx, |v, cx| {
+                            if v.process.changed.swap(false, Ordering::AcqRel) {
+                                cx.notify()
+                            }
+                            v.ended()
+                        })
+                        .unwrap_or(true)
+                    {
+                        break;
+                    }
+                }
+            })
+            .detach();
+            Self {
+                focus: cx.focus_handle(),
+                process,
+                cell: DEFAULT_CELL,
+                origin: Default::default(),
+                selection: None,
+            }
+        }))
+    }
+    pub fn ended(&self) -> bool {
+        self.process.exited.load(Ordering::Acquire)
+    }
+    pub fn send_tab(&self, reverse: bool) {
+        let _ = self
+            .process
+            .input
+            .send(if reverse { "\x1b[Z" } else { "\t" }.into());
+    }
+    pub fn paste(&self, mut text: String) {
+        if self
+            .process
+            .parser
+            .lock()
+            .unwrap()
+            .screen()
+            .bracketed_paste()
+        {
+            text = format!("\x1b[200~{text}\x1b[201~")
+        }
+        let _ = self.process.input.send(text);
+    }
+    fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let key = &event.keystroke;
+        let m = key.modifiers;
+        let k = key.key.as_str();
+        if m.platform && k == "v" {
+            if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) {
+                self.paste(text)
+            }
+        } else if m.platform && k == "c" {
+            if let Some((a, b)) = self.selection {
+                let ((r, c), (y, x)) = (a.min(b), a.max(b));
+                let text = self
+                    .process
+                    .parser
+                    .lock()
+                    .unwrap()
+                    .screen()
+                    .contents_between(r, c, y, x + 1);
+                cx.write_to_clipboard(ClipboardItem::new_string(text));
+            }
+        } else {
+            let mut parser = self.process.parser.lock().unwrap();
+            let prefix = if parser.screen().application_cursor() {
+                "\x1bO"
+            } else {
+                "\x1b["
+            };
+            let text = match k {
+                "left" if m.platform => "\x01".into(),
+                "right" if m.platform => "\x05".into(),
+                "backspace" if m.platform => "\x15".into(),
+                _ if m.platform => return,
+                "enter" if m.shift || m.alt => "\x1b\r".into(),
+                "enter" => "\r".into(),
+                "backspace" if m.alt => "\x17".into(),
+                "backspace" => "\x7f".into(),
+                "tab" if m.shift => "\x1b[Z".into(),
+                "tab" => "\t".into(),
+                "escape" => "\x1b".into(),
+                "left" if m.alt => "\x1bb".into(),
+                "right" if m.alt => "\x1bf".into(),
+                "left" => format!("{prefix}D"),
+                "right" => format!("{prefix}C"),
+                "up" => format!("{prefix}A"),
+                "down" => format!("{prefix}B"),
+                "home" => "\x1b[H".into(),
+                "end" => "\x1b[F".into(),
+                "delete" => "\x1b[3~".into(),
+                "pageup" => "\x1b[5~".into(),
+                "pagedown" => "\x1b[6~".into(),
+                "space" => " ".into(),
+                _ if m.control && k.len() == 1 => ((k.as_bytes()[0] & 31) as char).to_string(),
+                _ => key.key_char.clone().unwrap_or_else(|| {
+                    if k.chars().count() == 1 {
+                        if m.shift { k.to_uppercase() } else { k.into() }
+                    } else {
+                        String::new()
+                    }
+                }),
+            };
+            self.selection = None;
+            parser.screen_mut().set_scrollback(0);
+            let _ = self.process.input.send(text);
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+    fn cell_at(&self, p: Point<Pixels>) -> Coord {
+        let (r, c) = self.process.parser.lock().unwrap().screen().size();
+        (
+            ((f32::from(p.y - self.origin.y) / LINE) as u16).min(r - 1),
+            ((f32::from(p.x - self.origin.x) / self.cell) as u16).min(c - 1),
+        )
+    }
+}

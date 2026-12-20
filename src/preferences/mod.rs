@@ -39,7 +39,7 @@ impl Preferences {
         self.palette.apply(self.font.family(), cx);
     }
     pub fn load() -> Self {
-        let mut prefs: Self = fs::read(project::config().join("preferences.json"))
+        let mut prefs: Self = fs::read(utils::config().join("preferences.json"))
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
@@ -60,7 +60,7 @@ impl Preferences {
         }
     }
     fn save(&self) -> anyhow::Result<()> {
-        let dir = project::config();
+        let dir = utils::config();
         fs::create_dir_all(&dir)?;
         let tmp = dir.join(format!("preferences-{}.tmp", uuid::Uuid::new_v4()));
         fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;

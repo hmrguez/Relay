@@ -38,7 +38,7 @@ impl Ide {
                     .files
                     .iter()
                     .filter_map(|p| {
-                        project::fuzzy(
+                        utils::fuzzy(
                             &p.strip_prefix(&self.root).unwrap_or(p).to_string_lossy(),
                             &q,
                         )
@@ -168,7 +168,7 @@ impl Ide {
                 .collect(),
             _ => vec![],
         };
-        choices.retain(|(title, _, _)| project::fuzzy(title, &q).is_some());
+        choices.retain(|(title, _, _)| utils::fuzzy(title, &q).is_some());
         choices
     }
 }

@@ -686,7 +686,7 @@ impl Ide {
                 })
                 .child(div().flex_1().truncate().child(self.title(id)))
                 .child(
-                    dim(project::age(chat.info.time))
+                    dim(utils::age(chat.info.time))
                         .text_size(px(12.))
                         .group_hover("chat", |d| d.invisible()),
                 )

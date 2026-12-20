@@ -1,3 +1,5 @@
+mod utils;
+use utils::{name, stamp};
 mod connections;
 use connections::SourceAction;
 mod sources;
@@ -20,10 +22,10 @@ mod ui;
 
 use gpui::{prelude::*, *};
 use gpui_component::{
-    Root, Theme, ThemeMode,
+    Root, Theme,
     input::{InputEvent, InputState, Position, RopeExt},
 };
-use project::{Agent, Session, Settings, name};
+use project::{Agent, Session, Settings};
 use std::{
     collections::{HashMap, HashSet},
     fs,
@@ -138,9 +140,6 @@ fn editor(lang: &'static str, text: String, w: &mut Window, cx: &mut App) -> Fie
             .soft_wrap(false)
             .default_value(text)
     })
-}
-fn stamp(p: &Path) -> Option<SystemTime> {
-    p.metadata().ok()?.modified().ok()
 }
 impl Ide {
     fn new(root: PathBuf, w: &mut Window, cx: &mut Cx) -> Self {
@@ -824,7 +823,7 @@ impl Ide {
         if chat.terminal.as_ref().is_none_or(|t| t.read(cx).ended()) {
             let (program, args) = chat.info.agent.command(&id, !chat.pending);
             if chat.pending {
-                chat.info.created = project::now();
+                chat.info.created = utils::now();
             }
             match Terminal::spawn(&self.root, &program, &args, cx) {
                 Ok(term) => chat.terminal = Some(term),
@@ -913,10 +912,10 @@ fn main() {
     let mut paths =
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect::<Vec<_>>();
     paths.extend([
-        project::home().join(".local/bin"),
+        utils::home().join(".local/bin"),
         "/opt/homebrew/bin".into(),
         "/usr/local/bin".into(),
-        project::home().join(".bun/bin"),
+        utils::home().join(".bun/bin"),
     ]);
     // Initialize the environment before GPUI creates any worker threads.
     unsafe { std::env::set_var("PATH", std::env::join_paths(paths).unwrap()) }
@@ -925,14 +924,14 @@ fn main() {
         .map(PathBuf::from)
         .filter(|p| p.is_dir())
         .or_else(|| {
-            fs::read_to_string(project::config().join("last"))
+            fs::read_to_string(utils::config().join("last"))
                 .ok()
                 .map(PathBuf::from)
                 .filter(|p| p.is_dir())
         })
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")))
         .canonicalize()
-        .unwrap_or_else(|_| project::home());
+        .unwrap_or_else(|_| utils::home());
     Application::new().with_assets(ui::Assets).run(move |cx| {
         gpui_component::init(cx);
         #[cfg(target_os = "macos")]
