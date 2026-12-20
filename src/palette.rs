@@ -189,7 +189,7 @@ impl Palette {
             self.overrides.insert(k.id().into(), v);
         }
     }
-    pub fn apply(&self, cx: &mut App) {
+    pub fn apply(&self, family: &'static str, cx: &mut App) {
         for &key in ALL {
             ACTIVE[key as usize].store(self.get(key), Ordering::Relaxed)
         }
@@ -204,7 +204,7 @@ impl Palette {
         );
         let t = Theme::global_mut(cx);
         t.font_size = px(13.);
-        t.mono_font_family = "JetBrains Mono".into();
+        t.mono_font_family = family.into();
         t.mono_font_size = px(13.);
         let c = &mut t.colors;
         macro_rules! bind {($($k:ident => $($field:ident),+;)*)=>{$($(c.$field=tone($k).into();)+)*};}

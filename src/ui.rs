@@ -233,7 +233,7 @@ fn button(id: &'static str, label: &'static str, a: A, cx: &Cx) -> Stateful<Div>
         .border_color(tone(EDGE))
         .child(label)
 }
-fn code(field: &Field) -> Input {
+fn code(field: &Field, cx: &App) -> Input {
     Input::new(field)
         .appearance(false)
         .bordered(false)
@@ -242,7 +242,7 @@ fn code(field: &Field) -> Input {
         .p_0()
         .text_size(px(13.))
         .line_height(px(22.))
-        .font_family("JetBrains Mono")
+        .font_family(Theme::global(cx).mono_font_family.clone())
 }
 impl Ide {
     fn history_button(&mut self, back: bool, w: &mut Window, cx: &mut Cx) {
@@ -701,7 +701,7 @@ impl Ide {
                 row()
                     .id(("result", i))
                     .h(px(29.))
-                    .font_family("JetBrains Mono")
+                    .font_family(Theme::global(cx).mono_font_family.clone())
                     .text_size(px(12.))
                     .flex_none()
                     .w(px(width))
@@ -760,7 +760,7 @@ impl Ide {
                     .pt(px(6.))
                     .flex_none()
                     .bg(tone(EDITOR))
-                    .child(code(&self.sql)),
+                    .child(code(&self.sql, cx)),
             )
             .child(divider(Pane::Query, h, cx))
             .child(
@@ -837,7 +837,7 @@ impl Ide {
                     .pt(px(8.))
                     .pl(px(4.))
                     .bg(tone(EDITOR))
-                    .child(code(&self.buffers[p].input).text_color(tone(CODE)))
+                    .child(code(&self.buffers[p].input, cx).text_color(tone(CODE)))
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(|v, e: &MouseDownEvent, w, cx| {

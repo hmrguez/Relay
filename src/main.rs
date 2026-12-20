@@ -989,7 +989,7 @@ fn main() {
         };
         language::register_syntax();
         cx.set_global(Preferences::load());
-        cx.global::<Preferences>().palette.clone().apply(cx);
+        cx.global::<Preferences>().clone().apply(cx);
         menu::install(cx);
         // AppKit can reenter GPUI's key-window handler during saved-window
         // restoration. Activate first and open our single window on a later tick.

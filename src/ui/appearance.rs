@@ -99,7 +99,7 @@ fn swatch(c: u32, size: f32) -> Div {
 
 impl Ide {
     fn preview(&self, cx: &mut Cx) {
-        self.options.draft.palette.apply(cx);
+        self.options.draft.apply(cx);
         cx.notify()
     }
     fn set_color(&mut self, c: u32, w: &mut Window, cx: &mut Cx) {
@@ -243,7 +243,7 @@ impl Ide {
                                     .p_0()
                                     .bordered(false)
                                     .text_size(px(13.))
-                                    .font_family("JetBrains Mono"),
+                                    .font_family(Theme::global(cx).mono_font_family.clone()),
                             ),
                     )
                     .child(
@@ -364,7 +364,20 @@ impl Ide {
                     .child(file_icon(Path::new("review.ts")))
                     .child("review.ts")
                     .child(spacer())
-                    .child(dim("Live preview").text_size(px(12.))),
+                    .child(dim("Code font").text_size(px(12.)))
+                    .children(preferences::CodeFont::ALL.map(|font| {
+                        let selected = self.options.draft.font == font;
+                        control(font.family(), cx, move |v, _, cx| {
+                            v.options.draft.font = font;
+                            v.preview(cx);
+                        })
+                        .px(px(8.))
+                        .h(px(23.))
+                        .text_size(px(12.))
+                        .when(selected, |d| d.bg(tone(SELECTED)))
+                        .text_color(tone(if selected { INK } else { MUTED }))
+                        .child(font.family())
+                    })),
             )
             .child(
                 div()
@@ -373,7 +386,7 @@ impl Ide {
                     ))
                     .pt(px(6.))
                     .child(
-                        code(&self.options.color.sample)
+                        code(&self.options.color.sample, cx)
                             .text_color(tone(CODE))
                             .line_height(px(21.)),
                     ),
@@ -406,7 +419,7 @@ impl Ide {
                             .gap(px(6.))
                             .child(
                                 div()
-                                    .font_family("JetBrains Mono")
+                                    .font_family(Theme::global(cx).mono_font_family.clone())
                                     .text_color(tone(TERM_FG))
                                     .child("$ git status"),
                             )

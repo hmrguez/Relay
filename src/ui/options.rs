@@ -26,6 +26,7 @@ fn search_index(query: &str) -> Vec<(&'static str, Target)> {
         ("Double Shift", Section::General),
         ("Reduce motion", Section::General),
         ("Appearance", Section::Appearance),
+        ("Code font", Section::Appearance),
         ("Keyboard shortcuts", Section::Keys),
     ];
     let matches = |s: &str| s.to_lowercase().contains(query);

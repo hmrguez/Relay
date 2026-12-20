@@ -14,7 +14,7 @@ use std::{
 };
 use vt100::{Color, Parser, Screen};
 
-const CELL: f32 = 7.8;
+const DEFAULT_CELL: f32 = 7.8;
 const LINE: f32 = 18.;
 type Coord = (u16, u16);
 struct Replies(mpsc::Sender<String>);
@@ -167,6 +167,7 @@ pub struct Terminal {
     pub focus: FocusHandle,
     process: Process,
     origin: Point<Pixels>,
+    cell: f32,
     selection: Option<(Coord, Coord)>,
 }
 impl Terminal {
@@ -198,6 +199,7 @@ impl Terminal {
             Self {
                 focus: cx.focus_handle(),
                 process,
+                cell: DEFAULT_CELL,
                 origin: Default::default(),
                 selection: None,
             }
@@ -296,7 +298,7 @@ impl Terminal {
         let (r, c) = self.process.parser.lock().unwrap().screen().size();
         (
             ((f32::from(p.y - self.origin.y) / LINE) as u16).min(r - 1),
-            ((f32::from(p.x - self.origin.x) / CELL) as u16).min(c - 1),
+            ((f32::from(p.x - self.origin.x) / self.cell) as u16).min(c - 1),
         )
     }
 }
@@ -320,6 +322,16 @@ impl Render for Terminal {
         let base = palette::ANSI.map(palette::value);
         let fg_default = palette::value(Token::TERM_FG);
         let bg_default = palette::value(Token::TERM_BG);
+        let family = gpui_component::Theme::global(cx).mono_font_family.clone();
+        let text = window.text_system();
+        let id = text.resolve_font(&font(family.clone()));
+        let cell = text
+            .advance(id, px(13.), '0')
+            .map(|s| f32::from(s.width))
+            .ok()
+            .filter(|w| *w > 0.)
+            .unwrap_or(DEFAULT_CELL);
+        self.cell = cell;
         let mut view = div()
             .bg(rgb(bg_default))
             .id("pty")
@@ -328,7 +340,7 @@ impl Render for Terminal {
             .overflow_hidden()
             .cursor_text()
             .track_focus(&self.focus)
-            .font_family("JetBrains Mono")
+            .font_family(family)
             .text_size(px(13.))
             .line_height(px(LINE))
             .whitespace_nowrap()
@@ -339,7 +351,7 @@ impl Render for Terminal {
                             v.origin = b.origin;
                             v.process.resize(
                                 ((f32::from(b.size.height) / LINE) as u16).max(2),
-                                ((f32::from(b.size.width) / CELL) as u16).max(10),
+                                ((f32::from(b.size.width) / cell) as u16).max(10),
                             );
                         });
                     },
@@ -445,9 +457,9 @@ impl Render for Terminal {
             view = view.child(
                 div()
                     .absolute()
-                    .left(px(c as f32 * CELL))
+                    .left(px(c as f32 * cell))
                     .top(px(r as f32 * LINE))
-                    .w(px(CELL))
+                    .w(px(cell))
                     .h(px(LINE))
                     .border_1()
                     .border_color(palette::tone(Token::CARET))

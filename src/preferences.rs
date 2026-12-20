@@ -2,10 +2,29 @@ use super::*;
 use CommandId as A;
 use serde::{Deserialize, Serialize};
 
+#[derive(Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CodeFont {
+    #[default]
+    JetBrainsMono,
+    Menlo,
+    Monaco,
+}
+impl CodeFont {
+    pub const ALL: [Self; 3] = [Self::JetBrainsMono, Self::Menlo, Self::Monaco];
+    pub fn family(self) -> &'static str {
+        match self {
+            Self::JetBrainsMono => "JetBrains Mono",
+            Self::Menlo => "Menlo",
+            Self::Monaco => "Monaco",
+        }
+    }
+}
+
 #[derive(Default, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
     pub palette: palette::Palette,
+    pub font: CodeFont,
     bindings: HashMap<String, String>,
     pub disable_double_shift: bool,
     pub reduce_motion: bool,
@@ -141,6 +160,9 @@ pub fn hint(a: &A, cx: &App) -> String {
         .unwrap_or_default()
 }
 impl Preferences {
+    pub fn apply(&self, cx: &mut App) {
+        self.palette.apply(self.font.family(), cx);
+    }
     pub fn load() -> Self {
         let mut prefs: Self = fs::read(project::config().join("preferences.json"))
             .ok()
@@ -386,8 +408,8 @@ impl Ide {
             if changed {
                 self.refresh_diff_colors(cx)
             }
-        } else if changed {
-            cx.global::<Preferences>().palette.clone().apply(cx);
+        } else if changed || self.options.draft.font != cx.global::<Preferences>().font {
+            cx.global::<Preferences>().clone().apply(cx);
         }
         self.options.open = false;
         self.focus_page(w, cx);
@@ -446,6 +468,19 @@ impl Ide {
 mod tests {
     use super::{Preferences, SHORTCUTS, chord, display};
     use gpui::Keystroke;
+    #[test]
+    fn code_font_is_backwards_compatible() {
+        let old: Preferences = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.font.family(), "JetBrains Mono");
+        for font in super::CodeFont::ALL {
+            let prefs = Preferences {
+                font,
+                ..Default::default()
+            };
+            let saved = serde_json::to_string(&prefs).unwrap();
+            assert!(serde_json::from_str::<Preferences>(&saved).unwrap().font == font);
+        }
+    }
     #[test]
     fn toolbar_order_and_upgrade_conflicts() {
         let mut prefs = Preferences::default();

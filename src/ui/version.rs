@@ -244,7 +244,7 @@ impl Ide {
                             .border_1()
                             .border_color(tone(EDGE))
                             .p(px(6.))
-                            .child(code(&g.message).line_height(px(19.))),
+                            .child(code(&g.message, cx).line_height(px(19.))),
                     )
                     .child(
                         row()
@@ -527,7 +527,7 @@ impl Ide {
         view.child(
             col()
                 .flex_1()
-                .font_family("JetBrains Mono")
+                .font_family(Theme::global(cx).mono_font_family.clone())
                 .text_color(tone(CODE))
                 .on_scroll_wheel(cx.listener(|v, e: &ScrollWheelEvent, _, cx| {
                     let dx = f32::from(e.delta.pixel_delta(px(22.)).x);
@@ -668,7 +668,7 @@ impl Ide {
                     .overflow_scroll()
                     .flex_1()
                     .p(px(9.))
-                    .font_family("JetBrains Mono")
+                    .font_family(Theme::global(cx).mono_font_family.clone())
                     .children(
                         g.output
                             .lines()
@@ -999,7 +999,7 @@ impl Ide {
                         .gap(px(7.))
                         .child(
                             div()
-                                .font_family("JetBrains Mono")
+                                .font_family(Theme::global(cx).mono_font_family.clone())
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(r.subject.clone()),
                         )
