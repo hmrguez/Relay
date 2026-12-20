@@ -57,7 +57,7 @@ Relay stores preferences, recent paths, layout, connection details, and session 
 ## Edit and preview files
 
 - **⌘2** shows the project tree. Use **⌘P** for a path, **⌘E** for recent files, or **⇧⌘F** for text across the project.
-- Markdown and SVG open in preview. Choose **Raw** to edit the source and **Preview** to check your changes. Find and Go to Line switch to source.
+- Markdown and SVG open in preview. Choose **Raw** to edit the source and **Preview** to check your changes. In a narrow editor, open **…** for **Edit source**, **Show preview**, and **Reveal in Project**. Find and Go to Line switch to source.
 - Raster images show the first frame over a checkerboard where transparent. SVG previews support embedded images and skip external file references.
 
 Relay saves about a second after you stop typing, when the editor loses focus, or when you switch apps. **⌘S** saves all files immediately. Relay also saves before starting a session, changing projects, closing an editor, or quitting normally.
