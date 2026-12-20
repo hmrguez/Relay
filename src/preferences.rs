@@ -432,7 +432,7 @@ impl Ide {
             && !key.modifiers.alt
         {
             self.options.tab(key.modifiers.shift, w, cx)
-        } else if key.key == "escape" {
+        } else if key.key == "escape" || chord(key) == "cmd-w" {
             self.options_close(false, w, cx)
         } else if chord(key) == "cmd-enter" {
             self.options_close(true, w, cx)

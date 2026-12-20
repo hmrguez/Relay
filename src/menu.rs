@@ -150,7 +150,9 @@ impl Ide {
             "Refresh Project" => Refresh,
             _ => return,
         };
-        if (!self.options.open && self.data.form.is_none()) || a == Quit {
+        if self.options.open && a == Close {
+            self.options_close(false, w, cx)
+        } else if (!self.options.open && self.data.form.is_none()) || a == Quit {
             self.act(a, w, cx)
         }
     }
