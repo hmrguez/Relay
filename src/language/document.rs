@@ -49,14 +49,14 @@ impl Document {
         )
     }
     pub(super) fn params(&self, text: &Rope, offset: usize) -> Value {
-        let mut pos = text.offset_to_position(offset);
-        pos.character = text
-            .slice_line(pos.line as usize)
-            .chars()
-            .take(pos.character as usize)
-            .map(|c| c.len_utf16() as u32)
-            .sum();
+        let pos = server_position(text, offset);
         json!({"textDocument":{"uri":self.uri},"position":pos})
+    }
+    pub fn jsx_resolver(&self) -> super::jsx::Resolver {
+        super::jsx::Resolver {
+            server: Arc::downgrade(&self.server),
+            uri: self.uri.clone(),
+        }
     }
     pub fn usages(
         &self,
@@ -119,4 +119,15 @@ impl Document {
         let f = self.server.request("textDocument/hover", params);
         async move { Ok(serde_json::from_value(f.await?)?) }
     }
+}
+
+pub(super) fn server_position(text: &Rope, offset: usize) -> Position {
+    let mut pos = text.offset_to_position(offset);
+    pos.character = text
+        .slice_line(pos.line as usize)
+        .chars()
+        .take(pos.character as usize)
+        .map(|c| c.len_utf16() as u32)
+        .sum();
+    pos
 }

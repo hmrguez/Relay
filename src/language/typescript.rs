@@ -35,7 +35,7 @@ impl LanguageProvider for TypeScript {
             "ts" | "mts" | "cts" => ("typescript", "typescript"),
             "tsx" => ("tsx", "typescriptreact"),
             "js" | "mjs" | "cjs" => ("javascript", "javascript"),
-            "jsx" => ("javascript", "javascriptreact"),
+            "jsx" => ("jsx", "javascriptreact"),
             _ => return None,
         };
         Some(Language {
@@ -50,25 +50,8 @@ impl LanguageProvider for TypeScript {
             }),
         })
     }
-    // The upstream TSX grammar ships TypeScript-only captures. Include the
-    // JavaScript expressions and JSX tags as well as type-specific nodes.
     fn register_syntax(&self) {
-        use gpui_component::highlighter::LanguageRegistry;
-        let registry = LanguageRegistry::singleton();
-        let mut tsx = registry.language("tsx").unwrap();
-        let ts = registry.language("typescript").unwrap();
-        tsx.highlights = format!(
-            r#"{}
-(import_specifier name: (identifier) @function)
-(jsx_opening_element name: (identifier) @tag)
-(jsx_closing_element name: (identifier) @tag)
-(jsx_self_closing_element name: (identifier) @tag)
-(jsx_attribute (property_identifier) @attribute)
-"#,
-            ts.highlights
-        )
-        .into();
-        registry.register("tsx", &tsx);
+        super::jsx::register();
     }
 }
 #[cfg(test)]

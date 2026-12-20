@@ -4960,6 +4960,7 @@ dependencies = [
  "serde_json",
  "similar",
  "tempfile",
+ "tree-sitter",
  "url",
  "uuid",
  "vt100",

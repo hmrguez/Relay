@@ -79,7 +79,7 @@ mod tests {
     fn grammar_and_server_ids_are_independent() {
         for (file, syntax, id) in [
             ("x.tsx", "tsx", Some("typescriptreact")),
-            ("x.jsx", "javascript", Some("javascriptreact")),
+            ("x.jsx", "jsx", Some("javascriptreact")),
             ("x.mjs", "javascript", Some("javascript")),
             ("x.cts", "typescript", Some("typescript")),
             ("x.rs", "rust", Some("rust")),

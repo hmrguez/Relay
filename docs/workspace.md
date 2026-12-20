@@ -90,3 +90,9 @@ Tree-sitter highlights code in the editor and Git diffs independently of languag
 Hover over a symbol or press **⌘I** for its signature and documentation. Pin an open tooltip with **⌘I**, scroll with the arrow or page keys, and dismiss with Escape. Use **⌘B** or **⌘-click** to jump to a definition, **⌥F7** to find usages, and **⌘⌥←** to go back.
 
 Relay reveals project files automatically. For dependency or generated folders such as `node_modules`, click the target icon to reveal the current file. JavaScript and TypeScript also support automatic completions and inline diagnostics.
+
+### JSX and TSX colors
+
+In the Graphite preset, native elements such as `<button>` are gold and components such as `<Button>` are teal. Relay highlights a component in purple when its defining file starts with a `"use client"` directive. Customize all three colors under **Appearance → Syntax**.
+
+The active editor checks definitions in the background using the TypeScript server. After a pause in typing, Relay checks new or changed imports. Saved changes to a component's directive appear within a few seconds. Unresolved imports, Git diffs, and editors with the server disabled keep the basic syntax colors.

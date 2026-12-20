@@ -1,4 +1,5 @@
 use super::*;
+mod jsx;
 pub(super) mod markdown;
 mod picture;
 mod preview;
@@ -38,6 +39,7 @@ impl Editor {
 pub(super) struct Buffer {
     pub(super) input: Field,
     pub(super) doc: Option<Rc<language::Document>>,
+    jsx: Option<Box<jsx::Highlighting>>,
     original: String,
     stamp: Option<SystemTime>,
     state: SaveState,
@@ -79,6 +81,9 @@ impl Ide {
             {
                 let value = input.read(cx).value().to_string();
                 b.state = SaveState::changed(value != b.original, Instant::now());
+                if let Some(state) = &mut b.jsx {
+                    state.edited();
+                }
                 if let Some(doc) = &b.doc {
                     doc.update(value)
                 }
@@ -90,6 +95,7 @@ impl Ide {
             Buffer {
                 input,
                 doc: None,
+                jsx: None,
                 original,
                 stamp: stamp(path),
                 state: SaveState::Clean,
@@ -106,6 +112,8 @@ impl Ide {
             return;
         };
         let buffer = self.editor.buffers.get_mut(path).unwrap();
+        let syntax = language.syntax;
+        buffer.reset_jsx(syntax, cx);
         if cx.global::<Preferences>().disabled_servers.contains(name) {
             buffer.doc = None;
             buffer.input.update(cx, |state, cx| {
@@ -140,6 +148,15 @@ impl Ide {
             s.lsp.definition_provider = Some(doc.clone());
             s.lsp.completion_provider = Some(doc.clone());
         });
+        if matches!(syntax, "tsx" | "jsx") {
+            let initial = language::jsx::editor_syntax(syntax, &text);
+            if initial != syntax {
+                buffer
+                    .input
+                    .update(cx, |s, cx| s.set_highlighter(initial, cx));
+            }
+            buffer.jsx = Some(Box::new(jsx::Highlighting::new(initial)));
+        }
         buffer.doc = Some(doc);
     }
 

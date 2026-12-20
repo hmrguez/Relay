@@ -70,6 +70,9 @@ impl Ide {
                 if weak
                     .update_in(cx, |v, w, cx| {
                         v.diagnostics(cx);
+                        if w.is_window_active() {
+                            v.highlight_jsx(cx);
+                        }
                         v.save_buffers(editor::SaveTrigger::Idle(Instant::now()), w, cx);
                         if let Some((message, started)) = &v.status_since
                             && message == &v.status

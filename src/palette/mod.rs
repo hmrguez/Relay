@@ -116,12 +116,14 @@ impl Palette {
         macro_rules! syntax {($($k:ident => $($field:ident),+;)*)=>{$($(s.$field=style($k);)+)*};}
         syntax! {
             KEYWORD=>keyword,preproc,tag_doctype;
-            VARIABLE=>variable,embedded,primary;
+            VARIABLE=>variable,embedded;
             PROPERTY=>property,label;
             TAG=>tag;
             CONSTANT=>constant,variable_special;
             BOOLEAN=>boolean;
             TYPE=>type_,enum_,variant;
+            JSX_CLIENT=>primary;
+            JSX_NATIVE=>hint;
             FUNCTION=>function;
             CONSTRUCTOR=>constructor;
             ATTRIBUTE=>attribute;
@@ -129,7 +131,7 @@ impl Palette {
             STRING=>string,string_regex,string_special,string_special_symbol,text_literal;
             ESCAPE=>string_escape;
             NUMBER=>number;
-            COMMENT=>comment,comment_doc,hint,predictive;
+            COMMENT=>comment,comment_doc,predictive;
             PUNCTUATION=>punctuation,punctuation_bracket,punctuation_delimiter,punctuation_list_marker,punctuation_special;
             LINK=>link_text,link_uri;
             CODE=>title,emphasis,emphasis_strong;
