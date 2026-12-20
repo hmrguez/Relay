@@ -1,3 +1,4 @@
+mod accessibility;
 mod agents;
 mod assets;
 mod data;

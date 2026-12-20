@@ -1,4 +1,5 @@
 fn main() {
+    println!("cargo:rerun-if-changed=src/accessibility.m");
     println!("cargo:rerun-if-changed=src/reopen.m");
     println!("cargo:rerun-if-changed=src/reopen_test.m");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
@@ -6,6 +7,7 @@ fn main() {
         println!("cargo:rustc-link-lib=framework=ImageIO");
         cc::Build::new()
             .file("src/thumbnail.m")
+            .file("src/accessibility.m")
             .file("src/reopen.m")
             .file("src/reopen_test.m")
             .flag("-fobjc-arc")

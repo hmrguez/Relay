@@ -6,7 +6,7 @@ fn label_with_key(label: &str, a: &A, cx: &Cx) -> String {
 }
 
 impl Ide {
-    pub(super) fn run_controls(&self, run_width: f32, cx: &Cx) -> Div {
+    pub(super) fn run_controls(&self, run_width: f32, ax: &accessibility::Toolbar, cx: &Cx) -> Div {
         let id = self.settings.selected_run.as_deref();
         let config = id.and_then(|id| self.configuration(id));
         let running = id
@@ -33,30 +33,40 @@ impl Ide {
         row()
             .flex_none()
             .child(
-                click("run-selected", a, cx)
-                    .debug_selector(|| "run-tool".into())
-                    .size(px(28.))
-                    .justify_center()
-                    .child(icon(glyph).text_color(tone(color)))
-                    .tooltip(move |w, cx| Tooltip::new(tooltip.clone()).build(w, cx)),
+                ax.item(
+                    click("run-selected", a.clone(), cx),
+                    tooltip.clone(),
+                    a,
+                    None,
+                )
+                .debug_selector(|| "run-tool".into())
+                .size(px(28.))
+                .justify_center()
+                .child(icon(glyph).text_color(tone(color)))
+                .tooltip(move |w, cx| Tooltip::new(tooltip.clone()).build(w, cx)),
             )
             .child(
-                click("choose-run", pick, cx)
-                    .h(px(28.))
-                    .gap(px(5.))
-                    .px(px(4.))
-                    .when(self.picker.mode == Some(Picker::Runs), |d| {
-                        d.bg(tone(SELECTED))
-                    })
-                    .when(run_width > 0., |d| {
-                        d.child(
-                            row()
-                                .w(px(run_width))
-                                .child(fitted(title.to_owned(), false)),
-                        )
-                    })
-                    .child(down())
-                    .tooltip(move |w, cx| Tooltip::new(choose.clone()).build(w, cx)),
+                ax.item(
+                    click("choose-run", pick.clone(), cx),
+                    "Choose run configuration",
+                    pick,
+                    None,
+                )
+                .h(px(28.))
+                .gap(px(5.))
+                .px(px(4.))
+                .when(self.picker.mode == Some(Picker::Runs), |d| {
+                    d.bg(tone(SELECTED))
+                })
+                .when(run_width > 0., |d| {
+                    d.child(
+                        row()
+                            .w(px(run_width))
+                            .child(fitted(title.to_owned(), false)),
+                    )
+                })
+                .child(down())
+                .tooltip(move |w, cx| Tooltip::new(choose.clone()).build(w, cx)),
             )
     }
 

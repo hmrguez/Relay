@@ -1,7 +1,21 @@
 use super::*;
+
 impl Ide {
     pub(in crate::app::ui) fn toolbar(&self, w: &Window, cx: &Cx) -> Div {
         let title = name(&self.root);
+        let ax = accessibility::Toolbar::default();
+        let tool = |icon, tip, a: A, cx: &Cx| {
+            let selected = match &a {
+                A::Panel(panel) => Some(*panel == self.panel),
+                A::Review => Some(self.page == Page::Review),
+                A::Sessions(SessionAction::Split) => Some(self.split_visible()),
+                A::Git(GitAction::Toggle) => Some(self.vcs.visible),
+                A::Terminal(ShellAction::Toggle) => Some(self.shells.visible),
+                A::Sql(DatabaseAction::Toggle) => Some(self.console.visible),
+                _ => None,
+            };
+            ax.item(widgets::tool(icon, tip, a.clone(), cx), tip, a, selected)
+        };
         // Grow the run label only into spare space after reserving the project.
         let run = self
             .settings
@@ -51,57 +65,63 @@ impl Ide {
                     .overflow_hidden()
                     .h_full()
                     .child(
-                        click("project", A::Project, cx)
-                            .w(px(project_width))
-                            .flex_none()
-                            .h(px(30.))
-                            .px(px(6.))
-                            .gap(px(6.))
-                            .child(
-                                badge(
-                                    title.chars().take(2).collect::<String>().to_uppercase(),
-                                    AVATAR,
-                                    20.,
-                                )
-                                .rounded_full()
-                                .text_size(px(10.)),
+                        ax.item(
+                            click("project", A::Project, cx),
+                            format!("Open project, {title}"),
+                            A::Project,
+                            None,
+                        )
+                        .w(px(project_width))
+                        .flex_none()
+                        .h(px(30.))
+                        .px(px(6.))
+                        .gap(px(6.))
+                        .child(
+                            badge(
+                                title.chars().take(2).collect::<String>().to_uppercase(),
+                                AVATAR,
+                                20.,
                             )
-                            .when(!compact, |d| {
-                                d.child(
-                                    fitted(title.clone(), false).font_weight(FontWeight::MEDIUM),
-                                )
+                            .rounded_full()
+                            .text_size(px(10.)),
+                        )
+                        .when(!compact, |d| {
+                            d.child(fitted(title.clone(), false).font_weight(FontWeight::MEDIUM))
                                 .child(down())
-                            })
-                            .tooltip(move |w, cx| Tooltip::new(title.clone()).build(w, cx)),
+                        })
+                        .tooltip(move |w, cx| Tooltip::new(title.clone()).build(w, cx)),
                     )
                     .when(!self.branch.is_empty(), |d| {
                         d.when(!compact, |d| d.child(icon("chevron-right").size(px(12.))))
                             .child(
-                                click("branch", A::Pick(Picker::Branches), cx)
-                                    .w(px(branch_width))
-                                    .flex_none()
-                                    .tooltip(move |w, cx| Tooltip::new(branch.clone()).build(w, cx))
-                                    .relative()
-                                    .child({
-                                        let cell = self.picker.branches.anchor.clone();
-                                        canvas(
-                                            move |bounds, _, _| cell.set(bounds.bottom_left()),
-                                            |_, _, _, _| {},
-                                        )
-                                        .absolute()
-                                        .inset_0()
-                                    })
-                                    .when(self.picker.mode == Some(Picker::Branches), |d| {
-                                        d.bg(tone(SELECTED))
-                                    })
-                                    .h(px(30.))
-                                    .gap(px(6.))
-                                    .px(px(7.))
-                                    .child(icon("branch"))
-                                    .child(
-                                        fitted(self.branch.clone(), true).text_color(tone(MUTED)),
+                                ax.item(
+                                    click("branch", A::Pick(Picker::Branches), cx),
+                                    format!("Branches, {branch}"),
+                                    A::Pick(Picker::Branches),
+                                    None,
+                                )
+                                .w(px(branch_width))
+                                .flex_none()
+                                .tooltip(move |w, cx| Tooltip::new(branch.clone()).build(w, cx))
+                                .relative()
+                                .child({
+                                    let cell = self.picker.branches.anchor.clone();
+                                    canvas(
+                                        move |bounds, _, _| cell.set(bounds.bottom_left()),
+                                        |_, _, _, _| {},
                                     )
-                                    .child(down()),
+                                    .absolute()
+                                    .inset_0()
+                                })
+                                .when(self.picker.mode == Some(Picker::Branches), |d| {
+                                    d.bg(tone(SELECTED))
+                                })
+                                .h(px(30.))
+                                .gap(px(6.))
+                                .px(px(7.))
+                                .child(icon("branch"))
+                                .child(fitted(self.branch.clone(), true).text_color(tone(MUTED)))
+                                .child(down()),
                             )
                     })
                     .child(drag()),
@@ -165,7 +185,7 @@ impl Ide {
                                 .text_color(tone(LINK)),
                         )
                     })
-                    .child(self.run_controls(run_width, cx))
+                    .child(self.run_controls(run_width, &ax, cx))
                     .child(divider())
                     .child(tool("search", "Go to File", A::Pick(Picker::Files), cx))
                     .child(tool(
@@ -177,15 +197,28 @@ impl Ide {
                     .child(tool("settings", "Settings", A::Preferences, cx))
                     .child(divider())
                     .child(
-                        tool_with_hint("compose", "New Session", new_session, session_key, cx)
-                            .bg(tone(RAISED))
-                            .border_1()
-                            .border_color(tone(EDGE)),
+                        ax.item(
+                            tool_with_hint(
+                                "compose",
+                                "New Session",
+                                new_session.clone(),
+                                session_key,
+                                cx,
+                            ),
+                            "New Session",
+                            new_session,
+                            None,
+                        )
+                        .bg(tone(RAISED))
+                        .border_1()
+                        .border_color(tone(EDGE)),
                     )
                     .child(
                         tool("chevron-down", "Choose agent", A::Pick(Picker::Agents), cx)
                             .w(px(20.)),
                     ),
             )
+            .relative()
+            .child(ax.finish(self, cx))
     }
 }
