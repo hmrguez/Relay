@@ -71,7 +71,7 @@ pub(super) fn control(
 fn group() -> Div {
     col()
         .flex_none()
-        .px(px(15.))
+        .overflow_hidden()
         .rounded(px(11.))
         .border_1()
         .border_color(tone(EDGE))
@@ -91,9 +91,11 @@ fn toggle(
     change: fn(&mut Preferences),
 ) -> Stateful<Div> {
     control(id, cx, move |v, _, _| change(&mut v.options.draft))
-        .h(px(66.))
+        .min_h(px(66.))
+        .rounded_none()
         .gap(px(14.))
-        .px(px(5.))
+        .px(px(20.))
+        .py(px(10.))
         .child(
             col()
                 .flex_1()
@@ -120,7 +122,7 @@ fn toggle(
         )
 }
 fn rule() -> Div {
-    div().h(px(1.)).bg(tone(EDGE)).flex_none()
+    div().mx(px(15.)).h(px(1.)).bg(tone(EDGE)).flex_none()
 }
 
 impl Ide {
@@ -181,6 +183,7 @@ impl Ide {
             let editing = o.recording == Some(i);
             items = items.child(
                 row()
+                    .px(px(15.))
                     .h(px(44.))
                     .gap(px(8.))
                     .child(div().truncate().child(s.name))
