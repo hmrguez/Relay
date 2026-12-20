@@ -93,12 +93,14 @@ impl Ide {
             .mt(px(5.));
         if choices.is_empty() && show_results {
             results = results.child(
-                dim(if self.picker.searching {
-                    "Searching…"
-                } else {
-                    "No matches"
-                })
-                .p(px(12.)),
+                div()
+                    .text_color(tone(MUTED))
+                    .child(if self.picker.searching {
+                        "Searching…"
+                    } else {
+                        "No matches"
+                    })
+                    .p(px(12.)),
             );
         }
         for (i, (label, hint, a)) in choices.into_iter().enumerate() {
