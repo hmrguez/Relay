@@ -111,6 +111,41 @@ fn preview_leaves_room_above_and_below_framed_blocks(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn preview_scroll_range_is_complete_on_load(cx: &mut TestAppContext) {
+    use gpui::{ScrollDelta, ScrollWheelEvent, point, px, size};
+
+    cx.update(gpui_component::init);
+    let mut list = None;
+    let (_root, cx) = cx.add_window_view(|w, cx| {
+        let source = format!("# Heading\n\n{}\n\n", "Wrapped text ".repeat(6)).repeat(16);
+        let raw = code_input("markdown", source, w, cx);
+        let doc = Markdown::new(raw, cx);
+        list = Some(doc.read(cx).list.clone());
+        gpui_component::Root::new(doc, w, cx)
+    });
+    let list = list.unwrap();
+    for width in [list.viewport_bounds().size.width, px(400.)] {
+        cx.simulate_resize(size(width, px(480.)));
+        cx.run_until_parked();
+        let initial = list.max_offset_for_scrollbar().height;
+        let last = list.bounds_for_item(list.item_count() - 1).unwrap();
+        assert_eq!(last.bottom() - list.viewport_bounds().bottom(), initial);
+        let position = list.viewport_bounds().center();
+        cx.simulate_mouse_move(position, None, Modifiers::default());
+        cx.simulate_event(ScrollWheelEvent {
+            position,
+            delta: ScrollDelta::Pixels(point(px(0.), -initial - px(200.))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        assert_eq!(initial, list.max_offset_for_scrollbar().height);
+        assert!(cx.debug_bounds("read-31").is_some());
+        assert_eq!(list.scroll_px_offset_for_scrollbar().y, -initial);
+        list.set_offset_from_scrollbar(point(px(0.), px(0.)));
+    }
+}
+
+#[gpui::test]
 fn partially_visible_heading_remains_clickable_after_scrolling(cx: &mut TestAppContext) {
     use gpui::{ScrollDelta, ScrollWheelEvent, point, px, size};
 

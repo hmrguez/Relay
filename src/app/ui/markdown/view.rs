@@ -1,8 +1,5 @@
 use super::*;
-use gpui_component::{
-    scroll::ScrollableElement,
-    text::{TextView, TextViewStyle},
-};
+use gpui_component::text::{TextView, TextViewStyle};
 
 #[derive(Clone)]
 struct DragBlock(EntityId, usize, String);
@@ -21,19 +18,8 @@ impl Render for DragBlock {
     }
 }
 
-impl Render for Markdown {
-    fn render(&mut self, _: &mut Window, cx: &mut ContextMd) -> impl IntoElement {
-        let render = cx.processor(|v, i, w, cx| v.block(i, w, cx).into_any_element());
-        div()
-            .size_full()
-            .relative()
-            .child(list(self.list.clone(), render).size_full().pb(px(120.)))
-            .vertical_scrollbar(&self.list)
-    }
-}
-
 impl Markdown {
-    fn block(&self, i: usize, w: &mut Window, cx: &mut ContextMd) -> Div {
+    pub(super) fn block(&self, i: usize, w: &mut Window, cx: &mut ContextMd) -> Div {
         let shell = row()
             .w_full()
             // GPUI uses item heights alone to decide when a block has scrolled out.
@@ -51,7 +37,8 @@ impl Markdown {
             .pl(px(4.))
             .items_start();
         let Some(block) = self.doc.blocks.get(i) else {
-            return shell.child(
+            // List padding is excluded from the scrollbar's reported height.
+            return shell.pb(px(120.)).child(
                 base.child(
                     div()
                         .id("new-paragraph")

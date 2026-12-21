@@ -1,5 +1,6 @@
 use super::*;
 use editor::markdown::{Block, Document, Kind};
+use gpui_component::scroll::ScrollableElement;
 mod commands;
 mod history;
 #[cfg(test)]
@@ -169,5 +170,28 @@ impl Markdown {
                 .replace_range(mark..mark + 1, if checked { " " } else { "x" });
             self.sync(false, w, cx);
         }
+    }
+}
+
+impl Render for Markdown {
+    fn render(&mut self, _: &mut Window, cx: &mut ContextMd) -> impl IntoElement {
+        let render = cx.processor(|v, i, w, cx| v.block(i, w, cx).into_any_element());
+        let state = self.list.clone();
+        // GPUI discards block heights on width changes. Request a full measurement
+        // before the list's first prepaint at each width, including initial load.
+        let measure = canvas(
+            move |bounds, _, _| {
+                if bounds.size.width != state.viewport_bounds().size.width {
+                    state.measure_all();
+                }
+            },
+            |_, _, _, _| {},
+        );
+        div()
+            .size_full()
+            .relative()
+            .child(measure.absolute().inset_0())
+            .child(list(self.list.clone(), render).size_full())
+            .vertical_scrollbar(&self.list)
     }
 }
