@@ -35,7 +35,7 @@ impl Ide {
             .when(width < 560., |d| {
                 d.child(strip().child(filter_bar(table, cx).flex_1()))
             })
-            .child(self.results(cx))
+            .child(self.results(width, cx))
             .child(pager(table, cx))
     }
 }

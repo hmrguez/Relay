@@ -1,4 +1,9 @@
 use super::*;
+
+fn own_axis<T: Styled>(mut view: T) -> T {
+    view.style().restrict_scroll_to_axis = Some(true);
+    view
+}
 impl Ide {
     pub(in crate::app::ui) fn console(&self, top: f32, width: f32, cx: &Cx) -> Div {
         let h = extent(self.settings.query_height, top * 0.35, 72., top - 168.);
@@ -92,35 +97,23 @@ impl Ide {
                         d.child(dim(self.console.grid.message.clone()))
                     }),
             )
-            .child(self.results(cx))
+            .child(self.results(width, cx))
     }
 
-    pub(super) fn results(&self, cx: &Cx) -> Stateful<Div> {
+    pub(super) fn results(&self, viewport: f32, cx: &Cx) -> Stateful<Div> {
         let grid = self.console.grid();
-        let widths: Vec<f32> = grid
-            .columns
-            .iter()
-            .enumerate()
-            .map(|(i, name)| {
-                let longest = grid
-                    .rows
-                    .iter()
-                    .filter_map(|row| row.get(i))
-                    .take(80)
-                    .map(|s| s.chars().take(40).count())
-                    .max()
-                    .unwrap_or_default();
-                (longest.max(name.chars().count()) as f32 * 7.8 + 28.).clamp(54., 320.)
-            })
-            .collect();
+        let columns = self.console.columns();
         let offset = match &self.console.view {
-            DataView::Table(t) if !widths.is_empty() => Some(t.request.offset),
+            DataView::Table(t) if !grid.columns.is_empty() => Some(t.request.offset),
             _ => None,
         };
         let gutter = offset.map_or(0., |start| {
             ((start + grid.rows.len()).to_string().len() as f32 * 8. + 20.).max(42.)
         });
-        let width = widths.iter().sum::<f32>() + gutter;
+        let edges = columns.edges(grid);
+        let width = edges[grid.columns.len()] + gutter;
+        let visible = columns.visible(&edges, gutter, viewport);
+        let skip = edges[visible.start];
         let number = move |label: String| {
             div()
                 .w(px(gutter))
@@ -133,20 +126,28 @@ impl Ide {
                 .border_color(tone(LINE))
                 .child(label)
         };
-        let cell = move |(i, text): (usize, String)| {
-            div()
-                .w(px(widths.get(i).copied().unwrap_or(100.)))
-                .flex_none()
-                .truncate()
-                .px(px(12.))
-                .border_r_1()
-                .border_color(tone(LINE))
-                .child(text)
+        let cells = move |values: &[String], header: bool| {
+            visible
+                .clone()
+                .map(|i| {
+                    div()
+                        .when(header, |d| d.debug_selector(|| format!("column-{i}")))
+                        .w(px(edges[i + 1] - edges[i]))
+                        .flex_none()
+                        .truncate()
+                        .px(px(12.))
+                        .border_r_1()
+                        .border_color(tone(LINE))
+                        .child(values.get(i).cloned().unwrap_or_default())
+                })
+                .collect::<Vec<_>>()
         };
         let mut table = col()
             .id(("results", self.console.table_id as usize))
             .flex_1()
+            .track_scroll(&columns.scroll)
             .overflow_x_scroll()
+            .map(own_axis)
             .when(width == 0., |d| d.overflow_y_scroll());
         if width > 0. {
             table = table.child(
@@ -158,7 +159,8 @@ impl Ide {
                     .flex_none()
                     .font_weight(FontWeight::MEDIUM)
                     .when(offset.is_some(), |d| d.child(number("#".into())))
-                    .children(grid.columns.iter().cloned().enumerate().map(&cell)),
+                    .child(div().w(px(skip)).flex_none())
+                    .children(cells(&grid.columns, true)),
             );
         } else if grid.message.is_empty() {
             table = table.child(
@@ -221,7 +223,8 @@ impl Ide {
                                 .when_some(offset, |d, start| {
                                     d.child(number((start + i + 1).to_string()))
                                 })
-                                .children(values.iter().cloned().enumerate().map(&cell))
+                                .child(div().w(px(skip)).flex_none())
+                                .children(cells(values, false))
                                 .on_click(cx.listener(move |v, _, _, cx| {
                                     if let Some(row) = v.console.grid().rows.get(i) {
                                         cx.write_to_clipboard(ClipboardItem::new_string(
@@ -236,6 +239,7 @@ impl Ide {
                 )
                 .flex_1()
                 .w(px(width))
+                .map(own_axis)
                 .min_w_full(),
             );
         }

@@ -1,5 +1,5 @@
 use super::{Agent, Ide, Page, Panel, Preferences, Session, database};
-use gpui::{AppContext, TestAppContext, px, size};
+use gpui::{AppContext, ScrollDelta, ScrollWheelEvent, TestAppContext, point, px, size};
 use std::time::Instant;
 #[gpui::test]
 fn populated_panes_resize(cx: &mut TestAppContext) {
@@ -45,8 +45,8 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
             v.console.tables = (0..1000).map(|i| format!("table {i}")).collect();
             v.console.view = super::DataView::Console;
             v.console.grid = database::Grid {
-                columns: (0..12).map(|i| format!("Column {i}")).collect(),
-                rows: vec![vec!["sample".into(); 12]; 500],
+                columns: (0..200).map(|i| format!("Column {i}")).collect(),
+                rows: vec![vec!["sample".into(); 200]; 500],
                 message: "500 rows".into(),
             };
             v
@@ -91,6 +91,31 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
         if name == "SQL" {
             assert!(cx.debug_bounds("table-0").unwrap().size.width > px(140.));
             assert!(cx.debug_bounds("table-999").is_none());
+            assert!(cx.debug_bounds("column-0").is_some());
+            assert!(cx.debug_bounds("column-199").is_none());
+            let start = point(px(180.), cx.debug_bounds(first).unwrap().center().y);
+            cx.simulate_event(ScrollWheelEvent {
+                position: start,
+                delta: ScrollDelta::Pixels(point(px(-50000.), px(0.))),
+                ..Default::default()
+            });
+            cx.run_until_parked();
+            assert!(cx.debug_bounds(last).is_none());
+            let last = cx.debug_bounds("column-199").unwrap();
+            assert!(last.left() > px(0.) && last.right() <= px(1004.));
+        }
+        if matches!(name, "Sessions" | "SQL") {
+            let mut position = cx.debug_bounds(first).unwrap().center();
+            if name == "SQL" {
+                position.x = px(180.);
+            }
+            cx.simulate_event(ScrollWheelEvent {
+                position,
+                delta: ScrollDelta::Pixels(point(px(0.), px(-50000.))),
+                ..Default::default()
+            });
+            cx.run_until_parked();
+            assert!(cx.debug_bounds(last).is_some(), "{name}");
         }
         if matches!(name, "Project" | "Git") {
             cx.update(|_, cx| {

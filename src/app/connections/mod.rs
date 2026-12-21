@@ -1,6 +1,8 @@
 use super::*;
 mod actions;
+mod columns;
 mod console;
+use columns::Columns;
 pub(super) use console::{Console, DataView};
 #[derive(Clone, PartialEq, Eq)]
 pub enum DatabaseTarget {
