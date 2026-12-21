@@ -19,7 +19,11 @@ impl Ide {
         };
         let prompt = matches!(mode, Picker::BranchPrompt(_) | Picker::NewBranch);
         let head = if title.is_some() { 72. } else { 44. };
-        let rows = if prompt { vec![] } else { self.branch_rows(cx) };
+        let rows = if prompt {
+            Rc::default()
+        } else {
+            self.branch_rows(cx)
+        };
         let quick = quick_count(&rows);
         let limit = (height - 66. - head).min(ROW * 25.);
         let top = y
@@ -119,10 +123,11 @@ impl Ide {
             let row_y = top
                 + head
                 + ROW * visual_row(self.picker.selected, quick) as f32
-                + f32::from(self.picker.results_scroll.offset().y);
-            let flyout = menu()
-                .w(px(SUB))
-                .child(self.branch_list(items, true, h - 12., cx));
+                + f32::from(self.picker.results_scroll.0.borrow().base_handle.offset().y);
+            let flyout =
+                menu()
+                    .w(px(SUB))
+                    .child(self.branch_list(Rc::new(items), true, h - 12., cx));
             overlay = overlay.child(
                 div()
                     .absolute()

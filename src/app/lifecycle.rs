@@ -80,6 +80,7 @@ impl Ide {
         }
     }
     pub(super) fn refresh(&mut self, cx: &mut Cx) {
+        self.files.refresh = None;
         self.files.entries = project::tree(&self.root, &self.files.dirs);
         self.scan_chats(cx);
         let id = self.load_id;
@@ -93,6 +94,7 @@ impl Ide {
                 if v.load_id == id {
                     v.branch = branch;
                     v.files.paths = Arc::new(files);
+                    v.picker.cached.take();
                     cx.notify()
                 }
             });

@@ -91,12 +91,7 @@ impl Ide {
             .when(!self.status.is_empty(), |d| {
                 d.child(dim(self.status.clone()).p(px(8.)))
             });
-        let mut results = col()
-            .id("picker-list")
-            .track_scroll(&self.picker.results_scroll)
-            .overflow_y_scroll()
-            .max_h(px(rows as f32 * 33.))
-            .mt(px(5.));
+        let mut results = col().mt(px(5.));
         if choices.is_empty() && show_results {
             results = results.child(
                 div()
@@ -108,17 +103,18 @@ impl Ide {
                     })
                     .p(px(12.)),
             );
-        }
-        for (i, (label, hint, a)) in choices.into_iter().enumerate() {
-            results = results.child(
+        } else if show_results {
+            let count = choices.len();
+            let list = virtual_rows("picker-list", count, cx, move |v, i, cx| {
+                let (label, hint, a) = choices[i].clone();
                 list_item(("choice", i), a.clone(), cx)
                     .h(px(33.))
                     .flex_none()
-                    .mx(px(5.))
-                    .when(long, |d| d.mr(px(13.)))
+                    .w_full()
+                    .debug_selector(|| format!("choice-{i}"))
                     .gap(px(8.))
                     .px(px(10.))
-                    .when(i == self.picker.selected, |d| d.bg(tone(SELECTED)))
+                    .when(i == v.picker.selected, |d| d.bg(tone(SELECTED)))
                     .on_mouse_move(cx.listener(move |v, _, _, cx| {
                         if v.picker.selected != i {
                             v.picker.selected = i;
@@ -174,8 +170,14 @@ impl Ide {
                         _ => d.child(icon("chevron-right").size(px(13.))),
                     })
                     .child(div().flex_1().truncate().child(label))
-                    .child(dim(hint).text_size(px(12.)).max_w(relative(0.48))),
-            )
+                    .child(dim(hint).text_size(px(12.)).max_w(relative(0.48)))
+            })
+            .track_scroll(self.picker.results_scroll.clone());
+            results = results
+                .h(px(33.) * rows.min(count))
+                .px(px(5.))
+                .when(long, |d| d.pr(px(13.)))
+                .child(list);
         }
         let popup = popup
             .when(show_results, |d| {

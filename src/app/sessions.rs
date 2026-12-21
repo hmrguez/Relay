@@ -85,6 +85,9 @@ impl Ide {
                     }
                 }
                 v.sort_chats();
+                if v.picker.mode == Some(Picker::Sessions) {
+                    v.picker.cached.take();
+                }
                 cx.notify()
             });
         })
@@ -165,19 +168,25 @@ impl Ide {
             )
         })
     }
-    pub(super) fn title(&self, id: &str) -> String {
-        self.settings
+    pub(super) fn chat_title(&self, chat: &Chat) -> String {
+        let title = self
+            .settings
             .names
-            .get(id)
-            .cloned()
-            .or_else(|| {
-                self.sessions
-                    .chats
-                    .iter()
-                    .find(|c| c.info.id == id)
-                    .map(|c| c.info.title.clone())
-            })
-            .filter(|s| !s.is_empty())
+            .get(&chat.info.id)
+            .unwrap_or(&chat.info.title);
+        if title.is_empty() {
+            "New Session".into()
+        } else {
+            title.clone()
+        }
+    }
+
+    pub(super) fn title(&self, id: &str) -> String {
+        self.sessions
+            .chats
+            .iter()
+            .find(|c| c.info.id == id)
+            .map(|chat| self.chat_title(chat))
             .unwrap_or_else(|| "New Session".into())
     }
     pub(super) fn split_visible(&self) -> bool {

@@ -64,12 +64,7 @@ impl Ide {
     fn chat_row(&self, i: usize, cx: &Cx) -> Stateful<Div> {
         let chat = &self.sessions.chats[i];
         let id = &chat.info.id;
-        let title = self.settings.names.get(id).unwrap_or(&chat.info.title);
-        let title = if title.is_empty() {
-            "New Session".into()
-        } else {
-            title.clone()
-        };
+        let title = self.chat_title(chat);
         let selected = self.sessions.last_agent.as_ref() == Some(id);
         let live = chat.terminal.as_ref().is_some_and(|t| !t.read(cx).ended());
         let state = Indicator::for_chat(chat, &self.settings, cx);

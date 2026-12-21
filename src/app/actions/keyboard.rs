@@ -202,7 +202,7 @@ impl Ide {
             }
             self.picker
                 .results_scroll
-                .scroll_to_item(self.picker.selected);
+                .scroll_to_item(self.picker.selected, gpui::ScrollStrategy::Center);
             cx.notify()
         } else {
             if k == "escape" && self.page == Page::Review && self.workspace_focus.is_focused(w) {

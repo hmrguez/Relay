@@ -32,6 +32,7 @@ impl Ide {
                         g.checked
                             .retain(|p| repo.changes.iter().any(|c| &c.path == p));
                         v.branch = repo.branch.clone();
+                        v.picker.branches.invalidate();
                         g.repo = repo;
                     }
                     Err(e) => g.error = e.to_string(),

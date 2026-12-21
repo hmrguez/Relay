@@ -6,17 +6,18 @@ impl Ide {
             let Some((b, _)) = &self.picker.branches.submenu else {
                 return;
             };
-            actions(&self.vcs.repo, b)
+            Rc::new(actions(&self.vcs.repo, b))
         } else {
             self.picker.selected = i;
             self.branch_rows(cx)
         };
-        let Some(row) = rows.into_iter().nth(i) else {
+        let Some(row) = rows.get(i) else {
             return;
         };
-        match row.kind {
+        match row.kind.clone() {
             Kind::Quick(a) | Kind::Action(a) => self.act(a, w, cx),
             Kind::Group(group) => {
+                self.picker.branches.invalidate();
                 self.picker.branches.reset();
                 if !self.picker.branches.folded.remove(&group) {
                     self.picker.branches.folded.insert(group);
@@ -82,7 +83,7 @@ impl Ide {
         let child = self.picker.branches.submenu.is_some();
         let (rows, index, scroll) = if let Some((b, i)) = &self.picker.branches.submenu {
             (
-                actions(&self.vcs.repo, b),
+                Rc::new(actions(&self.vcs.repo, b)),
                 *i,
                 &self.picker.branches.sub_scroll,
             )
@@ -132,7 +133,7 @@ impl Ide {
             }
             _ => return false,
         };
-        scroll.scroll_to_item(visual_row(next, quick));
+        scroll.scroll_to_item(visual_row(next, quick), ScrollStrategy::Center);
         if let Some((_, index)) = &mut self.picker.branches.submenu {
             *index = next
         } else {

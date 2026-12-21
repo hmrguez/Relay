@@ -164,3 +164,54 @@ fn shortcuts_tab_into_unmounted_rows(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.debug_bounds(selector).is_some());
 }
+
+#[gpui::test]
+fn file_picker_scrolls_and_resets_after_search(cx: &mut TestAppContext) {
+    use super::Picker;
+    cx.update(|cx| {
+        gpui_component::init(cx);
+        let mut prefs = Preferences::default();
+        prefs.reduce_motion = true;
+        cx.set_global(prefs);
+    });
+    let root = tempfile::tempdir().unwrap();
+    let mut entity = None;
+    let (_, cx) = cx.add_window_view(|w, cx| {
+        let ide = cx.new(|cx| {
+            let mut v = Ide::new(root.path().to_owned(), w, cx);
+            v.load_id += 1;
+            v.picker.mode = Some(Picker::Files);
+            v.files.paths = std::sync::Arc::new(
+                (0..1000)
+                    .map(|i| root.path().join(format!("file-{i}.rs")))
+                    .collect(),
+            );
+            v
+        });
+        entity = Some(ide.clone());
+        gpui_component::Root::new(ide, w, cx)
+    });
+    let ide = entity.unwrap();
+    cx.simulate_resize(size(px(1000.), px(600.)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("choice-0").unwrap().size.width > px(500.));
+    assert!(cx.debug_bounds("choice-59").is_none());
+    cx.update(|_, cx| ide.update(cx, |v, _| v.picker.selected = 58));
+    cx.simulate_keystrokes("down");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("choice-59").is_some());
+    cx.update(|w, cx| {
+        let filter = ide.read(cx).picker.filter.clone();
+        filter.update(cx, |s, cx| s.set_value("file-999", w, cx));
+    });
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let v = ide.read(cx);
+        assert_eq!(v.picker.selected, 0);
+        assert_eq!(v.choices(cx)[0].0, "file-999.rs");
+        assert_eq!(
+            v.picker.results_scroll.0.borrow().base_handle.offset().y,
+            px(0.)
+        );
+    });
+}
