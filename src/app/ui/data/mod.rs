@@ -4,6 +4,8 @@ mod console;
 mod form;
 mod objects;
 mod schema;
+#[cfg(test)]
+mod tests;
 
 impl Ide {
     pub(super) fn db_panel(&self, width: f32, cx: &Cx) -> Div {
@@ -30,7 +32,7 @@ impl Ide {
         } else if self.console.db.is_some() || self.source().is_some() {
             tools = tools.child(tool(
                 "square-terminal",
-                "Query Console",
+                "Open Query Console",
                 A::Data(SourceAction::Console),
                 cx,
             ))
@@ -94,11 +96,12 @@ impl Ide {
             let pg = s.kind == Kind::Postgres;
             list = list.child(
                 click(("source", i), A::Data(SourceAction::Open(i)), cx)
+                    .when(pg, |d| source_menu(d, DatabaseTarget::Postgres(i), cx))
                     .group("source")
                     .h(px(29.))
                     .flex_none()
                     .gap(px(7.))
-                    .when(active, |d| d.bg(tone(SELECTED)))
+                    .when(active, |d| d.font_weight(FontWeight::MEDIUM))
                     .child(
                         icon(if active {
                             "chevron-down"
@@ -144,6 +147,8 @@ impl Ide {
             let active = self.console.db.as_ref() == Some(p);
             list = list.child(
                 click(("db", i), A::Sql(DatabaseAction::Open(p.clone())), cx)
+                    .map(|d| source_menu(d, DatabaseTarget::Sqlite(p.clone()), cx))
+                    .debug_selector(move || format!("database-{i}"))
                     .group("source")
                     .h(px(29.))
                     .flex_none()
@@ -164,19 +169,38 @@ impl Ide {
             if active {
                 for (j, t) in self.console.tables.iter().enumerate() {
                     list = list.child(
-                        click(("table", j), A::Sql(DatabaseAction::Preview(t.clone())), cx)
-                            .h(px(29.))
-                            .pl(px(37.))
-                            .gap(px(6.))
-                            .flex_none()
-                            .child(icon("frame").text_color(tone(LINK)))
-                            .child(div().truncate().child(t.clone())),
+                        click(
+                            ("table", j),
+                            A::Sql(DatabaseAction::Preview(Relation {
+                                name: t.clone(),
+                                schema: None,
+                                columns: false,
+                            })),
+                            cx,
+                        )
+                        .h(px(29.))
+                        .debug_selector(move || format!("table-{j}"))
+                        .when(self.console.selected(None, t), |d| d.bg(tone(SELECTED)))
+                        .pl(px(37.))
+                        .gap(px(6.))
+                        .flex_none()
+                        .child(icon("frame").text_color(tone(LINK)))
+                        .child(div().truncate().child(t.clone())),
                     )
                 }
             }
         }
         panel.child(list)
     }
+}
+
+fn source_menu(d: Stateful<Div>, target: DatabaseTarget, cx: &Cx) -> Stateful<Div> {
+    d.on_mouse_down(
+        MouseButton::Right,
+        cx.listener(move |v, _, w, cx| {
+            v.pointer_action(A::Pick(Picker::Database(target.clone())), w, cx)
+        }),
+    )
 }
 
 fn remove_connection(id: (&'static str, usize), a: A, cx: &Cx) -> Stateful<Div> {

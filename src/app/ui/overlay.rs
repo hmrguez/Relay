@@ -21,6 +21,7 @@ impl Ide {
             | Picker::WorkingFiles(_)
             | Picker::BranchPrompt(_) => return self.branch_overlay(mode, w, cx),
             Picker::GitRevision(_) => "Commit Actions",
+            Picker::Database(_) => "Data Source Actions",
             Picker::Sources => "Create Data Source",
             Picker::Messages => "Commit Message History",
             Picker::GitFilter(label) => label,
@@ -33,6 +34,7 @@ impl Ide {
             Picker::FileActions
                 | Picker::Agents
                 | Picker::Session(_)
+                | Picker::Database(_)
                 | Picker::Sources
                 | Picker::GitRevision(_)
         );
@@ -146,9 +148,9 @@ impl Ide {
                         }
                         A::Review => d.child(icon("review")),
                         A::Sessions(SessionAction::Split) => d.child(icon("split")),
-                        A::Terminal(ShellAction::Toggle) | A::Terminal(ShellAction::New) => {
-                            d.child(icon("square-terminal"))
-                        }
+                        A::Sql(DatabaseAction::OpenConsole(_))
+                        | A::Terminal(ShellAction::Toggle)
+                        | A::Terminal(ShellAction::New) => d.child(icon("square-terminal")),
                         A::Run(RunAction::Stop | RunAction::StopTab(_)) => d.child(icon("stop")),
                         A::Run(RunAction::New) => d.child(icon("plus")),
                         A::Run(RunAction::Edit(_) | RunAction::EditSelected) => {

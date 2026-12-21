@@ -207,20 +207,7 @@ impl Ide {
                     Editor(EditorAction::Reload(p.clone())),
                 ),
             ],
-            Picker::Sources => vec![
-                choice(
-                    "Connect to PostgreSQL…",
-                    "",
-                    Data(SourceAction::Form(sources::Kind::Postgres, None)),
-                ),
-                choice(
-                    "Connect to Amazon S3…",
-                    "",
-                    Data(SourceAction::Form(sources::Kind::S3, None)),
-                ),
-                choice("Open SQLite file…", "", Sql(DatabaseAction::Connect)),
-                choice("Create SQLite database…", "", Sql(DatabaseAction::Create)),
-            ],
+            Picker::Database(_) | Picker::Sources => self.data_choices(mode),
             Picker::GitRevision(_) | Picker::Messages | Picker::GitFilter(_) => {
                 self.git_choices(mode)
             }

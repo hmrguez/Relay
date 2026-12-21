@@ -29,7 +29,8 @@ impl Ide {
             path.extension().and_then(|s| s.to_str()),
             Some("db" | "sqlite" | "sqlite3")
         ) {
-            self.connect(path, cx);
+            self.connect(path, w, cx);
+            self.focus_page(w, cx);
             return;
         }
         if let Err(e) = self.buffer(&path, w, cx) {
@@ -81,8 +82,10 @@ impl Ide {
                 .raw_buffer(p)
                 .map(|b| b.input.focus_handle(cx))
                 .unwrap_or_else(|| self.workspace_focus.clone()),
-            Page::DataSource if self.bucket().is_some() => self.workspace_focus.clone(),
-            Page::DataSource => self.console.sql.focus_handle(cx),
+            Page::DataSource if matches!(self.console.view, DataView::Console) => {
+                self.console.sql.focus_handle(cx)
+            }
+            Page::DataSource => self.workspace_focus.clone(),
             Page::Review => self.workspace_focus.clone(),
             Page::Agent(id) => self
                 .terminal(id)

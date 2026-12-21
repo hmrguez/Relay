@@ -1,5 +1,6 @@
 use super::*;
 mod choices;
+mod data;
 mod state;
 pub(super) use state::PickerState;
 mod git_choices;
@@ -8,6 +9,7 @@ use std::path::Component;
 pub enum Picker {
     Runs,
     Sources,
+    Database(DatabaseTarget),
     Files,
     Recent,
     FileActions,
@@ -64,6 +66,7 @@ impl Ide {
                     Picker::Agents => "Choose agent…",
                     Picker::FileActions => "Editor actions…",
                     Picker::Session(_) => "Session actions…",
+                    Picker::Database(_) => "Data source actions…",
                     Picker::Sources => "Add data source…",
                     Picker::GitRevision(_) => "Commit actions…",
                     Picker::BranchActions(_) => "Branch actions…",

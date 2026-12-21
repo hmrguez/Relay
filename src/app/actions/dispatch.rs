@@ -31,13 +31,8 @@ impl IdeCommand {
             | Back
             | Forward
             | Sql(DatabaseAction::Open(_))
-            | Sql(DatabaseAction::Preview(_))
-            | Data(
-                SourceAction::Open(_)
-                | SourceAction::Folder(_)
-                | SourceAction::Preview(_)
-                | SourceAction::Console,
-            )
+            | Sql(DatabaseAction::Preview(_) | DatabaseAction::OpenConsole(_))
+            | Data(SourceAction::Open(_) | SourceAction::Folder(_) | SourceAction::Console)
             | Git(GitAction::Diff(..) | GitAction::CompareFile(..)) => area != Area::Workspace,
             _ => false,
         }
@@ -129,7 +124,8 @@ impl Ide {
             {
                 let _ = weak.update_in(cx, |v, w, cx| {
                     if db {
-                        v.connect(path, cx)
+                        v.connect(path, w, cx);
+                        v.focus_page(w, cx)
                     } else if (!v.ready || path != v.root) && v.save_all(w, cx) {
                         v.load(path, w, cx)
                     }

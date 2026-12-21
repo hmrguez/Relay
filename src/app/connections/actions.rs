@@ -1,4 +1,34 @@
 use super::*;
+impl Ide {
+    pub(in crate::app) fn open_console(
+        &mut self,
+        target: DatabaseTarget,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) {
+        match target {
+            DatabaseTarget::Sqlite(path) => {
+                if !self.connect(path, w, cx) {
+                    return;
+                }
+            }
+            DatabaseTarget::Postgres(i) if self.data.active != Some(i) => {
+                let Some(s) = self
+                    .settings
+                    .sources
+                    .get(i)
+                    .filter(|s| s.kind == Kind::Postgres)
+                else {
+                    return;
+                };
+                self.connect_source(s.clone(), Some(i), Request::Console, w, cx);
+                return;
+            }
+            DatabaseTarget::Postgres(_) => {}
+        }
+        SourceAction::Console.perform(self, w, cx)
+    }
+}
 impl IdeAction for SourceAction {
     fn perform(self, ide: &mut Ide, w: &mut Window, cx: &mut Cx) {
         let a = self;
@@ -104,23 +134,21 @@ impl IdeAction for SourceAction {
                         cx,
                     )
                 } else if let Some(p) = ide.console.db.clone() {
-                    ide.connect(p, cx)
+                    ide.connect(p, w, cx);
                 }
             }
             Download(k) => ide.transfer(Some(k), w, cx),
             Upload => ide.transfer(None, w, cx),
-            Preview(sql) => {
-                ide.console.sql.update(cx, |s, cx| s.set_value(sql, w, cx));
-                ide.visit(Page::DataSource, cx);
-                ide.query(cx);
-                ide.focus_page(w, cx)
-            }
             Schema(s) => {
                 if !ide.data.collapsed.remove(&s) {
                     ide.data.collapsed.insert(s);
                 }
             }
             Console => {
+                if ide.bucket().is_some() {
+                    return;
+                }
+                ide.console.view = DataView::Console;
                 ide.visit(Page::DataSource, cx);
                 ide.focus_page(w, cx)
             }

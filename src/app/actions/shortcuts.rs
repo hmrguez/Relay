@@ -128,7 +128,8 @@ impl Ide {
         let context = ShortcutContext {
             sessions: sessions_visible(self.panel, self.zoom),
             committing,
-            query: self.page == Page::DataSource && self.bucket().is_none(),
+            query: self.page == Page::DataSource
+                && matches!(self.console.view, crate::app::DataView::Console),
             database: self.console.visible,
             review: self.page == Page::Review,
         };

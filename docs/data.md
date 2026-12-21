@@ -10,9 +10,13 @@ Press **⌘8** to open Data, then click **+** or press **⌃Return** to add a so
 | [PostgreSQL](#postgresql) | `psql` with CSV support and a database account |
 | [S3](#s3-and-compatible-storage) | AWS CLI v2 and credentials for the bucket |
 
+## Browse tables and run queries
+
+Click a SQLite or PostgreSQL table or view to open a read-only grid. To write SQL, right-click the database in Data and choose **Open Query Console**. The terminal icon in Data opens the active database’s console. Browsing tables on the same connection keeps your SQL draft and last results.
+
 ## SQLite
 
-Choose **Connect SQLite** to open a file, or create a new database from **+**. Click a table or view to preview up to 200 rows. Try this query on any SQLite database to list its tables and views.
+Choose **Connect SQLite** to open a file, or create a new database from **+**. Try this query on any SQLite database to list its tables and views.
 
 ```sql
 SELECT type, name
@@ -29,11 +33,11 @@ Press **⌘Return** to run one statement at a time. Connections start read-only.
 
 Enter the host, port, user, database, and SSL mode. Test the connection before saving. A password entered in the form lasts for the Relay session. Leave it blank to use libpq authentication such as `~/.pgpass`.
 
-Expand a schema and click a table to preview 200 rows. The **Columns** icon at the end of the row shows the definition. Refresh the tree after changing the schema.
+Expand a schema and click a table to browse its rows. The **Columns** icon at the end of the row shows the definition. Refresh the tree after changing the schema.
 
 Each run starts a new `psql` process with a 30-second statement timeout. Use a database role with read-only privileges when access must be restricted. SQL can override the read-only transaction default. Keep secrets out of queries because Relay passes SQL as a command argument.
 
-### SQL results
+## Query console results
 
 For both databases, the grid displays up to 500 rows and 2,048 characters per text cell. Clicking a row copies the displayed cells as tab-separated text. Use `LIMIT` in large queries, especially for PostgreSQL, where Relay receives the command output before limiting the display.
 

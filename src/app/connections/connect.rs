@@ -1,19 +1,13 @@
 use super::*;
 impl Ide {
-    pub(super) fn reset_connection(&mut self, w: &mut Window, cx: &mut Cx) {
-        self.data.id += 1;
-        self.console.query_id += 1;
-        self.data.active = None;
-        self.data.listing = Default::default();
-        self.data.schema.clear();
-        self.data.folders.clear();
-        self.data.feedback.clear();
-        self.data.collapsed.clear();
-        self.console.db = None;
-        self.console.tables.clear();
-        self.console.writes = false;
-        self.console.grid = Default::default();
-        self.console.sql = code_input("sql", "SELECT version();".into(), w, cx);
+    pub(in crate::app) fn reset_connection(&mut self, w: &mut Window, cx: &mut Cx) {
+        self.data = Data {
+            id: self.data.id + 1,
+            ..Default::default()
+        };
+        let visible = self.console.visible;
+        self.console.reset(w, cx);
+        self.console.visible = visible;
     }
     pub(super) fn connect_source(
         &mut self,
@@ -92,7 +86,10 @@ impl Ide {
                 }
                 let switch = v.data.active != Some(i) || save;
                 if switch {
-                    v.reset_connection(w, cx)
+                    v.reset_connection(w, cx);
+                    if s.kind == Kind::Postgres {
+                        v.console.sql = code_input("sql", "SELECT version();".into(), w, cx);
+                    }
                 }
                 v.data.active = Some(i);
                 v.data.prefix = prefix;
@@ -107,7 +104,10 @@ impl Ide {
                 } else {
                     v.data.listing = listing
                 }
-                if switch {
+                if request == Request::Console {
+                    v.console.view = DataView::Console;
+                }
+                if switch || request == Request::Console {
                     v.visit(Page::DataSource, cx);
                     v.focus_page(w, cx)
                 }

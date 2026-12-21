@@ -31,18 +31,18 @@ impl Ide {
             if folded {
                 continue;
             }
-            let sql = format!(
-                "SELECT * FROM {}.{} LIMIT 200",
-                sources::quote(&schema),
-                sources::quote(&t[1])
-            );
-            let columns = format!(
-                "SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = '{}' AND table_name = '{}' ORDER BY ordinal_position",
-                schema.replace('\'', "''"),
-                t[1].replace('\'', "''")
-            );
+            let preview = |columns| {
+                A::Sql(DatabaseAction::Preview(Relation {
+                    schema: Some(schema.clone()),
+                    name: t[1].clone(),
+                    columns,
+                }))
+            };
             list = list.child(
-                click(("relation", j), A::Data(SourceAction::Preview(sql)), cx)
+                click(("relation", j), preview(false), cx)
+                    .when(self.console.selected(Some(&schema), &t[1]), |d| {
+                        d.bg(tone(SELECTED))
+                    })
                     .pl(px(56.))
                     .gap(px(7.))
                     .h(px(29.))
@@ -52,7 +52,7 @@ impl Ide {
                     )
                     .child(div().truncate().flex_1().child(t[1].clone()))
                     .child(
-                        click(("columns", j), A::Data(SourceAction::Preview(columns)), cx)
+                        click(("columns", j), preview(true), cx)
                             .child(icon("inspector").size(px(14.)))
                             .tooltip(|w, cx| Tooltip::new("Columns").build(w, cx)),
                     ),

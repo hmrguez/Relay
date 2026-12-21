@@ -1,7 +1,19 @@
 use super::*;
 mod actions;
 mod console;
-pub(super) use console::Console;
+pub(super) use console::{Console, DataView};
+#[derive(Clone, PartialEq, Eq)]
+pub enum DatabaseTarget {
+    Sqlite(PathBuf),
+    Postgres(usize),
+}
+#[derive(Clone, PartialEq)]
+pub struct Relation {
+    pub schema: Option<String>,
+    pub name: String,
+    pub columns: bool,
+}
+
 mod connect;
 mod transfer;
 use sources::{Kind, Listing, Source};
@@ -17,7 +29,6 @@ pub enum SourceAction {
     More,
     Download(String),
     Upload,
-    Preview(String),
     Schema(String),
     Console,
 }
@@ -76,6 +87,7 @@ enum Request {
     Test,
     Save,
     Open,
+    Console,
     More,
 }
 impl Ide {

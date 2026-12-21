@@ -32,6 +32,7 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
                     )
                 })
                 .collect();
+            v.console.view = super::DataView::Console;
             v.console.grid = database::Grid {
                 columns: (0..12).map(|i| format!("Column {i}")).collect(),
                 rows: vec![vec!["sample".into(); 12]; 500],

@@ -1,5 +1,5 @@
 use super::{Cx, Ide, IdeAction};
-use crate::app::Page;
+use crate::app::{DatabaseTarget, Page, Relation};
 use gpui::Window;
 use std::path::PathBuf;
 
@@ -10,7 +10,8 @@ pub enum DatabaseAction {
     Create,
     Forget(PathBuf),
     Open(PathBuf),
-    Preview(String),
+    Preview(Relation),
+    OpenConsole(DatabaseTarget),
     Query,
     ToggleWrites,
 }
@@ -34,7 +35,7 @@ impl IdeAction for DatabaseAction {
                         let _ = weak.update_in(cx, |v, w, cx| {
                             match crate::database::create(&path) {
                                 Ok(()) => {
-                                    v.connect(path, cx);
+                                    v.connect(path, w, cx);
                                     v.focus_page(w, cx);
                                     v.refresh(cx)
                                 }
@@ -49,11 +50,7 @@ impl IdeAction for DatabaseAction {
             Forget(path) => {
                 ide.settings.databases.retain(|p| p != &path);
                 if ide.console.db.as_ref() == Some(&path) {
-                    ide.console.db = None;
-                    ide.console.tables.clear();
-                    ide.console.grid = Default::default();
-                    ide.console.writes = false;
-                    ide.console.query_id += 1;
+                    ide.reset_connection(w, cx);
                     if ide.page == Page::DataSource {
                         ide.navigate(true, w, cx);
                         if ide.page == Page::DataSource {
@@ -67,17 +64,14 @@ impl IdeAction for DatabaseAction {
                 ide.persist()
             }
             Open(path) => {
-                ide.connect(path, cx);
+                ide.connect(path, w, cx);
                 ide.focus_page(w, cx)
             }
             Preview(t) => {
-                ide.console
-                    .sql
-                    .update(cx, |s, cx| s.set_value(crate::database::preview(&t), w, cx));
-                ide.visit(Page::DataSource, cx);
-                ide.query(cx);
+                ide.open_table(t, cx);
                 ide.focus_page(w, cx)
             }
+            OpenConsole(target) => ide.open_console(target, w, cx),
             Query => ide.query(cx),
             ToggleWrites => ide.console.writes = !ide.console.writes,
         }
