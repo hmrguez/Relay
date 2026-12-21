@@ -31,6 +31,10 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Install locked language and release tools
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check release tooling
+        run: |
+          swiftc -typecheck scripts/setup-release.swift
+          bash -n .github/scripts/notarize.sh
       - name: Test release version checks
         run: node --test .github/scripts/release.test.cjs
       - name: Check formatting and file length
@@ -72,8 +76,9 @@ jobs:
 
   release:
     needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    if: github.ref == 'refs/heads/main' && github.repository == 'hmrguez/Relay'
+    runs-on: macos-26
+    timeout-minutes: 65
     permissions:
       contents: write
     # Compare versions inside the queue so overlapping pushes see earlier releases.
@@ -98,6 +103,12 @@ jobs:
           name: ${{ needs.build.outputs.archive }}
           path: dist
           skip-decompress: true
+      - name: Sign, notarize and staple Relay
+        if: steps.gate.outputs.tag
+        env:
+          RELAY_RELEASE: ${{ secrets.RELAY_RELEASE }}
+          ARCHIVE: ${{ needs.build.outputs.archive }}
+        run: bash .github/scripts/notarize.sh
       - name: Publish GitHub release
         if: steps.gate.outputs.tag
         env:
@@ -106,5 +117,5 @@ jobs:
           PRERELEASE: ${{ steps.gate.outputs.prerelease }}
           ARCHIVE: ${{ needs.build.outputs.archive }}
         run: |
-          gh release create "$TAG" "dist/$ARCHIVE" --repo "$GITHUB_REPOSITORY" \
+          gh release create "$TAG" "release/$ARCHIVE" --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "Relay $TAG" --generate-notes --prerelease="$PRERELEASE"
