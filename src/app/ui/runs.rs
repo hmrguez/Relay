@@ -59,7 +59,7 @@ impl Ide {
                     d.bg(tone(SELECTED))
                 })
                 .when(run_width > 0., |d| {
-                    d.child(
+                    d.pl(px(7.)).child(
                         row()
                             .w(px(run_width))
                             .child(fitted(title.to_owned(), false)),

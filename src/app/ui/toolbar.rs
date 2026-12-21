@@ -29,10 +29,14 @@ impl Ide {
             213. + if choose { 23. } else { 0. } + if self.zoom.is_some() { 31. } else { 0. };
         // Frame, eight tool slots, dividers and inter-group spacing.
         let available = f32::from(w.viewport_size().width) - 377.;
-        let spare = (available - right - 265.).max(0.);
-        let run_width = label_width(run, w).min(112.).min((spare - 5.).max(0.));
-        let run_width = if run_width < 25. { 0. } else { run_width };
-        let actions_width = right + if run_width > 0. { run_width + 5. } else { 0. };
+        let run_spacing = 3. + 5.; // Extra left padding and gap before the chevron.
+        let spare = (available - right - 265. - run_spacing).max(0.);
+        let run_width = label_width(run, w).min(112.).min(spare);
+        let (run_width, actions_width) = if run_width < 25. {
+            (0., right)
+        } else {
+            (run_width, right + run_width + run_spacing)
+        };
         let left = (available - actions_width).min(available * 0.5);
         let compact = left < 200. && !self.branch.is_empty();
         let badge_width = 20. + 2. * 6.;
