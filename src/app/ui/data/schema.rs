@@ -6,17 +6,13 @@ impl Ide {
             SchemaRow::Header(j) => {
                 let schema = &self.data.schema[j][0];
                 let folded = self.data.collapsed.contains(schema);
-                return click(
+                return data_row(
                     ("schema", j),
                     A::Data(SourceAction::Schema(schema.clone())),
+                    19.,
                     cx,
                 )
                 .debug_selector(move || format!("schema-{j}"))
-                .pl(px(19.))
-                .gap(px(7.))
-                .w_full()
-                .h(px(29.))
-                .flex_none()
                 .child(icon(if folded {
                     "chevron-right"
                 } else {
@@ -42,15 +38,10 @@ impl Ide {
                 },
             }))
         };
-        click(("relation", j), preview(false), cx)
+        data_row(("relation", j), preview(false), 56., cx)
             .when(self.console.selected(Some(schema), &t[1]), |d| {
                 d.bg(tone(SELECTED))
             })
-            .pl(px(56.))
-            .gap(px(7.))
-            .w_full()
-            .h(px(29.))
-            .flex_none()
             .child(icon(if t[2] == "VIEW" { "eye" } else { "frame" }).text_color(tone(LINK)))
             .child(div().truncate().flex_1().child(t[1].clone()))
             .child(
@@ -61,16 +52,12 @@ impl Ide {
     }
     pub(super) fn bucket_row(&self, pos: usize, s: &sources::Source, cx: &Cx) -> Stateful<Div> {
         if pos == 0 {
-            return click(
+            return data_row(
                 "bucket-root",
                 A::Data(SourceAction::Folder(s.mode.clone())),
+                24.,
                 cx,
             )
-            .gap(px(7.))
-            .w_full()
-            .h(px(29.))
-            .pl(px(24.))
-            .flex_none()
             .child(icon("folder-open"))
             .child(dim(s.database.clone()));
         }
@@ -88,16 +75,12 @@ impl Ide {
             .filter(|s| !s.is_empty())
             .unwrap_or("/");
         let open = self.data.prefix.starts_with(key);
-        click(
+        data_row(
             ("prefix", j),
             A::Data(SourceAction::Folder(key.clone())),
+            44. + 16. * depth as f32,
             cx,
         )
-        .gap(px(7.))
-        .w_full()
-        .h(px(29.))
-        .pl(px(44. + 16. * depth as f32))
-        .flex_none()
         .when(&self.data.prefix == key, |d| d.bg(tone(HOVER)))
         .child(
             icon(if open { "folder-open" } else { "folder" })

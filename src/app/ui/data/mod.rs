@@ -149,13 +149,9 @@ impl Ide {
         let s = &self.settings.sources[i];
         let active = self.data.active == Some(i);
         let pg = s.kind == Kind::Postgres;
-        click(("source", i), A::Data(SourceAction::Open(i)), cx)
+        data_row(("source", i), A::Data(SourceAction::Open(i)), 0., cx)
             .when(pg, |d| source_menu(d, DatabaseTarget::Postgres(i), cx))
             .group("source")
-            .w_full()
-            .h(px(29.))
-            .flex_none()
-            .gap(px(7.))
             .when(active, |d| d.font_weight(FontWeight::MEDIUM))
             .child(self.connection_chevron(active, cx))
             .child(
@@ -186,14 +182,10 @@ impl Ide {
     fn database_row(&self, i: usize, cx: &Cx) -> Stateful<Div> {
         let p = &self.settings.databases[i];
         let active = self.console.db.as_ref() == Some(p);
-        click(("db", i), A::Sql(DatabaseAction::Open(p.clone())), cx)
+        data_row(("db", i), A::Sql(DatabaseAction::Open(p.clone())), 0., cx)
             .map(|d| source_menu(d, DatabaseTarget::Sqlite(p.clone()), cx))
             .debug_selector(move || format!("database-{i}"))
             .group("source")
-            .w_full()
-            .h(px(29.))
-            .flex_none()
-            .gap(px(7.))
             .child(self.connection_chevron(active, cx))
             .child(icon("db"))
             .child(fitted(name(p), true))
@@ -206,25 +198,32 @@ impl Ide {
 
     fn table_row(&self, j: usize, cx: &Cx) -> Stateful<Div> {
         let t = &self.console.tables[j];
-        click(
+        data_row(
             ("table", j),
             A::Sql(DatabaseAction::Preview(Relation {
                 name: t.clone(),
                 schema: None,
                 kind: RelationKind::Table,
             })),
+            37.,
             cx,
         )
-        .w_full()
-        .h(px(29.))
         .debug_selector(move || format!("table-{j}"))
         .when(self.console.selected(None, t), |d| d.bg(tone(SELECTED)))
-        .pl(px(37.))
         .gap(px(6.))
-        .flex_none()
         .child(icon("frame").text_color(tone(LINK)))
         .child(div().truncate().child(t.clone()))
     }
+}
+
+fn data_row(id: impl Into<ElementId>, action: A, indent: f32, cx: &Cx) -> Stateful<Div> {
+    click(id, action, cx)
+        .w_full()
+        .h(px(29.))
+        .flex_none()
+        .pl(px(6. + indent))
+        .pr(px(6.))
+        .gap(px(7.))
 }
 
 fn source_menu(d: Stateful<Div>, target: DatabaseTarget, cx: &Cx) -> Stateful<Div> {
