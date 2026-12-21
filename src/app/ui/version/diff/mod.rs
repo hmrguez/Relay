@@ -17,6 +17,7 @@ impl Ide {
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(rev.to_owned()),
                 )
+                .when(!path.is_empty(), |d| d.child(file_icon(Path::new(&path))))
                 .child(fitted(path.clone(), true).text_color(tone(MUTED)))
         };
         let mut view = panel()

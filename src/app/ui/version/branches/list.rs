@@ -200,11 +200,16 @@ impl Ide {
                     .when(group && e.level == 0, |d| {
                         d.text_color(tone(MUTED)).font_weight(FontWeight::MEDIUM)
                     })
-                    .child(
-                        icon(name)
-                            .size(px(14.))
-                            .when(current, |d| d.text_color(tone(WARNING))),
-                    )
+                    .map(|d| match &e.kind {
+                        Kind::Action(A::Git(GitAction::CompareFile(path, _))) => {
+                            d.child(file_icon(Path::new(path)))
+                        }
+                        _ => d.child(
+                            icon(name)
+                                .size(px(14.))
+                                .when(current, |d| d.text_color(tone(WARNING))),
+                        ),
+                    })
                     .when(group && e.level > 0, |d| {
                         d.child(icon("folder").size(px(14.)))
                     })
