@@ -87,111 +87,135 @@ impl Ide {
                     .child(self.data.feedback.clone()),
             )
         }
-        let mut list = col()
-            .id("connections")
-            .flex_1()
-            .overflow_y_scroll()
-            .p(px(8.));
-        for (i, s) in self.settings.sources.iter().enumerate() {
-            let active = self.data.active == Some(i);
-            let pg = s.kind == Kind::Postgres;
-            list = list.child(
-                click(("source", i), A::Data(SourceAction::Open(i)), cx)
-                    .when(pg, |d| source_menu(d, DatabaseTarget::Postgres(i), cx))
-                    .group("source")
-                    .h(px(29.))
-                    .flex_none()
-                    .gap(px(7.))
-                    .when(active, |d| d.font_weight(FontWeight::MEDIUM))
-                    .child(
-                        icon(if active {
-                            "chevron-down"
-                        } else {
-                            "chevron-right"
-                        })
-                        .size(px(13.)),
-                    )
-                    .child(
-                        icon(if pg { "db" } else { "inbox" }).text_color(tone(if pg {
-                            LINK
-                        } else {
-                            WARNING
-                        })),
-                    )
-                    .child(div().truncate().child(s.name.clone()))
-                    .child(dim(s.database.clone()).flex_1())
-                    .child(
-                        click(
-                            ("edit-source", i),
-                            A::Data(SourceAction::Form(s.kind, Some(i))),
-                            cx,
-                        )
-                        .child(icon("settings"))
-                        .tooltip(|w, cx| Tooltip::new("Data Source Properties").build(w, cx)),
-                    )
-                    .child(remove_connection(
-                        ("forget-source", i),
-                        A::Data(SourceAction::Forget(i)),
-                        cx,
-                    )),
-            );
-            if !active {
-                continue;
+        // Only one connection is expanded. Insert its child range between
+        // the connection headers without allocating a row per table.
+        let sources = self.settings.sources.len();
+        let count = sources + self.settings.databases.len();
+        let (start, children) = if let Some(source) = self.source() {
+            let count = match source.kind {
+                Kind::Postgres => self.data.schema_rows.len(),
+                Kind::S3 => 1 + self.data.folders.len(),
+            };
+            (self.data.active.unwrap() + 1, count)
+        } else if let Some(i) = self
+            .settings
+            .databases
+            .iter()
+            .position(|p| Some(p) == self.console.db.as_ref())
+        {
+            (sources + i + 1, self.console.tables.len())
+        } else {
+            (count, 0)
+        };
+        let list = virtual_rows("connections", count + children, cx, move |v, pos, cx| {
+            if (start..start + children).contains(&pos) {
+                let j = pos - start;
+                return match v.source() {
+                    Some(s) if s.kind == Kind::S3 => v.bucket_row(j, s, cx),
+                    Some(_) => v.schema_row(j, cx),
+                    None => v.table_row(j, cx),
+                };
             }
-            if pg {
-                list = self.schema_rows(list, cx);
+            let i = if pos < start { pos } else { pos - children };
+            if i < sources {
+                v.source_row(i, cx)
             } else {
-                list = self.bucket_rows(list, s, cx);
+                v.database_row(i - sources, cx)
             }
-        }
-        for (i, p) in self.settings.databases.iter().enumerate() {
-            let active = self.console.db.as_ref() == Some(p);
-            list = list.child(
-                click(("db", i), A::Sql(DatabaseAction::Open(p.clone())), cx)
-                    .map(|d| source_menu(d, DatabaseTarget::Sqlite(p.clone()), cx))
-                    .debug_selector(move || format!("database-{i}"))
-                    .group("source")
-                    .h(px(29.))
-                    .flex_none()
-                    .gap(px(7.))
-                    .child(icon(if active {
-                        "chevron-down"
-                    } else {
-                        "chevron-right"
-                    }))
-                    .child(icon("db"))
-                    .child(fitted(name(p), true))
-                    .child(remove_connection(
-                        ("forget-db", i),
-                        A::Sql(DatabaseAction::Forget(p.clone())),
-                        cx,
-                    )),
-            );
-            if active {
-                for (j, t) in self.console.tables.iter().enumerate() {
-                    list = list.child(
-                        click(
-                            ("table", j),
-                            A::Sql(DatabaseAction::Preview(Relation {
-                                name: t.clone(),
-                                schema: None,
-                                kind: RelationKind::Table,
-                            })),
-                            cx,
-                        )
-                        .h(px(29.))
-                        .debug_selector(move || format!("table-{j}"))
-                        .when(self.console.selected(None, t), |d| d.bg(tone(SELECTED)))
-                        .pl(px(37.))
-                        .gap(px(6.))
-                        .flex_none()
-                        .child(icon("frame").text_color(tone(LINK)))
-                        .child(div().truncate().child(t.clone())),
-                    )
-                }
-            }
-        }
-        panel.child(list)
+        });
+        panel.child(col().p(px(8.)).flex_1().child(list))
+    }
+
+    fn source_row(&self, i: usize, cx: &Cx) -> Stateful<Div> {
+        let s = &self.settings.sources[i];
+        let active = self.data.active == Some(i);
+        let pg = s.kind == Kind::Postgres;
+        click(("source", i), A::Data(SourceAction::Open(i)), cx)
+            .when(pg, |d| source_menu(d, DatabaseTarget::Postgres(i), cx))
+            .group("source")
+            .w_full()
+            .h(px(29.))
+            .flex_none()
+            .gap(px(7.))
+            .when(active, |d| d.font_weight(FontWeight::MEDIUM))
+            .child(
+                icon(if active {
+                    "chevron-down"
+                } else {
+                    "chevron-right"
+                })
+                .size(px(13.)),
+            )
+            .child(
+                icon(if pg { "db" } else { "inbox" }).text_color(tone(if pg {
+                    LINK
+                } else {
+                    WARNING
+                })),
+            )
+            .child(div().truncate().child(s.name.clone()))
+            .child(dim(s.database.clone()).flex_1())
+            .child(
+                click(
+                    ("edit-source", i),
+                    A::Data(SourceAction::Form(s.kind, Some(i))),
+                    cx,
+                )
+                .child(icon("settings"))
+                .tooltip(|w, cx| Tooltip::new("Data Source Properties").build(w, cx)),
+            )
+            .child(remove_connection(
+                ("forget-source", i),
+                A::Data(SourceAction::Forget(i)),
+                cx,
+            ))
+    }
+
+    fn database_row(&self, i: usize, cx: &Cx) -> Stateful<Div> {
+        let p = &self.settings.databases[i];
+        let active = self.console.db.as_ref() == Some(p);
+        click(("db", i), A::Sql(DatabaseAction::Open(p.clone())), cx)
+            .map(|d| source_menu(d, DatabaseTarget::Sqlite(p.clone()), cx))
+            .debug_selector(move || format!("database-{i}"))
+            .group("source")
+            .w_full()
+            .h(px(29.))
+            .flex_none()
+            .gap(px(7.))
+            .child(icon(if active {
+                "chevron-down"
+            } else {
+                "chevron-right"
+            }))
+            .child(icon("db"))
+            .child(fitted(name(p), true))
+            .child(remove_connection(
+                ("forget-db", i),
+                A::Sql(DatabaseAction::Forget(p.clone())),
+                cx,
+            ))
+    }
+
+    fn table_row(&self, j: usize, cx: &Cx) -> Stateful<Div> {
+        let t = &self.console.tables[j];
+        click(
+            ("table", j),
+            A::Sql(DatabaseAction::Preview(Relation {
+                name: t.clone(),
+                schema: None,
+                kind: RelationKind::Table,
+            })),
+            cx,
+        )
+        .w_full()
+        .h(px(29.))
+        .debug_selector(move || format!("table-{j}"))
+        .when(self.console.selected(None, t), |d| d.bg(tone(SELECTED)))
+        .pl(px(37.))
+        .gap(px(6.))
+        .flex_none()
+        .child(icon("frame").text_color(tone(LINK)))
+        .child(div().truncate().child(t.clone()))
     }
 }
 

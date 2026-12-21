@@ -143,6 +143,7 @@ impl IdeAction for SourceAction {
                 if !ide.data.collapsed.remove(&s) {
                     ide.data.collapsed.insert(s);
                 }
+                ide.data.index_schema();
             }
             Console => {
                 if ide.bucket().is_some() {

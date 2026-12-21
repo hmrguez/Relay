@@ -39,6 +39,10 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
                     ..Default::default()
                 })
                 .collect();
+            let db = root.path().join("sample.db");
+            v.settings.databases.push(db.clone());
+            v.console.db = Some(db);
+            v.console.tables = (0..1000).map(|i| format!("table {i}")).collect();
             v.console.view = super::DataView::Console;
             v.console.grid = database::Grid {
                 columns: (0..12).map(|i| format!("Column {i}")).collect(),
@@ -61,6 +65,7 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
             ide.update(cx, |v, cx| {
                 v.panel = panel;
                 v.page = page;
+                v.console.visible = name == "SQL";
                 v.vcs.visible = name == "Git";
                 cx.notify()
             })
@@ -83,6 +88,10 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
             "{name} must span its list"
         );
         assert!(cx.debug_bounds(last).is_none());
+        if name == "SQL" {
+            assert!(cx.debug_bounds("table-0").unwrap().size.width > px(140.));
+            assert!(cx.debug_bounds("table-999").is_none());
+        }
         if matches!(name, "Project" | "Git") {
             cx.update(|_, cx| {
                 ide.update(cx, |v, cx| {

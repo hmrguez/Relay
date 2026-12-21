@@ -28,62 +28,83 @@ impl Ide {
                 ));
         }
         let items = &self.data.listing.items;
-        let mut list = col().id("objects").flex_1().overflow_y_scroll().p(px(8.));
-        for (i, (key, size, folder)) in items.iter().enumerate() {
-            let is_folder = *folder;
-            let uri = format!("s3://{}/{}", s.database, key);
-            let name = key
-                .strip_prefix(prefix)
-                .unwrap_or(key)
-                .trim_end_matches('/')
-                .to_owned();
-            let action = if *folder {
-                SourceAction::Folder(key.clone())
-            } else {
-                SourceAction::Download(key.clone())
-            };
-            list = list.child(
-                click(("object", i), A::Data(action), cx)
-                    .h(px(38.))
-                    .px(px(10.))
-                    .gap(px(10.))
-                    .flex_none()
-                    .child(if *folder {
-                        row().child(icon("folder").text_color(tone(WARNING)))
+        let mut list = col().flex_1().p(px(8.));
+        let more = self.data.listing.next.is_some();
+        let count = items.len();
+        if count > 0 || more {
+            let bucket = s.database.clone();
+            list = list.child(virtual_rows(
+                "objects",
+                count + more as usize,
+                cx,
+                move |v, i, cx| {
+                    if i == count {
+                        return button(
+                            "more-objects",
+                            "Load more",
+                            A::Data(SourceAction::More),
+                            cx,
+                        )
+                        .w_full()
+                        .h(px(38.));
+                    }
+                    let prefix = &v.data.prefix;
+                    let (key, size, folder) = &v.data.listing.items[i];
+                    let is_folder = *folder;
+                    let uri = format!("s3://{}/{}", bucket, key);
+                    let name = key
+                        .strip_prefix(prefix)
+                        .unwrap_or(key)
+                        .trim_end_matches('/')
+                        .to_owned();
+                    let action = if *folder {
+                        SourceAction::Folder(key.clone())
                     } else {
-                        file_icon(Path::new(&name))
-                    })
-                    .child(div().truncate().flex_1().child(name))
-                    .child(dim(size.clone()).text_size(px(12.)))
-                    .child(
-                        keyboard_control(row().id(("copy-uri", i)))
-                            .size(px(26.))
-                            .justify_center()
-                            .rounded(px(7.))
-                            .hover(|d| d.bg(tone(SELECTED)))
-                            .child(icon("copy"))
-                            .tooltip(|w, cx| Tooltip::new("Copy S3 URI").build(w, cx))
-                            .on_click(cx.listener(move |v, _, _, cx| {
-                                cx.stop_propagation();
-                                cx.write_to_clipboard(ClipboardItem::new_string(uri.clone()));
-                                v.status = "S3 URI copied".into();
-                                cx.notify()
-                            })),
-                    )
-                    .child(icon(if *folder {
-                        "chevron-right"
-                    } else {
-                        "arrow-down"
-                    }))
-                    .tooltip(move |w, cx| {
-                        Tooltip::new(if is_folder {
-                            "Open folder"
+                        SourceAction::Download(key.clone())
+                    };
+                    click(("object", i), A::Data(action), cx)
+                        .w_full()
+                        .h(px(38.))
+                        .px(px(10.))
+                        .gap(px(10.))
+                        .flex_none()
+                        .child(if *folder {
+                            row().child(icon("folder").text_color(tone(WARNING)))
                         } else {
-                            "Download object"
+                            file_icon(Path::new(&name))
                         })
-                        .build(w, cx)
-                    }),
-            );
+                        .child(div().truncate().flex_1().child(name))
+                        .child(dim(size.clone()).text_size(px(12.)))
+                        .child(
+                            keyboard_control(row().id(("copy-uri", i)))
+                                .size(px(26.))
+                                .justify_center()
+                                .rounded(px(7.))
+                                .hover(|d| d.bg(tone(SELECTED)))
+                                .child(icon("copy"))
+                                .tooltip(|w, cx| Tooltip::new("Copy S3 URI").build(w, cx))
+                                .on_click(cx.listener(move |v, _, _, cx| {
+                                    cx.stop_propagation();
+                                    cx.write_to_clipboard(ClipboardItem::new_string(uri.clone()));
+                                    v.status = "S3 URI copied".into();
+                                    cx.notify()
+                                })),
+                        )
+                        .child(icon(if *folder {
+                            "chevron-right"
+                        } else {
+                            "arrow-down"
+                        }))
+                        .tooltip(move |w, cx| {
+                            Tooltip::new(if is_folder {
+                                "Open folder"
+                            } else {
+                                "Download object"
+                            })
+                            .build(w, cx)
+                        })
+                },
+            ));
         }
         if items.is_empty() {
             list = list.child(
@@ -97,14 +118,6 @@ impl Ide {
                         self.data.feedback.clone()
                     }),
             );
-        }
-        if self.data.listing.next.is_some() {
-            list = list.child(button(
-                "more-objects",
-                "Load more",
-                A::Data(SourceAction::More),
-                cx,
-            ))
         }
         panel()
             .flex_1()
