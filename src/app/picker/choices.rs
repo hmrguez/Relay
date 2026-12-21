@@ -1,21 +1,6 @@
 use super::*;
 impl Ide {
-    pub(crate) fn choices(&self, cx: &App) -> Rc<Vec<Choice>> {
-        // Reuse the same ranked file results for rendering, hover and navigation.
-        if matches!(
-            self.picker.mode,
-            Some(Picker::Files | Picker::Text | Picker::Runs | Picker::Sessions)
-        ) {
-            return self
-                .picker
-                .cached
-                .get_or_init(|| Rc::new(self.build_choices(cx)))
-                .clone();
-        }
-        Rc::new(self.build_choices(cx))
-    }
-
-    fn build_choices(&self, cx: &App) -> Vec<Choice> {
+    pub(crate) fn choices(&self, cx: &App) -> Vec<Choice> {
         use IdeCommand::*;
         let q = self.picker.filter.read(cx).value().trim().to_lowercase();
         let Some(mode) = &self.picker.mode else {
@@ -172,7 +157,7 @@ impl Ide {
                 .history()
                 .map(|(_, c)| {
                     (
-                        self.chat_title(c),
+                        self.title(&c.info.id),
                         c.info.agent.label().into(),
                         Sessions(SessionAction::Open(c.info.id.clone())),
                     )

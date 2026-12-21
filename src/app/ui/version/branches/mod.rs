@@ -62,12 +62,10 @@ pub(crate) struct BranchMenu {
     hover: u64,
     hovered: Option<(usize, bool, Point<Pixels>)>,
     files: Vec<String>,
-    rows: std::cell::OnceCell<Rc<Vec<Entry>>>,
     loading: bool,
-    sub_scroll: UniformListScrollHandle,
+    sub_scroll: ScrollHandle,
 }
 
-#[derive(Clone)]
 enum Kind {
     Action(A),
     Quick(A),
@@ -142,9 +140,6 @@ fn vertical_step(i: usize, count: usize, quick: usize, down: bool) -> usize {
 }
 
 impl BranchMenu {
-    pub(crate) fn invalidate(&mut self) {
-        self.rows.take();
-    }
     pub(crate) fn collapse_local(&mut self) {
         self.folded.insert("Local".into());
     }
@@ -172,7 +167,6 @@ impl Ide {
             let result = task.await;
             let _ = weak.update(cx, |v, cx| {
                 if v.load_id == id && v.picker.mode == Some(Picker::WorkingFiles(base)) {
-                    v.picker.branches.invalidate();
                     v.picker.branches.loading = false;
                     match result {
                         Ok(files) => v.picker.branches.files = files,
@@ -184,15 +178,7 @@ impl Ide {
         })
         .detach()
     }
-    fn branch_rows(&self, cx: &App) -> Rc<Vec<Entry>> {
-        self.picker
-            .branches
-            .rows
-            .get_or_init(|| Rc::new(self.build_branch_rows(cx)))
-            .clone()
-    }
-
-    fn build_branch_rows(&self, cx: &App) -> Vec<Entry> {
+    fn branch_rows(&self, cx: &App) -> Vec<Entry> {
         let q = self.picker.filter.read(cx).value().trim().to_lowercase();
         match &self.picker.mode {
             Some(Picker::BranchActions(b)) => actions(&self.vcs.repo, b)

@@ -36,7 +36,6 @@ impl Ide {
                         g.indexes.changes.take();
                         g.indexes.branches.take();
                         v.branch = repo.branch.clone();
-                        v.picker.branches.invalidate();
                         g.repo = repo;
                     }
                     Err(e) => g.error = e.to_string(),

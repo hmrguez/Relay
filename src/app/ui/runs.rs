@@ -1,7 +1,5 @@
 use super::*;
 use RunAction as Run;
-mod highlight;
-use highlight::highlight;
 
 fn label_with_key(label: &str, a: &A, cx: &Cx) -> String {
     format!("{label}   {}", hint(a, cx)).trim_end().into()
@@ -79,13 +77,19 @@ impl Ide {
             .last()
             .is_some_and(|(_, _, a)| matches!(a, A::Run(Run::New)));
         let count = choices.len().saturating_sub(pinned as usize);
-        let render = move |v: &Ide, i: usize, cx: &Cx| {
-            let (name, command, a) = choices[i].clone();
+        let mut footer = None;
+        let mut rows = col()
+            .id("run-choices")
+            .overflow_y_scroll()
+            .track_scroll(&self.picker.results_scroll)
+            .max_h(px(336.).min(w.viewport_size().height - px(180.)));
+        for (i, (name, command, a)) in choices.into_iter().enumerate() {
             let item = list_item(("run-choice", i), a.clone(), cx)
+                .mx(px(5.))
                 .px(px(8.))
                 .gap(px(8.))
                 .flex_none()
-                .when(i == v.picker.selected, |d| d.bg(tone(SELECTED)))
+                .when(i == self.picker.selected, |d| d.bg(tone(SELECTED)))
                 .on_mouse_move(cx.listener(move |v, _, _, cx| {
                     if v.picker.selected != i {
                         v.picker.selected = i;
@@ -93,18 +97,24 @@ impl Ide {
                     }
                 }));
             let A::Run(Run::Select(id)) = a else {
-                return item
+                let new = item
                     .debug_selector(|| "new-run".into())
-                    .h(px(if pinned { 34. } else { 48. }))
+                    .h(px(34.))
                     .child(icon("plus"))
                     .child(highlight(name, &q));
+                if pinned {
+                    footer = Some(new)
+                } else {
+                    rows = rows.child(new)
+                }
+                continue;
             };
-            let current = v.settings.selected_run.as_ref() == Some(&id);
-            let active = v
+            let current = self.settings.selected_run.as_ref() == Some(&id);
+            let active = self
                 .run_tab(&id)
-                .is_some_and(|j| !v.shells.tabs[j].term.read(cx).ended());
+                .is_some_and(|j| !self.shells.tabs[j].term.read(cx).ended());
             let script = id.starts_with("script:");
-            let key = v.run_shortcut_hint(&id, cx);
+            let key = self.run_shortcut_hint(&id, cx);
             let tip = if active {
                 "Show output"
             } else {
@@ -115,71 +125,60 @@ impl Ide {
             } else {
                 "Edit configuration"
             };
-            item.h(px(48.))
-                .child(
-                    div()
-                        .w(px(15.))
-                        .when(current, |d| d.child(icon("check").text_color(tone(LINK)))),
-                )
-                .child(
-                    col()
-                        .flex_1()
-                        .child(div().truncate().child(highlight(name, &q)))
-                        .child(
-                            div()
-                                .truncate()
-                                .text_color(tone(MUTED))
-                                .child(highlight(command, &q))
-                                .text_size(px(12.)),
-                        ),
-                )
-                .when(active, |d| {
-                    d.child(dim("Running").text_color(tone(SUCCESS)).text_size(px(12.)))
-                })
-                .child(
-                    list_item(("run-key", i), A::Run(Run::Shortcut(id.clone())), cx)
-                        .debug_selector(move || format!("run-key-{i}"))
-                        .h(px(26.))
-                        .min_w(px(26.))
-                        .justify_center()
-                        .map(|d| match key {
-                            Some(key) => d.child(keycap(key)),
-                            None => d.child(icon("keyboard")),
-                        })
-                        .tooltip(|w, cx| Tooltip::new("Assign shortcut").build(w, cx)),
-                )
-                .child(
-                    list_item(("edit-run", i), A::Run(Run::Edit(id.clone())), cx)
-                        .size(px(26.))
-                        .justify_center()
-                        .child(icon(if script { "copy" } else { "compose" }))
-                        .tooltip(move |w, cx| Tooltip::new(edit).build(w, cx)),
-                )
-                .child(
-                    list_item(("launch-run", i), A::Run(Run::Launch(id)), cx)
-                        .size(px(26.))
-                        .justify_center()
-                        .child(
-                            icon(if active { "square-terminal" } else { "play" })
-                                .text_color(tone(SUCCESS)),
-                        )
-                        .tooltip(move |w, cx| Tooltip::new(tip).build(w, cx)),
-                )
-        };
-        let footer = pinned.then(|| render(self, count, cx).mx(px(5.)));
-        let height = (w.viewport_size().height - px(180.))
-            .min(px(336.))
-            .min(px(48.) * count);
-        let rows = col()
-            .h(height)
-            .px(px(5.))
-            .when(count > 7, |d| d.pr(px(13.)))
-            .child(
-                virtual_rows("run-choices", count, cx, move |v, i, cx| {
-                    render(v, i, cx).w_full()
-                })
-                .track_scroll(self.picker.results_scroll.clone()),
+            rows = rows.child(
+                item.h(px(48.))
+                    .when(count > 7, |d| d.mr(px(13.)))
+                    .child(
+                        div()
+                            .w(px(15.))
+                            .when(current, |d| d.child(icon("check").text_color(tone(LINK)))),
+                    )
+                    .child(
+                        col()
+                            .flex_1()
+                            .child(div().truncate().child(highlight(name, &q)))
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_color(tone(MUTED))
+                                    .child(highlight(command, &q))
+                                    .text_size(px(12.)),
+                            ),
+                    )
+                    .when(active, |d| {
+                        d.child(dim("Running").text_color(tone(SUCCESS)).text_size(px(12.)))
+                    })
+                    .child(
+                        list_item(("run-key", i), A::Run(Run::Shortcut(id.clone())), cx)
+                            .debug_selector(move || format!("run-key-{i}"))
+                            .h(px(26.))
+                            .min_w(px(26.))
+                            .justify_center()
+                            .map(|d| match key {
+                                Some(key) => d.child(keycap(key)),
+                                None => d.child(icon("keyboard")),
+                            })
+                            .tooltip(|w, cx| Tooltip::new("Assign shortcut").build(w, cx)),
+                    )
+                    .child(
+                        list_item(("edit-run", i), A::Run(Run::Edit(id.clone())), cx)
+                            .size(px(26.))
+                            .justify_center()
+                            .child(icon(if script { "copy" } else { "compose" }))
+                            .tooltip(move |w, cx| Tooltip::new(edit).build(w, cx)),
+                    )
+                    .child(
+                        list_item(("launch-run", i), A::Run(Run::Launch(id)), cx)
+                            .size(px(26.))
+                            .justify_center()
+                            .child(
+                                icon(if active { "square-terminal" } else { "play" })
+                                    .text_color(tone(SUCCESS)),
+                            )
+                            .tooltip(move |w, cx| Tooltip::new(tip).build(w, cx)),
+                    ),
             );
+        }
         let menu = panel()
             .w(px(418.))
             .bg(tone(MENU))
@@ -231,4 +230,21 @@ impl Ide {
                 .child(appear(cx, "run-picker", menu)),
         )
     }
+}
+
+fn highlight(text: String, q: &str) -> StyledText {
+    let mut spans = Vec::new();
+    let mut chars = text.char_indices();
+    let style = HighlightStyle {
+        color: Some(tone(LINK).into()),
+        font_weight: Some(FontWeight::SEMIBOLD),
+        ..Default::default()
+    };
+    for wanted in q.chars() {
+        let Some((i, c)) = chars.find(|(_, c)| c.to_lowercase().next() == Some(wanted)) else {
+            return StyledText::new(text);
+        };
+        spans.push((i..i + c.len_utf8(), style));
+    }
+    StyledText::new(text).with_highlights(spans)
 }

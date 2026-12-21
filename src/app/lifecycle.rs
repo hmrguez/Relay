@@ -96,7 +96,6 @@ impl Ide {
                 if v.load_id == id {
                     v.branch = branch;
                     v.files.paths = Arc::new(files);
-                    v.picker.cached.take();
                     cx.notify()
                 }
             });

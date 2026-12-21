@@ -51,7 +51,6 @@ impl Ide {
             _ => String::new(),
         };
         self.picker.anchor = None;
-        self.picker.branches.invalidate();
         self.picker.branches.reset();
         if mode == Picker::Branches {
             self.picker.branches.collapse_local();
@@ -92,8 +91,7 @@ impl Ide {
         self.picker.hits.clear();
         self.picker.searching = false;
         self.picker.search_id += 1;
-        self.picker.results_scroll = Default::default();
-        self.picker.cached.take();
+        self.picker.results_scroll = ScrollHandle::new();
         self.picker.selected = 0;
         let git = matches!(mode, Picker::Branches | Picker::Messages);
         self.picker.mode = Some(mode);
@@ -136,7 +134,6 @@ impl Ide {
                     if v.picker.search_id == id {
                         v.picker.searching = false;
                         v.picker.hits = hits;
-                        v.picker.cached.take();
                         cx.notify()
                     }
                 });
