@@ -214,6 +214,7 @@ impl Markdown {
                             v.menu = Some(0);
                         })),
                 );
+        let overlay = || div().absolute().left(px(52.));
         let row = base
             .id(("block", i))
             .debug_selector(|| format!("block-{i}"))
@@ -229,25 +230,11 @@ impl Markdown {
             .child(controls)
             .child(content)
             .when(edit.is_some() && self.menu.is_some(), |s| {
-                s.child(
-                    div()
-                        .absolute()
-                        .left(px(52.))
-                        .top_full()
-                        .child(self.popup(cx)),
-                )
+                s.child(overlay().top_full().child(self.popup(cx)))
             });
         shell.child(row.when(
             edit.is_some_and(|e| e.selected) && self.menu.is_none() && block.kind != Kind::Code,
-            |s| {
-                s.child(
-                    div()
-                        .absolute()
-                        .left(px(52.))
-                        .top(px(-3.))
-                        .child(self.format_bar(cx)),
-                )
-            },
+            |s| s.child(overlay().top(px(-3.)).child(self.format_bar(cx))),
         ))
     }
 }
