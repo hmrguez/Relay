@@ -25,7 +25,7 @@ If Metal is missing, select the full Xcode installation and install the Metal to
 | `make run` | Build and open the app |
 | `make build PROFILE=release` | Replace the local app bundle with an optimized build |
 
-The Makefile installs the locked npm dependencies, creates the icon, bundles TypeScript and its language server, and signs the app ad hoc. Node.js, agent CLIs, and fonts remain external. JetBrains Mono is the default editor font. Menlo and Monaco are alternatives.
+The Makefile installs the locked npm dependencies, creates the icon, bundles TypeScript and its language server, and signs the app ad hoc. Node.js and agent CLIs remain external. Relay embeds the regular, italic, bold, and bold italic faces from [JetBrains Mono 2.304](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304) in the executable. The app includes the [SIL Open Font License](assets/fonts/jetbrains-mono/OFL.txt) in its Resources folder.
 
 To test a change without touching your own project, launch Relay with a disposable checkout. Editing autosaves files, and Git actions run against that checkout.
 

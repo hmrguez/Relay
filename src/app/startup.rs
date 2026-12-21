@@ -26,6 +26,10 @@ pub fn run() {
         .canonicalize()
         .unwrap_or_else(|_| utils::home());
     Application::new().with_assets(ui::Assets).run(move |cx| {
+        // GPUI caches font lookups, including misses, for the life of the app.
+        if let Err(error) = palette::register_code_fonts(cx.text_system()) {
+            eprintln!("Could not load bundled JetBrains Mono: {error}");
+        }
         gpui_component::init(cx);
         #[cfg(target_os = "macos")]
         unsafe {

@@ -7,6 +7,7 @@ build: node_modules/.package-lock.json target/Relay.icns
 	mkdir -p $(CONTENTS)/MacOS $(CONTENTS)/Resources/node_modules
 	cp target/$(PROFILE)/relay-ide $(CONTENTS)/MacOS/Relay
 	cp target/Relay.icns $(CONTENTS)/Resources/
+	cp assets/fonts/jetbrains-mono/OFL.txt $(CONTENTS)/Resources/JetBrainsMono-OFL.txt
 	cp Info.plist $(CONTENTS)/
 	version="$$($(MAKE) -s version)" && \
 		plutil -replace CFBundleShortVersionString -string "$${version%%[-+]*}" $(CONTENTS)/Info.plist && \

@@ -1,4 +1,15 @@
 use gpui::{TextSystem, font, px};
+use std::borrow::Cow;
+
+pub fn register_code_fonts(text: &TextSystem) -> anyhow::Result<()> {
+    const FACES: [&[u8]; 4] = [
+        include_bytes!("../../assets/fonts/jetbrains-mono/JetBrainsMono-Regular.ttf"),
+        include_bytes!("../../assets/fonts/jetbrains-mono/JetBrainsMono-Italic.ttf"),
+        include_bytes!("../../assets/fonts/jetbrains-mono/JetBrainsMono-Bold.ttf"),
+        include_bytes!("../../assets/fonts/jetbrains-mono/JetBrainsMono-BoldItalic.ttf"),
+    ];
+    text.add_fonts(FACES.into_iter().map(Cow::Borrowed).collect())
+}
 
 pub(super) fn code_family(preferred: &'static str, text: &TextSystem) -> &'static str {
     // GPUI can silently substitute Helvetica. Terminal columns are measured

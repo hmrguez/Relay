@@ -1,6 +1,7 @@
 mod font;
 mod tokens;
 use Token::*;
+pub use font::register_code_fonts;
 use gpui::{App, Hsla, Rgba, px, rgb};
 use gpui_component::{Theme, ThemeMode};
 use serde::{Deserialize, Serialize};
