@@ -1,7 +1,10 @@
 use super::*;
 
-fn own_axis<T: Styled>(mut view: T) -> T {
-    view.style().restrict_scroll_to_axis = Some(true);
+// GPUI picks the dominant wheel delta only when it sees both axes. The list
+// spans the full grid width, so only the parent can pan and only the rows can scroll.
+fn dominant_axis<T: Styled>(mut view: T) -> T {
+    view.style().overflow.x = Some(Overflow::Scroll);
+    view.style().overflow.y = Some(Overflow::Scroll);
     view
 }
 impl Ide {
@@ -146,9 +149,7 @@ impl Ide {
             .id(("results", self.console.table_id as usize))
             .flex_1()
             .track_scroll(&columns.scroll)
-            .overflow_x_scroll()
-            .map(own_axis)
-            .when(width == 0., |d| d.overflow_y_scroll());
+            .map(dominant_axis);
         if width > 0. {
             table = table.child(
                 row()
@@ -239,7 +240,7 @@ impl Ide {
                 )
                 .flex_1()
                 .w(px(width))
-                .map(own_axis)
+                .map(dominant_axis)
                 .min_w_full(),
             );
         }

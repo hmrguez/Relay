@@ -87,38 +87,42 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
             "Git console" => ("git-output-0", "git-output-1999"),
             _ => ("result-0", "result-499"),
         };
-        assert!(
-            cx.debug_bounds(first).expect(name).size.width > px(190.),
-            "{name} must span its list"
-        );
+        let bounds = cx.debug_bounds(first).expect(name);
+        assert!(bounds.size.width > px(190.), "{name} must span its list");
         assert!(cx.debug_bounds(last).is_none());
-        if name == "SQL" {
-            assert!(cx.debug_bounds("table-0").unwrap().size.width > px(140.));
-            assert!(cx.debug_bounds("table-999").is_none());
-            assert!(cx.debug_bounds("column-0").is_some());
-            assert!(cx.debug_bounds("column-199").is_none());
-            let start = point(px(180.), cx.debug_bounds(first).unwrap().center().y);
-            cx.simulate_event(ScrollWheelEvent {
-                position: start,
-                delta: ScrollDelta::Pixels(point(px(-50000.), px(0.))),
-                ..Default::default()
-            });
-            cx.run_until_parked();
-            assert!(cx.debug_bounds(last).is_none());
-            let last = cx.debug_bounds("column-199").unwrap();
-            assert!(last.left() > px(0.) && last.right() <= px(1004.));
-        }
-        if matches!(name, "Sessions" | "SQL" | "Git console") {
-            let mut position = cx.debug_bounds(first).unwrap().center();
+        let wheel = |cx: &mut gpui::VisualTestContext, dx, dy| {
+            let mut position = bounds.center();
             if name == "SQL" {
                 position.x = px(180.);
             }
             cx.simulate_event(ScrollWheelEvent {
                 position,
-                delta: ScrollDelta::Pixels(point(px(0.), px(-50000.))),
+                delta: ScrollDelta::Pixels(point(px(dx), px(dy))),
                 ..Default::default()
             });
             cx.run_until_parked();
+        };
+        if name == "SQL" {
+            assert!(cx.debug_bounds("table-0").unwrap().size.width > px(140.));
+            assert!(cx.debug_bounds("table-999").is_none());
+            assert!(cx.debug_bounds("column-0").is_some());
+            assert!(cx.debug_bounds("column-199").is_none());
+            wheel(cx, 120., -3.);
+            assert_eq!(cx.debug_bounds(first), Some(bounds));
+            wheel(cx, -50000., 0.);
+            assert!(cx.debug_bounds(last).is_none());
+            let header = cx.debug_bounds("column-199").unwrap();
+            assert!(header.left() > px(0.) && header.right() <= px(1004.));
+            wheel(cx, -120., -3.);
+            assert_eq!(cx.debug_bounds(first).unwrap().top(), bounds.top());
+            wheel(cx, 3., 120.);
+            assert_eq!(cx.debug_bounds("column-199"), Some(header));
+            wheel(cx, 0., -50000.);
+            assert!(cx.debug_bounds(last).is_some());
+            wheel(cx, 3., -120.);
+            assert_eq!(cx.debug_bounds("column-199"), Some(header));
+        } else if matches!(name, "Sessions" | "Git console") {
+            wheel(cx, 0., -50000.);
             assert!(cx.debug_bounds(last).is_some(), "{name}");
         }
         if matches!(name, "Project" | "Git") {
