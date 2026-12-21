@@ -109,3 +109,58 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
         }
     }
 }
+
+#[gpui::test]
+fn shortcuts_tab_into_unmounted_rows(cx: &mut TestAppContext) {
+    use super::{actions::SHORTCUTS, preferences::Section};
+    use gpui::Focusable;
+    cx.update(|cx| {
+        gpui_component::init(cx);
+        let mut prefs = Preferences::default();
+        prefs.reduce_motion = true;
+        cx.set_global(prefs);
+    });
+    let root = tempfile::tempdir().unwrap();
+    let mut entity = None;
+    let (_, cx) = cx.add_window_view(|w, cx| {
+        let ide = cx.new(|cx| {
+            let mut v = Ide::new(root.path().to_owned(), w, cx);
+            v.load_id += 1;
+            v.options_open(w, cx);
+            v.options.section = Section::Keys;
+            v
+        });
+        entity = Some(ide.clone());
+        gpui_component::Root::new(ide, w, cx)
+    });
+    let ide = entity.unwrap();
+    cx.simulate_resize(size(px(1000.), px(600.)));
+    cx.run_until_parked();
+    let last = SHORTCUTS.len() - 1;
+    let selector = "binding-20";
+    assert!(cx.debug_bounds("binding-0").is_some());
+    assert!(cx.debug_bounds(selector).is_none());
+    cx.update(|w, cx| w.focus(&ide.read(cx).options.discard_focus));
+    cx.simulate_keystrokes("shift-tab");
+    cx.run_until_parked();
+    cx.update(|w, cx| {
+        let o = &ide.read(cx).options;
+        assert!(o.key_focus(last * 2, cx).is_focused(w));
+        assert!(o.key_scroll.0.borrow().base_handle.offset().y < px(-300.));
+        w.focus(&o.search.focus_handle(cx));
+    });
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("binding-0").is_some());
+    assert!(cx.debug_bounds(selector).is_none());
+    cx.update(|w, cx| {
+        let o = &ide.read(cx).options;
+        assert!(o.key_focus(0, cx).is_focused(w));
+        assert_eq!(o.key_scroll.0.borrow().base_handle.offset().y, px(0.));
+        o.search.clone().update(cx, |f, cx| {
+            f.set_value(format!(r#""{}""#, SHORTCUTS[20].name), w, cx)
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds(selector).is_some());
+}

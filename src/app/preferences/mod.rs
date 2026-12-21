@@ -4,6 +4,7 @@ mod options;
 mod shortcuts;
 pub use options::{Options, Section};
 use serde::{Deserialize, Serialize};
+pub(super) use shortcuts::{BindingRow, Bindings};
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CodeFont {
