@@ -2,6 +2,14 @@ use super::*;
 mod branches;
 mod commits;
 mod details;
+
+fn branch_history(branch: &str) -> A {
+    A::Git(GitAction::Filter(git::Filter {
+        branch: branch.into(),
+        ..Default::default()
+    }))
+}
+
 impl Ide {
     pub(in crate::app::ui) fn log_panel(
         &self,
@@ -46,6 +54,17 @@ impl Ide {
                 A::Pick(Picker::NewBranch),
                 cx,
             ))
+            .when(!g.console, |d| {
+                d.child(
+                    tool(
+                        "target",
+                        "Show Current Branch History",
+                        branch_history("HEAD"),
+                        cx,
+                    )
+                    .debug_selector(|| "current-branch-history".into()),
+                )
+            })
             .when(f != &Default::default(), |d| {
                 d.child(
                     click(
@@ -179,7 +198,46 @@ fn commit_width(window: f32, branch: f32, fraction: f32, details: f32) -> f32 {
 }
 #[cfg(test)]
 mod tests {
-    use super::commit_width;
+    use super::{Ide, Preferences, commit_width};
+    use gpui::{AppContext, Modifiers, TestAppContext, px, size};
+
+    #[gpui::test]
+    fn target_selects_current_history_with_branches_hidden(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            let mut prefs = Preferences::default();
+            prefs.reduce_motion = true;
+            cx.set_global(prefs);
+        });
+        let root = tempfile::tempdir().unwrap();
+        let mut entity = None;
+        let (_, cx) = cx.add_window_view(|w, cx| {
+            let ide = cx.new(|cx| {
+                let mut v = Ide::new(root.path().to_owned(), w, cx);
+                v.load_id += 1;
+                v.ready = true;
+                v.vcs.visible = true;
+                v.vcs.branches = false;
+                v.vcs.filter.branch = "other".into();
+                v.vcs.filter.file = Some("example.rs".into());
+                v
+            });
+            entity = Some(ide.clone());
+            gpui_component::Root::new(ide, w, cx)
+        });
+        cx.simulate_resize(size(px(800.), px(540.)));
+        cx.run_until_parked();
+        let button = cx.debug_bounds("current-branch-history").unwrap();
+        cx.simulate_click(button.center(), Modifiers::default());
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let vcs = &entity.unwrap().read(cx).vcs;
+            assert!(!vcs.branches);
+            assert_eq!(vcs.filter.branch, "HEAD");
+            assert!(vcs.filter.file.is_none());
+        });
+    }
+
     #[test]
     fn log_density_accounts_for_both_dividers() {
         assert_eq!(commit_width(1024., 215., 1., 205.), 542.);

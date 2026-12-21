@@ -8,24 +8,18 @@ impl Ide {
             cx,
             move |v, pos, cx| {
                 if pos == 0 {
-                    return click(
-                        "head-branch",
-                        A::Git(GitAction::Filter(git::Filter {
-                            branch: "HEAD".into(),
-                            ..Default::default()
-                        })),
-                        cx,
-                    )
-                    .pl(px(4.))
-                    .w_full()
-                    .h(px(22.))
-                    .flex_none()
-                    .child(if branch_width < 202. {
-                        "HEAD"
-                    } else {
-                        "HEAD (Current Branch)"
-                    })
-                    .into_any_element();
+                    return click("head-branch", branch_history("HEAD"), cx)
+                        .pl(px(4.))
+                        .w_full()
+                        .h(px(22.))
+                        .flex_none()
+                        .when(v.vcs.filter.branch == "HEAD", |d| d.bg(tone(SELECTED)))
+                        .child(if branch_width < 202. {
+                            "HEAD"
+                        } else {
+                            "HEAD (Current Branch)"
+                        })
+                        .into_any_element();
                 }
                 let (group, index) = v.vcs.branch_rows(cx)[pos - 1];
                 let Some(index) = index else {
@@ -48,10 +42,7 @@ impl Ide {
                 let branch = b.clone();
                 click(
                     SharedString::from(format!("{group}-{b}")),
-                    A::Git(GitAction::Filter(git::Filter {
-                        branch: b.clone(),
-                        ..Default::default()
-                    })),
+                    branch_history(b),
                     cx,
                 )
                 .flex_none()
