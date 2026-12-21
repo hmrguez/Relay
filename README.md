@@ -16,7 +16,7 @@ Run **Codex** or **Claude Code** in your project, keep the relevant file beside 
 
 ## Install and update
 
-On Apple Silicon, download the ZIP from [GitHub Releases](https://github.com/hmrguez/Relay/releases/latest), expand it and move Relay.app to Applications. Starting with **0.4.0**, releases are signed with Developer ID and notarized by Apple. Older copies need this one manual replacement.
+On Apple Silicon, download the ZIP from [GitHub Releases](https://github.com/hmrguez/Relay/releases/latest), expand it and move Relay.app to Applications. Starting with **0.4.1**, releases are signed with Developer ID and notarized by Apple. Older copies need this one manual replacement.
 
 Choose **Relay → Check for Updates…** to review and install the latest stable version. Automatic updates are off by default. To check daily and download updates in the background, enable **Settings → General → Automatic updates** and save changes. Relay can install the download when you quit.
 
