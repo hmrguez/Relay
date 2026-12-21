@@ -2,6 +2,50 @@ use super::{DataView, Ide, Panel, Preferences, database};
 use gpui::{AppContext, Focusable, Modifiers, MouseButton, TestAppContext, px, size};
 
 #[gpui::test]
+fn source_chevron_preserves_nested_folds(cx: &mut TestAppContext) {
+    use super::{Kind, connections::SchemaRow, sources::Source};
+    cx.update(|cx| {
+        gpui_component::init(cx);
+        let mut prefs = Preferences::default();
+        prefs.reduce_motion = true;
+        cx.set_global(prefs);
+    });
+    let root = tempfile::tempdir().unwrap();
+    let (_, cx) = cx.add_window_view(|w, cx| {
+        let ide = cx.new(|cx| {
+            let mut v = Ide::new(root.path().to_owned(), w, cx);
+            v.load_id += 1;
+            v.ready = true;
+            v.panel = Panel::Hidden;
+            v.console.visible = true;
+            v.settings.sources = vec![Source::blank(Kind::Postgres)];
+            v.settings.databases = vec![root.path().join("other.db")];
+            v.data.active = Some(0);
+            v.data.schema = vec![vec!["public".into(), "fruit".into(), "BASE TABLE".into()]];
+            v.data.schema_rows = vec![SchemaRow::Header(0), SchemaRow::Relation(0)];
+            v
+        });
+        gpui_component::Root::new(ide, w, cx)
+    });
+    cx.simulate_resize(size(px(800.), px(540.)));
+    cx.run_until_parked();
+    let chevron = cx.debug_bounds("connection-chevron").unwrap().center();
+    let schema = cx.debug_bounds("schema-0").unwrap();
+    let expanded = cx.debug_bounds("database-0").unwrap().top();
+    assert!(expanded > schema.bottom());
+    for (point, next_top) in [
+        (schema.center(), schema.bottom()),
+        (chevron, schema.top()),
+        (chevron, schema.bottom()),
+        (schema.center(), expanded),
+    ] {
+        cx.simulate_click(point, Modifiers::default());
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("database-0").unwrap().top(), next_top);
+    }
+}
+
+#[gpui::test]
 fn table_and_query_console_are_independent(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_component::init(cx);
@@ -54,6 +98,20 @@ fn table_and_query_console_are_independent(cx: &mut TestAppContext) {
         assert_eq!(v.console.grid().rows[0][0], "lime");
         assert_eq!(v.console.query_id, before);
     });
+    let chevron = cx.debug_bounds("connection-chevron").unwrap().center();
+    let collapsed_top = cx.debug_bounds("database-0").unwrap().bottom();
+    let expanded_top = cx.debug_bounds("database-1").unwrap().top();
+    assert!(expanded_top > collapsed_top);
+    for top in [collapsed_top, expanded_top] {
+        cx.simulate_click(chevron, Modifiers::default());
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("database-1").unwrap().top(), top);
+        cx.update(|_, cx| {
+            let v = ide.read(cx);
+            assert!(v.console.selected(None, "fruit"));
+            assert_eq!(v.console.grid().rows[0][0], "lime");
+        });
+    }
     let next = cx.debug_bounds("Next Page").unwrap().center();
     cx.simulate_click(next, Modifiers::default());
     cx.run_until_parked();

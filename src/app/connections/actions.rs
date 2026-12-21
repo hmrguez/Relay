@@ -99,6 +99,7 @@ impl IdeAction for SourceAction {
                 w,
                 cx,
             ),
+            ToggleChildren => ide.data.children_collapsed = !ide.data.children_collapsed,
             Forget(i) => {
                 ide.data.id += 1;
                 ide.settings.sources.remove(i);

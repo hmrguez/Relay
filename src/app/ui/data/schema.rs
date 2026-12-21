@@ -11,6 +11,7 @@ impl Ide {
                     A::Data(SourceAction::Schema(schema.clone())),
                     cx,
                 )
+                .debug_selector(move || format!("schema-{j}"))
                 .pl(px(19.))
                 .gap(px(7.))
                 .w_full()

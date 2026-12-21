@@ -20,6 +20,7 @@ pub enum SourceAction {
     Cancel,
     Save(bool),
     Open(usize),
+    ToggleChildren,
     Forget(usize),
     Refresh,
     Folder(String),
@@ -46,6 +47,7 @@ pub struct Form {
 #[derive(Default)]
 pub struct Data {
     pub active: Option<usize>,
+    pub children_collapsed: bool,
     pub form: Option<Form>,
     pub prefix: String,
     pub listing: Listing,

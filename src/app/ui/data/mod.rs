@@ -87,11 +87,13 @@ impl Ide {
                     .child(self.data.feedback.clone()),
             )
         }
-        // Only one connection is expanded. Insert its child range between
+        // Only the active connection can expand. Insert its child range between
         // the connection headers without allocating a row per table.
         let sources = self.settings.sources.len();
         let count = sources + self.settings.databases.len();
-        let (start, children) = if let Some(source) = self.source() {
+        let (start, children) = if self.data.children_collapsed {
+            (count, 0)
+        } else if let Some(source) = self.source() {
             let count = match source.kind {
                 Kind::Postgres => self.data.schema_rows.len(),
                 Kind::S3 => 1 + self.data.folders.len(),
@@ -126,6 +128,23 @@ impl Ide {
         panel.child(col().p(px(8.)).flex_1().child(list))
     }
 
+    fn connection_chevron(&self, active: bool, cx: &Cx) -> AnyElement {
+        if !active {
+            return icon("chevron-right").into_any_element();
+        }
+        click("toggle-children", A::Data(SourceAction::ToggleChildren), cx)
+            .debug_selector(|| "connection-chevron".into())
+            .w(px(15.))
+            .h_full()
+            .flex_none()
+            .child(icon(if self.data.children_collapsed {
+                "chevron-right"
+            } else {
+                "chevron-down"
+            }))
+            .into_any_element()
+    }
+
     fn source_row(&self, i: usize, cx: &Cx) -> Stateful<Div> {
         let s = &self.settings.sources[i];
         let active = self.data.active == Some(i);
@@ -138,14 +157,7 @@ impl Ide {
             .flex_none()
             .gap(px(7.))
             .when(active, |d| d.font_weight(FontWeight::MEDIUM))
-            .child(
-                icon(if active {
-                    "chevron-down"
-                } else {
-                    "chevron-right"
-                })
-                .size(px(13.)),
-            )
+            .child(self.connection_chevron(active, cx))
             .child(
                 icon(if pg { "db" } else { "inbox" }).text_color(tone(if pg {
                     LINK
@@ -182,11 +194,7 @@ impl Ide {
             .h(px(29.))
             .flex_none()
             .gap(px(7.))
-            .child(icon(if active {
-                "chevron-down"
-            } else {
-                "chevron-right"
-            }))
+            .child(self.connection_chevron(active, cx))
             .child(icon("db"))
             .child(fitted(name(p), true))
             .child(remove_connection(

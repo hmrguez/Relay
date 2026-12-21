@@ -10,6 +10,8 @@ Press **⌘8** to open Data, then click **+** or press **⌃Return** to add a so
 | [PostgreSQL](#postgresql) | `psql` with CSV support and a database account |
 | [S3](#s3-and-compatible-storage) | AWS CLI v2 and credentials for the bucket |
 
+Click the chevron beside the active source to hide or show its tables, schemas, or folders. Collapsing the source keeps your current view open.
+
 ## Browse tables and run queries
 
 Click a SQLite or PostgreSQL table or view to open a read-only grid. To write SQL, right-click the database in Data and choose **Open Query Console**. The terminal icon in Data opens the active database’s console. Browsing tables on the same connection keeps your SQL draft and last results.
