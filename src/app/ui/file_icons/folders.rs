@@ -1,11 +1,10 @@
 use super::super::*;
 
-// Leave more clearance for full-color badges, especially square IDE marks.
+// Use the same open contour for named folders. Only the badge carries the accent.
 glyphs! {
     "folders/", 2;
     Plain, ICON, "M2 7.5q0-4 4-4h2.1c2.8 0 2.6 3 5.6 3H18q4 0 4 4V16q0 4-4 4H6q-4 0-4-4Z";
     Shell, ICON, "M7.5 20H6q-4 0-4-4V7.5q0-4 4-4h2.1c2.8 0 2.6 3 5.6 3H18q3.4 0 3.9 2.2";
-    MarkShell, ICON, "M5 20q-3 0-3-4V7q0-4 4-4h2.1c2.8 0 2.6 2 5.6 2H21";
     Agents, PYTHON, "M11 16q0-4.5 5.2-4.5t5.2 4.5q0 4-5.2 4L13 22v-2.6q-2-.9-2-3.4Zm3.2-.3v.6m4-.6v.6";
     Hidden, CONFIG_ICON, "M11 16.8h.8m4.1 0h.8m4.1 0h.8";
     Cache, CONFIG_ICON, "M11.5 15a5 5 0 1 1 .8 4.4m-.9-7.7V15h3.1M16.5 14.4v2.5l1.8 1.1";
@@ -142,14 +141,9 @@ pub(in crate::app::ui) fn folder_state(path: &Path, open: bool) -> Div {
             slot.child(icon("folder-open").size(px(16.)).text_color(tone(WARNING)))
         }
         Glyph::Plain => slot.child(glyph.layer(false)),
-        Glyph::Brand(mark) => slot.child(Glyph::MarkShell.layer(open)).child(
-            div()
-                .absolute()
-                .bottom_0()
-                .right_0()
-                .size(px(11.))
-                .child(mark.view(11.)),
-        ),
+        Glyph::Brand(mark) => slot
+            .child(Glyph::Shell.layer(open))
+            .child(div().absolute().bottom_0().right_0().child(mark.view(10.))),
         _ => slot
             .child(Glyph::Shell.layer(open))
             .child(div().absolute().inset_0().child(glyph.layer(false))),

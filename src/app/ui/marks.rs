@@ -1,13 +1,17 @@
-// One source per mark across the explorer, tabs, menus and session list.
-// Cache layered artwork as images. Tint single-ink masks with the theme.
+// Single-ink silhouettes shared by files, folder badges and session controls.
+// GPUI uses the SVG alpha channel. Theme colors belong to the palette.
 use super::*;
 
 macro_rules! marks {
-    ($($name:ident => $slug:literal;)*) => {
+    ($($name:ident => $slug:literal, $color:ident;)*) => {
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub(super) enum Mark { $($name,)* }
 
         impl Mark {
+            pub(super) fn ink(self) -> Rgba {
+                tone(match self { $(Self::$name => $color,)* })
+            }
+
             pub(super) fn path(self) -> &'static str {
                 match self { $(Self::$name => concat!("marks/", $slug, ".svg"),)* }
             }
@@ -28,117 +32,70 @@ macro_rules! marks {
 }
 
 marks! {
-    Git => "git";
-    GitHub => "github";
-    Claude => "claude";
-    Codex => "codex";
-    Apple => "apple";
-    Android => "android";
-    Cursor => "cursor";
-    VSCode => "vscode";
-    Yarn => "yarn";
-    Go => "go";
-    TypeScript => "typescript";
-    JavaScript => "javascript";
-    React => "react";
-    Astro => "astro";
-    Vue => "vue";
-    Svelte => "svelte";
-    Swift => "swift";
-    Rust => "rust";
-    Python => "python";
-    Java => "java";
-    Php => "php";
-    GraphQL => "graphql";
-    Css => "css";
-    Node => "node";
-    Zed => "zed";
-    Vite => "vite";
-    Sass => "sass";
-    Less => "less";
-    Next => "next";
-    Cloudflare => "cloudflare";
-    Vercel => "vercel";
-    Html => "html";
-    C => "c";
-    Cpp => "cpp";
-    CSharp => "csharp";
-    Kotlin => "kotlin";
-    Gradle => "gradle";
-    Scala => "scala";
-    GitLab => "gitlab";
-    Gitea => "gitea";
-    Pnpm => "pnpm";
-    Npm => "npm";
-    Turbo => "turbo";
-    Jupyter => "jupyter";
-    Ruby => "ruby";
-    Nuxt => "nuxt";
-    Cargo => "cargo";
-    ObjC => "objc";
-    ObjCpp => "objcpp";
-    Idea => "idea";
-    Fleet => "fleet";
-    Greptile => "greptile";
-    Impeccable => "impeccable";
-    Docker => "docker";
-    Husky => "husky";
-    AstroDark => "astro-dark";
-    TurboDark => "turbo-dark";
-    ViteDark => "vite-dark";
+    Git => "git", CORAL_ICON;
+    GitHub => "github", JSON;
+    Claude => "claude", MARKUP;
+    Codex => "codex", CSS;
+    Apple => "apple", DOC_ICON;
+    Android => "android", SHELL_ICON;
+    Cursor => "cursor", DOC_ICON;
+    VSCode => "vscode", TS;
+    Yarn => "yarn", GO_LANG;
+    Go => "go", GO_LANG;
+    TypeScript => "typescript", TS;
+    JavaScript => "javascript", JS;
+    React => "react", REACT;
+    Astro => "astro", DOC_ICON;
+    Vue => "vue", WEB;
+    Svelte => "svelte", MARKUP;
+    Swift => "swift", MARKUP;
+    Rust => "rust", RUST;
+    Python => "python", PYTHON;
+    Java => "java", MARKUP;
+    Php => "php", CSS;
+    GraphQL => "graphql", MEDIA_ICON;
+    Css => "css", CSS;
+    Node => "node", SHELL_ICON;
+    Zed => "zed", TS;
+    Vite => "vite", JSON;
+    Sass => "sass", MEDIA_ICON;
+    Less => "less", PYTHON;
+    Next => "next", DOC_ICON;
+    Cloudflare => "cloudflare", MARKUP;
+    Vercel => "vercel", DOC_ICON;
+    Html => "html", MARKUP;
+    C => "c", TS;
+    Cpp => "cpp", TS;
+    CSharp => "csharp", JSON;
+    Kotlin => "kotlin", JSON;
+    Gradle => "gradle", GO_LANG;
+    Scala => "scala", CORAL_ICON;
+    GitLab => "gitlab", CORAL_ICON;
+    Gitea => "gitea", SHELL_ICON;
+    Pnpm => "pnpm", JS;
+    Npm => "npm", CORAL_ICON;
+    Turbo => "turbo", MEDIA_ICON;
+    Jupyter => "jupyter", MARKUP;
+    Ruby => "ruby", CORAL_ICON;
+    Nuxt => "nuxt", WEB;
+    Cargo => "cargo", RUST;
+    ObjC => "objc", PYTHON;
+    ObjCpp => "objcpp", PYTHON;
+    Idea => "idea", MEDIA_ICON;
+    Fleet => "fleet", WEB;
+    Greptile => "greptile", WEB;
+    Impeccable => "impeccable", JS;
+    Docker => "docker", CSS;
+    Husky => "husky", PYTHON;
 }
 
 impl Mark {
-    fn variant(self, dark: bool) -> Self {
-        match (self, dark) {
-            (Self::Astro, true) => Self::AstroDark,
-            (Self::Turbo, true) => Self::TurboDark,
-            (Self::Vite, true) => Self::ViteDark,
-            _ => self,
-        }
-    }
-
-    // A small share of the brand color in the theme's normal icon ink.
-    pub(super) fn ink(self) -> Rgba {
-        let accent = match self {
-            Self::Claude => 0xeb865f,
-            Self::Codex => 0x8195ff,
-            Self::Git => 0xff6040,
-            Self::Gitea => 0x8fc365,
-            Self::Java => 0x77b6ed,
-            Self::Go => 0x31bde6,
-            Self::Gradle => 0x6bb7c8,
-            Self::GraphQL => 0xf459aa,
-            Self::Greptile => 0x30d594,
-            Self::Impeccable => 0xffba22,
-            Self::Node => 0x81c45c,
-            Self::React => 0x47c5ff,
-            Self::Rust => 0xdc865c,
-            Self::Sass => 0xe175aa,
-            Self::Zed => 0x548fff,
-            Self::Docker => 0x7080ff,
-            _ => return tone(ICON),
-        };
-        tone(ICON).blend(rgba((accent << 8) | 0x40))
-    }
-
-    pub(super) fn view(self, size: f32) -> AnyElement {
-        use Mark::*;
-        let dark = Hsla::from(tone(BG)).l < 0.5;
-        match self {
-            Apple | Claude | Codex | Cursor | Git | GitHub | Gitea | Java | Go | Gradle
-            | GraphQL | Greptile | Impeccable | Node | ObjC | ObjCpp | React | Rust | Sass
-            | Vercel | Zed | Docker => svg()
-                .path(self.path())
-                .text_color(self.ink())
-                .size(px(size))
-                .flex_none()
-                .into_any_element(),
-            _ => img(self.variant(dark).path())
-                .size(px(size))
-                .flex_none()
-                .into_any_element(),
-        }
+    pub(super) fn view(self, size: f32) -> Svg {
+        svg()
+            .path(self.path())
+            .text_color(self.ink())
+            .size(px(size))
+            .flex_none()
     }
 }
 
@@ -153,9 +110,15 @@ mod tests {
         for &mark in MARKS {
             let path = mark.path();
             let bytes = Assets.load(path).unwrap().unwrap();
+            let source = std::str::from_utf8(&bytes).unwrap();
+            assert!(source.contains("currentColor"), "{path} must use theme ink");
+            assert!(
+                !source.contains("Gradient") && !source.contains("url("),
+                "{path}"
+            );
             let tree = usvg::Tree::from_data(&bytes, &Default::default()).unwrap();
             assert_eq!(tree.size().width(), tree.size().height(), "{path}");
-            for size in [11, 16, 22, 32] {
+            for size in [10, 16, 20, 32] {
                 let mut pixels = tiny_skia::Pixmap::new(size, size).unwrap();
                 let scale = size as f32 / tree.size().width();
                 resvg::render(
@@ -163,15 +126,13 @@ mod tests {
                     tiny_skia::Transform::from_scale(scale, scale),
                     &mut pixels.as_mut(),
                 );
-                for pixel in pixels.pixels() {
-                    let [r, g, b] = [pixel.red(), pixel.green(), pixel.blue()];
-                    assert!(
-                        r.max(g).max(b) - r.min(g).min(b) <= 86,
-                        "oversaturated accent in {path}"
-                    );
-                }
+                // A background tile or opaque circle would overwhelm the symbol.
                 let ink: u32 = pixels.pixels().iter().map(|p| u32::from(p.alpha())).sum();
-                assert!(ink > 255 * size * size / 16, "{path} at {size}px");
+                let area = 255 * size * size;
+                assert!(
+                    (area / 20..area * 3 / 4).contains(&ink),
+                    "{path} at {size}px"
+                );
             }
         }
     }

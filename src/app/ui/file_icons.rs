@@ -1,5 +1,5 @@
 // Signal. Open contours and a round terminal on a 24-unit grid for 16pt slots.
-// Generic symbols follow the palette. Product marks use their own artwork.
+// The file and folder layers share the same single-ink rendering path.
 use super::*;
 
 macro_rules! glyphs {
@@ -12,13 +12,13 @@ macro_rules! glyphs {
                 Self::Brand(mark) => mark.path(),
                 $(Self::$name => concat!($prefix,stringify!($name),".svg"),)*
             }}
-            fn layer(self, open: bool) -> AnyElement {
+            fn layer(self, open: bool) -> Svg {
                 let color = match self {
                     Self::Brand(mark) => return mark.view(16.),
                     $(Self::$name => $color,)*
                 };
                 svg().path(self.asset()).size(px(16.))
-                    .text_color(tone(if open { WARNING } else { color })).into_any_element()
+                    .text_color(tone(if open { WARNING } else { color }))
             }
         }
         pub(in crate::app::ui) fn asset(path: &str) -> Option<&'static [u8]> {
@@ -39,7 +39,7 @@ macro_rules! glyphs {
 pub(super) mod folders;
 glyphs! {
     "file-types/", 1.9;
-    Xml, MARKUP, "M6.5 7.5 2 12l4.5 4.5m11-9L22 12l-4.5 4.5M14 4 10 20";
+    Xml, CONFIG_ICON, "M6 7l-4 5 4 5m12-10 4 5-4 5M10 8l4 8m0-8-4 8";
     Patch, RUST, "M3 7h8m-4-4v8m5 6h9M4 20 20 4";
     Json, JSON, "M8.6 3C2.5 3 9.4 12 3 12c6.4 0-.5 9 5.6 9M15.4 3c6.1 0-.8 9 5.6 9-6.4 0 .5 9-5.6 9", 12,12,2.1;
     Script, SHELL_ICON, "M4 5.4 11.3 12 4 18.6m9 0h7", 18.8,5.8,2.3;
