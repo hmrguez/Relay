@@ -3,6 +3,10 @@ mod branches;
 mod commits;
 mod details;
 
+fn filter_control(id: &'static str, action: A, cx: &Cx) -> Stateful<Div> {
+    click(id, action, cx).h(px(28.)).px(px(7.)).gap(px(5.))
+}
+
 fn branch_history(branch: &str) -> A {
     A::Git(GitAction::Filter(git::Filter {
         branch: branch.into(),
@@ -66,22 +70,26 @@ impl Ide {
                 )
             })
             .when(f != &Default::default(), |d| {
+                let lines = f.lines.map(|(a, b)| format!("{a}–{b}"));
+                let label = [
+                    f.branch.as_str(),
+                    &f.author,
+                    &f.since,
+                    f.file.as_deref().unwrap_or_default(),
+                    lines.as_deref().unwrap_or_default(),
+                ]
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ");
                 d.child(
-                    click(
+                    filter_control(
                         "reset-log",
                         A::Git(GitAction::Filter(Default::default())),
                         cx,
                     )
-                    .gap(px(5.))
                     .max_w(px(320.))
-                    .child(div().text_color(tone(MUTED)).truncate().child(format!(
-                        "{} {} {} {} {}",
-                        f.branch,
-                        f.author,
-                        f.since,
-                        f.file.as_deref().unwrap_or(""),
-                        f.lines.map(|(a, b)| format!("{a}–{b}")).unwrap_or_default()
-                    )))
+                    .child(dim(label))
                     .child(icon("close")),
                 )
             })

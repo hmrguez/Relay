@@ -89,13 +89,12 @@ impl Ide {
         let f = &g.filter;
         let mut tools = strip()
             .px(px(3.))
-            .gap(px(5.))
+            .gap(px(7.))
             .child(text_field(&g.search).w(px(185.)).min_w(px(90.)));
         for label in ["Branch", "User", "Date"] {
             tools = tools.child(
-                click(label, A::Pick(Picker::GitFilter(label)), cx)
+                filter_control(label, A::Pick(Picker::GitFilter(label)), cx)
                     .flex_none()
-                    .gap(px(3.))
                     .child(dim(label))
                     .child(down()),
             )
