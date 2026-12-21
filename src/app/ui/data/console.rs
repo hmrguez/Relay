@@ -128,21 +128,13 @@ impl Ide {
                 .border_color(tone(LINE))
                 .child(label)
         };
-        let cells = move |values: &[String], header: bool| {
-            visible
-                .clone()
-                .map(|i| {
-                    div()
-                        .when(header, |d| d.debug_selector(|| format!("column-{i}")))
-                        .w(px(edges[i + 1] - edges[i]))
-                        .flex_none()
-                        .truncate()
-                        .px(px(12.))
-                        .border_r_1()
-                        .border_color(tone(LINE))
-                        .child(values.get(i).cloned().unwrap_or_default())
-                })
-                .collect::<Vec<_>>()
+        let cell = move |i: usize| {
+            div()
+                .w(px(edges[i + 1] - edges[i]))
+                .flex_none()
+                .px(px(12.))
+                .border_r_1()
+                .border_color(tone(LINE))
         };
         let mut table = col()
             .id(("results", self.console.table_id as usize))
@@ -160,7 +152,12 @@ impl Ide {
                     .font_weight(FontWeight::MEDIUM)
                     .when(offset.is_some(), |d| d.child(number("#".into())))
                     .child(div().w(px(skip)).flex_none())
-                    .children(cells(&grid.columns, true)),
+                    .children(visible.clone().map(|i| {
+                        cell(i)
+                            .debug_selector(|| format!("column-{i}"))
+                            .truncate()
+                            .child(grid.columns[i].clone())
+                    })),
             );
         } else if grid.message.is_empty() {
             table = table.child(
@@ -205,12 +202,11 @@ impl Ide {
                 uniform_list(
                     "result-rows",
                     grid.rows.len(),
-                    cx.processor(move |v, r: std::ops::Range<usize>, _, cx| {
+                    cx.processor(move |v, r: std::ops::Range<usize>, w, cx| {
+                        let hover = w.use_state(cx, |_, _| cells::Hover::default());
                         r.map(|i| {
                             let values = &v.console.grid().rows[i];
-                            row()
-                                .id(("result", i))
-                                .debug_selector(|| format!("result-{i}"))
+                            cells::result_row(i, hover.clone(), cx)
                                 .h(px(prefs.result_height.into()))
                                 .when(prefs.striped_rows && i % 2 == 1, |d| d.bg(tone(RAISED)))
                                 .font_family(Theme::global(cx).mono_font_family.clone())
@@ -225,15 +221,10 @@ impl Ide {
                                     d.child(number((start + i + 1).to_string()))
                                 })
                                 .child(div().w(px(skip)).flex_none())
-                                .children(cells(values, false))
-                                .on_click(cx.listener(move |v, _, _, cx| {
-                                    if let Some(row) = v.console.grid().rows.get(i) {
-                                        cx.write_to_clipboard(ClipboardItem::new_string(
-                                            row.join("\t"),
-                                        ))
-                                    }
+                                .children(visible.clone().map(|j| {
+                                    let value = values.get(j).cloned().unwrap_or_default();
+                                    cells::result_cell(cell(j), (i, j), value, &hover, cx)
                                 }))
-                                .tooltip(|w, cx| Tooltip::new("Copy row").build(w, cx))
                         })
                         .collect::<Vec<_>>()
                     }),

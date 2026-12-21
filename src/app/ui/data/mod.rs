@@ -1,5 +1,6 @@
 use super::*;
 use sources::Kind;
+mod cells;
 mod console;
 mod form;
 mod objects;

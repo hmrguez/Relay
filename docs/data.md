@@ -20,6 +20,8 @@ Press **⌘F** in the grid or click **Filter rows** to search the whole table. C
 
 Use the arrows below the grid to move between pages or return to the first row. The page size menu offers 25, 50, 100 or 200 rows. Refresh reloads the current page. Rows can move between pages if the database changes.
 
+Pause over a cell in a table or query result and click the copy icon to copy its value, including text that doesn’t fit in the column. Click elsewhere in the row to copy the whole row as tab-separated text.
+
 ## SQLite
 
 Choose **Connect SQLite** to open a file, or create a new database from **+**. Try this query on any SQLite database to list its tables and views.
@@ -45,7 +47,7 @@ Each run starts a new `psql` process with a 30-second statement timeout. Use a d
 
 ## Query console results
 
-For both databases, the grid displays up to 500 rows and 2,048 characters per text cell. Clicking a row copies the displayed cells as tab-separated text. Use `LIMIT` in large queries, especially for PostgreSQL, where Relay receives the command output before limiting the display.
+For both databases, the grid displays up to 500 rows and 2,048 characters per text cell. Use `LIMIT` in large queries, especially for PostgreSQL, where Relay receives the command output before limiting the display.
 
 ## S3 and compatible storage
 
