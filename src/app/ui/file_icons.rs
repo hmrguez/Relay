@@ -55,13 +55,13 @@ glyphs! {
     Sql, SQLITE, "M3 6c0-4.6 16-4.6 16 0S3 10.6 3 6Zm0 0v11q0 3.2 6.2 3.4M3 12q1 2.6 6.2 2.9M14 12l4 4-4 4m5 0h3";
     Table, WEB, "M14 4H6Q3 4 3 7v10q0 3 3 3h12q3 0 3-3v-6M3 10h18M3 15h18M10 10v10", 19.7,4.5,2.45;
     Image, MEDIA_ICON, "M13.8 4H6Q2 4 2 8v8q0 4 4 4h12q4 0 4-4v-5M2 17l6-6 4.3 4.4 3.3-3.2 5.6 5.6", 19.3,5,2.7;
-    Vector, MEDIA_ICON, "M3 6h18M3 17Q4 6 12 6q8 0 9 11M2 17h3v3H2Zm17 0h3v3h-3Z", 12,6,3;
+    Vector, MEDIA_ICON, "M3 5h18M3 16C3 1 21 1 21 16M2 16.5h3.4V20H2Zm16.6 0H22V20h-3.4Z", 12,5,2.75;
     Video, MEDIA_ICON, "M13.7 4H6Q2 4 2 8v8q0 4 4 4h12q4 0 4-4v-5M9.6 8.4l5.8 3.7-5.8 3.7Z", 19.5,5,2.6;
     Audio, JSON, "M3 10v4m4-8v12m5-15v18m5-11v7m4-6v2", 18.7,4.7,2.15;
-    Font, DOC_ICON, "M4 8V4h11m-3 0v16m-4 0h8", 19.5,4.7,2.3;
+    Font, DOC_ICON, "M4 8V4h10.5M12 4v16m-4 0h8", 19.5,4.2,2.15;
     Archive, CONFIG_ICON, "M14 4H3v5h18M5 9v8q0 4 4 4h6q4 0 4-4V9m-9 5h4", 19.7,4,2.25;
     Test, SHELL_ICON, "M8 3h8M10 3v6L3.8 19q-1 2 2 2h12.4q3 0 2-2L14 9V3M7 14h10", 19.6,8.5,2;
-    Document, MUTED, "M12 3H8Q4.5 3 4.5 7v10q0 4 3.5 4h8q3.5 0 3.5-4v-6M9 12h5m-5 4h3", 18.2,5,2.7;
+    Document, MUTED, "M12 3H8Q4.5 3 4.5 7v10q0 4 3.5 4h8q3.5 0 3.5-4v-6M9 12h6m-6 4h3", 18.2,5,2.7;
 }
 fn classify(path: &Path) -> Glyph {
     use Glyph::*;
