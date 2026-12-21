@@ -36,6 +36,10 @@ impl Agent {
                 let mut args = vec!["--no-alt-screen".into()];
                 if resume {
                     args.extend(["resume".into(), id.to_owned()])
+                } else {
+                    // Bind the new terminal to its own index row, even when
+                    // several threads start in the same second.
+                    args.extend(["-c".into(), r#"tui.terminal_title=["thread-id"]"#.into()])
                 }
                 (path, args)
             }
@@ -118,10 +122,14 @@ fn claude_title(path: &Path) -> Option<String> {
 }
 pub fn sessions(root: &Path) -> Vec<Session> {
     let mut list = codex(root).unwrap_or_default();
-    let dir = home().join(".claude/projects").join(
-        root.to_string_lossy()
-            .replace(|c: char| !c.is_ascii_alphanumeric(), "-"),
-    );
+    let dir = std::env::var_os("CLAUDE_CONFIG_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join(".claude"))
+        .join("projects")
+        .join(
+            root.to_string_lossy()
+                .replace(|c: char| !c.is_ascii_alphanumeric(), "-"),
+        );
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
         let p = entry.path();
         if p.extension().is_none_or(|e| e != "jsonl") {

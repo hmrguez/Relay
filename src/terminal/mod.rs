@@ -1,7 +1,9 @@
+mod activity;
+pub use activity::{Activity, AgentEvent};
 mod process;
 mod render;
 use gpui::{prelude::*, *};
-use process::Process;
+use process::{Kind, Process};
 use std::{path::Path, sync::atomic::Ordering, time::Duration};
 const DEFAULT_CELL: f32 = 7.8;
 const LINE: f32 = 18.;
@@ -15,8 +17,22 @@ pub struct Terminal {
 }
 pub struct Exited;
 impl EventEmitter<Exited> for Terminal {}
+impl EventEmitter<AgentEvent> for Terminal {}
 
 impl Terminal {
+    pub fn spawn_agent(
+        root: &Path,
+        agent: crate::project::Agent,
+        id: &str,
+        resume: bool,
+        cx: &mut App,
+    ) -> anyhow::Result<Entity<Self>> {
+        let (program, args) = agent.command(id, resume);
+        Ok(Self::with_process(
+            Process::start(root, &program, &args, Kind::Agent(agent))?,
+            cx,
+        ))
+    }
     pub fn spawn(
         root: &Path,
         program: &str,
@@ -24,7 +40,7 @@ impl Terminal {
         cx: &mut App,
     ) -> anyhow::Result<Entity<Self>> {
         Ok(Self::with_process(
-            Process::start(root, program, args, false)?,
+            Process::start(root, program, args, Kind::Shell)?,
             cx,
         ))
     }
@@ -35,7 +51,7 @@ impl Terminal {
         cx: &mut App,
     ) -> anyhow::Result<Entity<Self>> {
         Ok(Self::with_process(
-            Process::start(root, program, args, true)?,
+            Process::start(root, program, args, Kind::Run)?,
             cx,
         ))
     }
@@ -47,11 +63,19 @@ impl Terminal {
                     if weak
                         .update(cx, |v, cx| {
                             let ended = v.ended();
+                            if ended || v.process.changed.swap(false, Ordering::AcqRel) {
+                                let mut parser = v.process.parser.lock().unwrap();
+                                let reports = &mut parser.callbacks_mut().reports;
+                                if let Some(prefix) = reports.thread.take() {
+                                    cx.emit(AgentEvent::Thread(prefix));
+                                }
+                                if let Some(status) = reports.status.take() {
+                                    cx.emit(AgentEvent::Status(status));
+                                }
+                                cx.notify()
+                            }
                             if ended {
                                 cx.emit(Exited);
-                            }
-                            if ended || v.process.changed.swap(false, Ordering::AcqRel) {
-                                cx.notify()
                             }
                             ended
                         })
@@ -70,6 +94,9 @@ impl Terminal {
                 selection: None,
             }
         })
+    }
+    pub fn at_bottom(&self) -> bool {
+        self.process.parser.lock().unwrap().screen().scrollback() == 0
     }
     pub fn ended(&self) -> bool {
         self.process.exit.get().is_some()

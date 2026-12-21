@@ -72,6 +72,7 @@ impl Ide {
                         v.diagnostics(cx);
                         if w.is_window_active() {
                             v.highlight_jsx(cx);
+                            v.mark_viewed(cx);
                         }
                         v.save_buffers(editor::SaveTrigger::Idle(Instant::now()), w, cx);
                         if let Some((message, started)) = &v.status_since

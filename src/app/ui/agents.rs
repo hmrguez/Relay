@@ -1,4 +1,6 @@
+mod indicator;
 use super::*;
+use indicator::Indicator;
 impl Ide {
     pub(in crate::app::ui) fn agent_panel(&self, cx: &Cx) -> Div {
         let top = strip()
@@ -78,6 +80,7 @@ impl Ide {
         };
         let selected = self.sessions.last_agent.as_ref() == Some(id);
         let live = chat.terminal.as_ref().is_some_and(|t| !t.read(cx).ended());
+        let state = Indicator::for_chat(chat, &self.settings, cx);
         let menu = A::Pick(Picker::Session(id.clone()));
         click(
             ("chat", i),
@@ -102,7 +105,8 @@ impl Ide {
             d.child(icon("star").size(px(12.)).text_color(tone(WARNING)))
         })
         .child(fitted(title.clone(), false))
-        .map(|d| self.full_label(d, title))
+        .children(state.view(cx))
+        .map(|d| self.full_label(d, format!("{title}  ·  {}", state.label())))
         .child(
             dim(utils::age(chat.info.time))
                 .text_size(px(12.))
@@ -125,9 +129,20 @@ impl Ide {
         )
     }
     pub(in crate::app::ui) fn session_page(&self, id: &str, cx: &Cx) -> Div {
+        let chat = self.sessions.chats.iter().find(|c| c.info.id == id);
+        let state = chat.map(|c| Indicator::for_chat(c, &self.settings, cx));
         let top = strip()
             .id(("session-strip", self.picker.mode.is_some() as usize))
-            .child(agent(self.settings.agent))
+            .child(agent(chat.map_or(self.settings.agent, |c| c.info.agent)))
+            .when_some(state, |d, state| {
+                d.when_some(state.view(cx), |d, marker| {
+                    d.child(
+                        marker
+                            .id("activity")
+                            .tooltip(move |w, cx| Tooltip::new(state.label()).build(w, cx)),
+                    )
+                })
+            })
             .child(fitted(self.title(id), false))
             .when(
                 self.sessions.split && matches!(self.page, Page::File(_)),
@@ -157,7 +172,7 @@ impl Ide {
                 A::Pick(Picker::Session(id.into())),
                 cx,
             ));
-        let term = self.terminal(id);
+        let term = chat.and_then(|c| c.terminal.as_ref());
         panel()
             .h_full()
             .child(top)

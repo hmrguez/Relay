@@ -37,17 +37,16 @@ impl IdeAction for SessionAction {
                 let time = utils::now();
                 ide.sessions.chats.insert(
                     0,
-                    Chat {
-                        info: project::Session {
+                    Chat::new(
+                        project::Session {
                             id: id.clone(),
                             title: format!("New {} Session", agent.label()),
                             agent,
                             time,
                             created: time,
                         },
-                        terminal: None,
-                        pending: true,
-                    },
+                        true,
+                    ),
                 );
                 ide.sessions.show_archived = false;
                 ide.session(id, w, cx)

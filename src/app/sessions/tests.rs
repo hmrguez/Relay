@@ -1,0 +1,98 @@
+use super::{Agent, Chat, Ide, Page, Panel, Preferences, Session, Terminal, project, terminal, ui};
+use gpui::{AppContext, TestAppContext};
+use terminal::{Activity::*, AgentEvent::Status};
+
+fn entry(id: &str) -> Session {
+    Session {
+        id: id.into(),
+        agent: Agent::Codex,
+        title: id.into(),
+        created: 3,
+        time: 3,
+    }
+}
+
+#[gpui::test]
+fn parallel_turns_track_their_own_terminal_and_seen_state(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_component::init(cx);
+        let mut prefs = Preferences::default();
+        prefs.reduce_motion = true;
+        cx.set_global(prefs);
+    });
+    let root = tempfile::tempdir().unwrap();
+    let mut entity = None;
+    let (_, cx) = cx.add_window_view(|w, cx| {
+        let ide = cx.new(|cx| {
+            let mut v = Ide::new(root.path().to_owned(), w, cx);
+            v.load_id += 1;
+            v.panel = Panel::Agents;
+            v.sessions.chats.push(Chat::new(entry("beta-1"), false));
+            for id in ["alpha", "beta"] {
+                let mut chat = Chat::new(entry(id), true);
+                chat.thread_prefix = Some(format!("{id}-"));
+                chat.terminal = Some(Terminal::spawn(root.path(), "/bin/cat", &[], cx).unwrap());
+                v.sessions.chats.push(chat);
+            }
+            v.sessions.last_agent = Some("alpha".into());
+            v.page = Page::Agent("alpha".into());
+            v.settings.pins.insert("beta".into());
+            v.settings.results.insert(
+                "beta".into(),
+                project::SessionResult {
+                    unread: true,
+                    failed: false,
+                },
+            );
+            let a = v.terminal("alpha").unwrap().clone();
+            let b = v.terminal("beta").unwrap().clone();
+            v.bind_threads(&[entry("beta-1"), entry("external"), entry("alpha-1")]);
+            assert_eq!(v.sessions.chats.len(), 2);
+            assert!(v.terminal("alpha-1") == Some(&a));
+            assert!(v.terminal("beta-1") == Some(&b));
+            assert!(v.settings.pins.contains("beta-1"));
+            assert!(v.settings.results["beta-1"].unread);
+            assert!(v.page == Page::Agent("alpha-1".into()));
+            v.agent_event(&a, &Status(Working), w, cx);
+            v.agent_event(&b, &Status(Working), w, cx);
+            assert!(v.settings.results.is_empty());
+            v.agent_event(&b, &Status(Blocked), w, cx);
+            assert!(v.settings.results.is_empty());
+            v.agent_event(&b, &Status(Done), w, cx);
+            v.agent_event(&b, &Status(Idle), w, cx);
+            v.mark_viewed(cx);
+            assert!(v.settings.results["beta-1"].unread);
+            v
+        });
+        entity = Some(ide.clone());
+        gpui_component::Root::new(ide, w, cx)
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("activity-Working").is_some());
+    assert!(cx.debug_bounds("activity-Finished · Unread").is_some());
+    let ide = entity.unwrap();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            v.settings = serde_json::from_slice(&serde_json::to_vec(&v.settings).unwrap()).unwrap();
+            v.page = Page::Review;
+            v.sessions.last_agent = Some("beta-1".into());
+            v.sessions.split = true;
+            v.zoom = Some(ui::layout::Area::Workspace);
+            v.mark_viewed(cx);
+            assert!(v.settings.results["beta-1"].unread);
+            v.zoom = None;
+            v.mark_viewed(cx);
+            assert!(!v.settings.results["beta-1"].unread);
+            let a = v.terminal("alpha-1").unwrap().clone();
+            v.agent_event(&a, &Status(Error), w, cx);
+            let result = v.settings.results["alpha-1"];
+            assert!(result.failed && result.unread);
+            v.agent_event(&a, &Status(Working), w, cx);
+            v.agent_event(&a, &Status(Idle), w, cx);
+            assert!(!v.settings.results.contains_key("alpha-1"));
+        })
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("activity-Finished").is_some());
+    assert!(cx.debug_bounds("activity-Working").is_none());
+}

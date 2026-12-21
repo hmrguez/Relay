@@ -19,16 +19,17 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
                 .map(|i| (format!("example-{i}.rs").into(), 1, false))
                 .collect();
             v.sessions.chats = (0..500)
-                .map(|i| crate::app::sessions::Chat {
-                    info: Session {
-                        id: i.to_string(),
-                        title: format!("Work {i}"),
-                        agent: Agent::Codex,
-                        time: 0,
-                        created: 0,
-                    },
-                    terminal: None,
-                    pending: false,
+                .map(|i| {
+                    crate::app::sessions::Chat::new(
+                        Session {
+                            id: i.to_string(),
+                            title: format!("Work {i}"),
+                            agent: Agent::Codex,
+                            time: 0,
+                            created: 0,
+                        },
+                        false,
+                    )
                 })
                 .collect();
             v.console.grid = database::Grid {

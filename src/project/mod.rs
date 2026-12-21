@@ -9,5 +9,5 @@ pub use agents::{Agent, Session, sessions};
 pub use files::{read, save, search};
 pub use preview::PreviewKind;
 pub use runs::{RunConfig, scripts};
-pub use settings::Settings;
+pub use settings::{SessionResult, Settings};
 pub use tree::{auto_reveal, excluded, index, tree};

@@ -1,4 +1,6 @@
+use super::activity::Reports;
 use crate::palette::{self, Token};
+use crate::project::Agent;
 use nix::{
     sys::signal::{Signal, killpg},
     unistd::Pid,
@@ -17,7 +19,15 @@ use std::{
     thread,
 };
 use vt100::{Parser, Screen};
-pub(super) struct Replies(mpsc::Sender<String>);
+pub(super) enum Kind {
+    Shell,
+    Run,
+    Agent(Agent),
+}
+pub(super) struct Replies {
+    input: mpsc::Sender<String>,
+    pub(super) reports: Reports,
+}
 impl vt100::Callbacks for Replies {
     fn unhandled_csi(
         &mut self,
@@ -42,9 +52,21 @@ impl vt100::Callbacks for Replies {
             (Some(b'?'), 'u', _) => "\x1b[?0u".into(),
             _ => return,
         };
-        let _ = self.0.send(response);
+        let _ = self.input.send(response);
+    }
+    fn set_window_title(&mut self, _: &mut Screen, title: &[u8]) {
+        self.reports.title(title);
     }
     fn unhandled_osc(&mut self, _: &mut Screen, p: &[&[u8]]) {
+        if let [b"7501", body] = p {
+            if *body == b"?" && self.reports.agent.is_some() {
+                // Claude Code enables status reports after feature detection.
+                let _ = self.input.send("\x1b]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\x07".into());
+            } else {
+                self.reports.update(body);
+            }
+            return;
+        }
         if p.get(1) == Some(&b"?".as_slice()) {
             let (code, key) = match p[0] {
                 b"11" => (11, Token::TERM_BG),
@@ -52,7 +74,7 @@ impl vt100::Callbacks for Replies {
                 _ => return,
             };
             let [_, r, g, b] = palette::value(key).to_be_bytes();
-            let _ = self.0.send(format!(
+            let _ = self.input.send(format!(
                 "\x1b]{code};rgb:{r:02x}{r:02x}/{g:02x}{g:02x}/{b:02x}{b:02x}\x1b\\"
             ));
         }
@@ -111,7 +133,7 @@ impl Process {
         root: &Path,
         program: &str,
         args: &[String],
-        run: bool,
+        kind: Kind,
     ) -> anyhow::Result<Self> {
         let pair = native_pty_system().openpty(PtySize {
             rows: 24,
@@ -131,7 +153,7 @@ impl Process {
         drop(pair.slave);
         // portable-pty calls setsid before exec. A run owns this process
         // group, including the shell and foreground package manager children.
-        let group = if run {
+        let group = if matches!(kind, Kind::Run) {
             let pid = child
                 .process_id()
                 .filter(|&p| p > 1)
@@ -146,7 +168,16 @@ impl Process {
             24,
             100,
             8000,
-            Replies(input.clone()),
+            Replies {
+                input: input.clone(),
+                reports: Reports {
+                    agent: match kind {
+                        Kind::Agent(agent) => Some(agent),
+                        _ => None,
+                    },
+                    ..Default::default()
+                },
+            },
         )));
         let changed = Arc::new(AtomicBool::new(true));
         let exit = Arc::new(OnceLock::new());

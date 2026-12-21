@@ -7,6 +7,7 @@ impl AssetSource for Assets {
             return Ok(Some(Cow::Borrowed(svg)));
         }
         let body = match path {
+            "icons/spinner.svg" => r#"<path stroke-width="3" d="M12 3a9 9 0 1 1-9 9"/>"#,
             "icons/play.svg" => {
                 r#"<path fill="black" d="M6 4.8Q6 3.2 7.5 4L20 11.2Q21.3 12 20 12.8L7.5 20Q6 20.8 6 19.2Z"/>"#
             }

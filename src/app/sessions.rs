@@ -1,3 +1,4 @@
+mod activity;
 use super::*;
 #[derive(Default)]
 pub(super) struct Sessions {
@@ -10,6 +11,19 @@ pub(super) struct Chat {
     pub(super) info: Session,
     pub(super) terminal: Option<Entity<Terminal>>,
     pub(super) pending: bool,
+    pub(super) activity: terminal::Activity,
+    pub(super) thread_prefix: Option<String>,
+}
+impl Chat {
+    pub(super) fn new(info: Session, pending: bool) -> Self {
+        Self {
+            info,
+            pending,
+            terminal: None,
+            activity: Default::default(),
+            thread_prefix: None,
+        }
+    }
 }
 impl Ide {
     pub(super) fn scan_chats(&mut self, cx: &mut Cx) {
@@ -24,58 +38,14 @@ impl Ide {
                 if id != v.load_id {
                     return;
                 }
+                v.bind_threads(&list);
                 for entry in list {
                     if let Some(chat) = v.sessions.chats.iter_mut().find(|c| c.info.id == entry.id)
                     {
                         chat.info = entry;
                         chat.pending = false;
-                    } else if entry.agent == Agent::Codex
-                        && let Some(chat) = v
-                            .sessions
-                            .chats
-                            .iter_mut()
-                            .filter(|c| {
-                                c.pending
-                                    && c.terminal.is_some()
-                                    && entry.created.saturating_sub(c.info.created) < 86400
-                                    && c.info.agent == Agent::Codex
-                                    && c.info.created <= entry.created
-                            })
-                            .max_by_key(|c| c.info.created)
-                    {
-                        let old = chat.info.id.clone();
-                        let new = entry.id.clone();
-                        if let Some(title) = v.settings.names.remove(&old) {
-                            v.settings.names.insert(new.clone(), title);
-                        }
-                        if v.settings.pins.remove(&old) {
-                            v.settings.pins.insert(new.clone());
-                        }
-                        if v.settings.archived.remove(&old) {
-                            v.settings.archived.insert(new.clone());
-                        }
-                        if v.sessions.last_agent.as_ref() == Some(&old) {
-                            v.sessions.last_agent = Some(new.clone())
-                        }
-                        for page in std::iter::once(&mut v.page).chain(
-                            v.history
-                                .iter_mut()
-                                .chain(v.forward.iter_mut())
-                                .map(|x| &mut x.0),
-                        ) {
-                            if *page == Page::Agent(old.clone()) {
-                                *page = Page::Agent(new.clone())
-                            }
-                        }
-                        chat.info = entry;
-                        chat.pending = false;
-                        v.persist()
                     } else {
-                        v.sessions.chats.push(Chat {
-                            info: entry,
-                            terminal: None,
-                            pending: false,
-                        })
+                        v.sessions.chats.push(Chat::new(entry, false))
                     }
                 }
                 v.sort_chats();
@@ -83,6 +53,72 @@ impl Ide {
             });
         })
         .detach();
+    }
+
+    fn bind_threads(&mut self, list: &[Session]) {
+        let mut changed = false;
+        let chats = &mut self.sessions.chats;
+        for i in (0..chats.len()).rev() {
+            let chat = &chats[i];
+            let Some(prefix) = chat.thread_prefix.as_deref() else {
+                continue;
+            };
+            let mut matching = list.iter().filter(|s| {
+                s.agent == Agent::Codex
+                    && s.created >= chat.info.created
+                    && s.id.starts_with(prefix)
+            });
+            let (Some(entry), None) = (matching.next(), matching.next()) else {
+                continue;
+            };
+            // The index can be scanned before the title arrives. Keep the
+            // live terminal and discard only a duplicate history-only row.
+            let duplicate = chats.iter().position(|c| c.info.id == entry.id);
+            if duplicate.is_some_and(|j| chats[j].terminal.is_some()) {
+                continue;
+            }
+            let chat = &mut chats[i];
+            let old = chat.info.id.clone();
+            let new = entry.id.clone();
+            if let Some(title) = self.settings.names.remove(&old) {
+                self.settings.names.insert(new.clone(), title);
+            }
+            if let Some(result) = self.settings.results.remove(&old) {
+                self.settings.results.insert(new.clone(), result);
+            }
+            if self.settings.pins.remove(&old) {
+                self.settings.pins.insert(new.clone());
+            }
+            if self.settings.archived.remove(&old) {
+                self.settings.archived.insert(new.clone());
+            }
+            if self.sessions.last_agent.as_ref() == Some(&old) {
+                self.sessions.last_agent = Some(new.clone())
+            }
+            for page in std::iter::once(&mut self.page).chain(
+                self.history
+                    .iter_mut()
+                    .chain(self.forward.iter_mut())
+                    .map(|x| &mut x.0),
+            ) {
+                if let Page::Agent(id) = page
+                    && *id == old
+                {
+                    *id = new.clone()
+                }
+            }
+
+            chat.info = entry.clone();
+            chat.pending = false;
+            chat.thread_prefix = None;
+            if let Some(j) = duplicate {
+                chats.swap_remove(j);
+            }
+            changed = true;
+        }
+        if changed {
+            self.persist();
+        }
     }
     pub(super) fn sort_chats(&mut self) {
         self.sessions.chats.sort_by_key(|c| {
@@ -125,12 +161,18 @@ impl Ide {
             return;
         };
         if chat.terminal.as_ref().is_none_or(|t| t.read(cx).ended()) {
-            let (program, args) = chat.info.agent.command(&id, !chat.pending);
             if chat.pending {
                 chat.info.created = utils::now();
             }
-            match Terminal::spawn(&self.root, &program, &args, cx) {
-                Ok(term) => chat.terminal = Some(term),
+            match Terminal::spawn_agent(&self.root, chat.info.agent, &id, !chat.pending, cx) {
+                Ok(term) => {
+                    cx.subscribe_in(&term, w, Self::agent_event).detach();
+                    cx.subscribe(&term, |_, _, _: &terminal::Exited, cx| cx.notify())
+                        .detach();
+                    chat.activity = Default::default();
+                    chat.thread_prefix = None;
+                    chat.terminal = Some(term);
+                }
                 Err(e) => {
                     self.status = format!("{} · {e}", chat.info.agent.label());
                     return;
@@ -151,3 +193,6 @@ impl Ide {
         self.persist()
     }
 }
+
+#[cfg(test)]
+mod tests;

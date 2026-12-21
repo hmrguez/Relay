@@ -7,6 +7,12 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionResult {
+    pub unread: bool,
+    pub failed: bool,
+}
+
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -15,6 +21,7 @@ pub struct Settings {
     pub names: HashMap<String, String>,
     pub pins: HashSet<String>,
     pub archived: HashSet<String>,
+    pub results: HashMap<String, SessionResult>,
     pub agent: Agent,
     pub recent: Vec<PathBuf>,
     pub databases: Vec<PathBuf>,

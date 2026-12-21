@@ -46,11 +46,26 @@ RELAY_CODEX="$(command -v codex)" dist/Relay.app/Contents/MacOS/Relay "/path/to/
 
 Sessions keep running as you navigate. They share the same files, branch, and Git index. To work on independent changes, use separate checkouts or worktrees. Switching projects or quitting Relay ends the running terminals.
 
+## Follow a turn
+
+The Sessions list and session header show the latest status reported by Codex or Claude Code. Hover over the row for the status in words.
+
+| Indicator | Meaning |
+| --- | --- |
+| Spinning arc | The agent is working, including thinking and using tools. Reduce Motion keeps the arc still. |
+| Amber dot | The agent is waiting for input. |
+| Green dot | The agent finished its turn. |
+| Red dot | The agent reported an error. |
+
+A solid green or red dot means the result is unread. A ring means you’ve seen it. Relay marks a result seen when the latest output is visible in the active window, including in a split pane. A dot on the Sessions toolbar button tells you there are unread results. Relay saves the last result and its read state per project.
+
+Live status requires a CLI that sends [program status reports](https://www.superlogical.com/rex/docs/build/program-status) to a terminal opened in Relay. Sessions running elsewhere and older CLIs may have no indicator. Relay only records an explicit finish or error. Stopping a session or reaching an idle prompt alone does not count as finishing.
+
 ## Find an earlier conversation
 
 Right-click a session to rename, pin, archive, or stop it. A green icon indicates a running process. Use **Archived** to find conversations you archived in Relay.
 
-Relay reads the current folder's entries from the Codex thread index and Claude Code project logs. It resumes recorded sessions through the corresponding CLI. Empty sessions may disappear. The Codex index format can change between CLI versions. Starting several Codex sessions in the same folder at once can make it hard to match them to the right thread.
+Relay reads the current folder's entries from the Codex thread index and Claude Code project logs. It resumes recorded sessions through the corresponding CLI. Empty sessions may disappear. The Codex index format can change between CLI versions. For new Codex sessions, Relay requests the thread ID in the terminal title and matches it to a unique index entry. If the CLI omits the ID or the match is ambiguous, the live session and its history may appear separately.
 
 Relay stores preferences, recent paths, layout, connection details, and session labels under `~/Library/Application Support/Relay`. Renaming or archiving a session in Relay leaves the provider's records intact.
 

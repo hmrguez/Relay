@@ -1,4 +1,4 @@
-use super::{Path, Process, thread};
+use super::{Kind, Path, Process, thread};
 use std::time::Duration;
 #[test]
 fn shrinking_keeps_prompt_and_scrollback() {
@@ -12,7 +12,7 @@ fn shrinking_keeps_prompt_and_scrollback() {
 }
 #[test]
 fn interactive_shell() {
-    let proc = Process::start(Path::new("/private/tmp"), "/bin/sh", &[], false).unwrap();
+    let proc = Process::start(Path::new("/private/tmp"), "/bin/sh", &[], Kind::Shell).unwrap();
     proc.resize(15, 77);
     proc.input
         .send("printf 'relay-%s' 123; stty size; pwd; exit\r".into())
@@ -46,7 +46,7 @@ fn command_preserves_output_and_exit_status() {
         Path::new("/private/tmp"),
         "/bin/sh",
         &["-c".into(), "pwd; echo tested; exit 17".into()],
-        true,
+        Kind::Run,
     )
     .unwrap();
     wait_for(|| proc.exit.get().is_some());
@@ -64,7 +64,7 @@ fn stopping_a_run_terminates_its_children_and_keeps_the_output() {
         Path::new("/private/tmp"),
         "/bin/sh",
         &["-c".into(), "sleep 15 & echo started; wait".into()],
-        true,
+        Kind::Run,
     )
     .unwrap();
     wait_for(|| {
@@ -87,4 +87,67 @@ fn stopping_a_run_terminates_its_children_and_keeps_the_output() {
     );
     assert!(proc.stopping);
     proc.stop(false).unwrap();
+}
+
+fn agent_parser(
+    agent: super::Agent,
+) -> (
+    vt100::Parser<super::Replies>,
+    std::sync::mpsc::Receiver<String>,
+) {
+    let (input, rx) = std::sync::mpsc::channel();
+    let replies = super::Replies {
+        input,
+        reports: super::Reports {
+            agent: Some(agent),
+            ..Default::default()
+        },
+    };
+    (vt100::Parser::new_with_callbacks(8, 60, 0, replies), rx)
+}
+
+#[test]
+fn claude_negotiates_status_and_reports_one_turn() {
+    use crate::terminal::Activity::*;
+    let (mut parser, rx) = agent_parser(super::Agent::Claude);
+    parser.process(b"\x1b]7501;?\x07");
+    assert_eq!(
+        rx.try_recv().unwrap(),
+        "\x1b]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\x07"
+    );
+    for (state, expected) in [
+        ("idle", Idle),
+        ("working", Working),
+        ("blocked", Blocked),
+        ("working", Working),
+        ("done", Done),
+        ("error", Error),
+    ] {
+        parser.process(format!("\x1b]7501;state={state}:app=claude-code\x07").as_bytes());
+        assert_eq!(parser.callbacks_mut().reports.status.take(), Some(expected));
+    }
+    assert!(parser.screen().contents().is_empty());
+    assert!(rx.try_recv().is_err());
+}
+
+#[test]
+fn codex_status_survives_fragmented_output_and_ignores_nested_tasks() {
+    use crate::terminal::Activity::*;
+    let (mut parser, _) = agent_parser(super::Agent::Codex);
+    parser.process(b"\x1b]0;01a297ec-d18a-7102-b2db-84f96...\x07\x1b]7501;state=wor");
+    assert_eq!(
+        parser.callbacks().reports.thread.as_deref(),
+        Some("01a297ec-d18a-7102-b2db-84f96")
+    );
+    assert_eq!(parser.callbacks().reports.status, None);
+    parser.process(b"king:app=codex\x1b\\");
+    parser.process(b"\x1b]7501;state=done:app=codex:id=test\x07");
+    parser.process(b"\x1b]7501;state=error:app=claude-code\x07");
+    parser.process(b"\x1b]7501;state=unexpected:app=codex\x07");
+    parser.process(b"Finished. Working. Thinking.\r\n");
+    assert_eq!(parser.callbacks_mut().reports.status.take(), Some(Working));
+    parser.process(b"\x1b]7501;state=done:app=codex\x1b\\\x1b]7501;state=idle:app=codex\x1b\\");
+    assert_eq!(parser.callbacks_mut().reports.status.take(), Some(Done));
+    parser.process(b"\x1b]7501;app=codex:state=clear\x07");
+    assert_eq!(parser.callbacks().reports.status, Some(Unknown));
 }

@@ -33,7 +33,7 @@ use palette::{Token, Token::*, tone};
 pub(super) use version::branches;
 use widgets::*;
 impl Ide {
-    fn overlay_active(&self) -> bool {
+    pub(super) fn overlay_active(&self) -> bool {
         self.dialog.is_some()
             || self.options.open
             || self.data.form.is_some()
