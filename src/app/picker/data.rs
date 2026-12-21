@@ -3,6 +3,20 @@ impl Ide {
     pub(super) fn data_choices(&self, mode: &Picker) -> Vec<Choice> {
         use IdeCommand::*;
         match mode {
+            Picker::PageSize => [25, 50, 100, 200]
+                .into_iter()
+                .map(|limit| {
+                    choice(
+                        &format!("{limit} rows"),
+                        if self.console.page_size == limit {
+                            "Current"
+                        } else {
+                            ""
+                        },
+                        Sql(DatabaseAction::PageSize(limit)),
+                    )
+                })
+                .collect(),
             Picker::Database(target) => {
                 let mut items = vec![choice(
                     "Open Query Console",

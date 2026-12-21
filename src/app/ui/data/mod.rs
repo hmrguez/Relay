@@ -4,6 +4,7 @@ mod console;
 mod form;
 mod objects;
 mod schema;
+mod table;
 #[cfg(test)]
 mod tests;
 
@@ -174,7 +175,7 @@ impl Ide {
                             A::Sql(DatabaseAction::Preview(Relation {
                                 name: t.clone(),
                                 schema: None,
-                                columns: false,
+                                kind: RelationKind::Table,
                             })),
                             cx,
                         )

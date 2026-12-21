@@ -31,6 +31,7 @@ impl AssetSource for Assets {
             "icons/refresh.svg" => {
                 r#"<path d="M2 12a9 9 0 0 1 16-6l2 3m0-6v6h-6m8 3a9 9 0 0 1-16 6l-2-3m0 6v-6h6"/>"#
             }
+            "icons/first-page.svg" => r#"<path d="M5 5v14M18 5l-7 7 7 7"/>"#,
             "icons/history.svg" => r#"<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>"#,
             "icons/tag.svg" => {
                 r#"<path d="M2 13 13 2h9v9L11 22z"/><circle cx="17" cy="7" r="1.5"/>"#

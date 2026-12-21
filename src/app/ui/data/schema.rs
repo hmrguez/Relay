@@ -35,7 +35,13 @@ impl Ide {
                 A::Sql(DatabaseAction::Preview(Relation {
                     schema: Some(schema.clone()),
                     name: t[1].clone(),
-                    columns,
+                    kind: if columns {
+                        RelationKind::Columns
+                    } else if t[2] == "BASE TABLE" {
+                        RelationKind::Table
+                    } else {
+                        RelationKind::View
+                    },
                 }))
             };
             list = list.child(

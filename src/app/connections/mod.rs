@@ -7,13 +7,8 @@ pub enum DatabaseTarget {
     Sqlite(PathBuf),
     Postgres(usize),
 }
-#[derive(Clone, PartialEq)]
-pub struct Relation {
-    pub schema: Option<String>,
-    pub name: String,
-    pub columns: bool,
-}
-
+mod table;
+pub(super) use table::Table;
 mod connect;
 mod transfer;
 use sources::{Kind, Listing, Source};

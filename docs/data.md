@@ -14,6 +14,8 @@ Press **⌘8** to open Data, then click **+** or press **⌃Return** to add a so
 
 Click a SQLite or PostgreSQL table or view to open a read-only grid. To write SQL, right-click the database in Data and choose **Open Query Console**. The terminal icon in Data opens the active database’s console. Browsing tables on the same connection keeps your SQL draft and last results.
 
+Use the arrows below the grid to move between pages or return to the first row. The page size menu offers 25, 50, 100 or 200 rows. Refresh reloads the current page. Rows can move between pages if the database changes.
+
 ## SQLite
 
 Choose **Connect SQLite** to open a file, or create a new database from **+**. Try this query on any SQLite database to list its tables and views.

@@ -18,7 +18,8 @@ use crate::{database, git, language, palette, project, sources, terminal, utils}
 use actions::{
     DatabaseAction, EditorAction, ExplorerAction, IdeAction, IdeCommand, SessionAction, ShellAction,
 };
-use connections::{DataView, DatabaseTarget, Relation, SourceAction};
+use connections::{DataView, DatabaseTarget, SourceAction, Table};
+use database::{Relation, RelationKind};
 use editor::code_input;
 use gpui::{prelude::*, *};
 use gpui_component::{

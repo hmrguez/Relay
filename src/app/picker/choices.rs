@@ -207,7 +207,7 @@ impl Ide {
                     Editor(EditorAction::Reload(p.clone())),
                 ),
             ],
-            Picker::Database(_) | Picker::Sources => self.data_choices(mode),
+            Picker::PageSize | Picker::Database(_) | Picker::Sources => self.data_choices(mode),
             Picker::GitRevision(_) | Picker::Messages | Picker::GitFilter(_) => {
                 self.git_choices(mode)
             }

@@ -15,7 +15,11 @@ fn table_and_query_console_are_independent(cx: &mut TestAppContext) {
     database::create(&other).unwrap();
     rusqlite::Connection::open(&path)
         .unwrap()
-        .execute_batch("CREATE TABLE fruit(name TEXT); INSERT INTO fruit VALUES ('lime');")
+        .execute_batch(
+            "CREATE TABLE fruit(name TEXT); INSERT INTO fruit VALUES ('lime');
+            WITH RECURSIVE n(i) AS (SELECT 2 UNION ALL SELECT i+1 FROM n WHERE i<101)
+            INSERT INTO fruit SELECT 'fruit ' || i FROM n;",
+        )
         .unwrap();
     let mut entity = None;
     let (_, cx) = cx.add_window_view(|w, cx| {
@@ -50,6 +54,25 @@ fn table_and_query_console_are_independent(cx: &mut TestAppContext) {
         assert_eq!(v.console.grid().rows[0][0], "lime");
         assert_eq!(v.console.query_id, before);
     });
+    let next = cx.debug_bounds("Next Page").unwrap().center();
+    cx.simulate_click(next, Modifiers::default());
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let v = ide.read(cx);
+        assert_eq!(v.console.grid().rows, [["fruit 101"]]);
+    });
+    cx.simulate_click(next, Modifiers::default());
+    cx.run_until_parked();
+    cx.update(|_, cx| assert_eq!(ide.read(cx).console.grid().rows, [["fruit 101"]]));
+    let prev = cx.debug_bounds("Previous Page").unwrap().center();
+    cx.simulate_click(prev, Modifiers::default());
+    cx.run_until_parked();
+    cx.update(|_, cx| assert_eq!(ide.read(cx).console.grid().rows[0][0], "lime"));
+    let size_button = cx.debug_bounds("page-size").unwrap().center();
+    cx.simulate_click(size_button, Modifiers::default());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.update(|_, cx| assert_eq!(ide.read(cx).console.grid().rows.len(), 25));
     for (i, db) in [path, other].into_iter().enumerate() {
         let pos = cx
             .debug_bounds(["database-0", "database-1"][i])

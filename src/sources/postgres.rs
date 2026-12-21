@@ -103,6 +103,29 @@ mod tests {
         assert!(s.sql("create table sample(id int)", false).is_err());
         s.sql("create table sample(id int)", true)?;
         assert!(s.sql(SCHEMA, false)?.rows.iter().any(|r| r[1] == "sample"));
+        use crate::database::{PageRequest, Relation, RelationKind};
+        s.sql("insert into sample select generate_series(1, 202)", true)?;
+        let mut page = PageRequest {
+            relation: Relation {
+                name: "sample".into(),
+                schema: Some("public".into()),
+                kind: RelationKind::Table,
+            },
+            limit: 100,
+            offset: 100,
+        };
+        let rows = page.postgres(&s)?.rows;
+        assert_eq!(rows.len(), 101);
+        assert_eq!(rows[0][0], "101");
+        page.offset = 200;
+        assert_eq!(page.postgres(&s)?.rows.len(), 2);
+        page.relation.kind = RelationKind::Columns;
+        page.offset = 0;
+        assert_eq!(page.postgres(&s)?.rows[0][0], "id");
+        s.sql("create view sample_view as select * from sample", true)?;
+        page.relation.name = "sample_view".into();
+        page.relation.kind = RelationKind::View;
+        assert_eq!(page.postgres(&s)?.rows.len(), 101);
         let grid = s.sql("select 'a,b' as value, 2", false)?;
         assert_eq!(grid.rows[0][0], "a,b");
         Ok(())

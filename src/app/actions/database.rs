@@ -1,5 +1,5 @@
 use super::{Cx, Ide, IdeAction};
-use crate::app::{DatabaseTarget, Page, Relation};
+use crate::app::{DataView, DatabaseTarget, Page, Relation};
 use gpui::Window;
 use std::path::PathBuf;
 
@@ -12,6 +12,9 @@ pub enum DatabaseAction {
     Open(PathBuf),
     Preview(Relation),
     OpenConsole(DatabaseTarget),
+    PageOffset(usize),
+    PageSize(usize),
+    RefreshTable,
     Query,
     ToggleWrites,
 }
@@ -72,6 +75,23 @@ impl IdeAction for DatabaseAction {
                 ide.focus_page(w, cx)
             }
             OpenConsole(target) => ide.open_console(target, w, cx),
+            PageOffset(offset) => {
+                if let DataView::Table(t) = &mut ide.console.view
+                    && !t.loading
+                {
+                    t.request.offset = offset;
+                    ide.load_page(cx)
+                }
+            }
+            PageSize(limit) => {
+                if let DataView::Table(t) = &mut ide.console.view {
+                    ide.console.page_size = limit;
+                    t.request.limit = limit;
+                    t.request.offset = 0;
+                    ide.load_page(cx)
+                }
+            }
+            RefreshTable => ide.load_page(cx),
             Query => ide.query(cx),
             ToggleWrites => ide.console.writes = !ide.console.writes,
         }

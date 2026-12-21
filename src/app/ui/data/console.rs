@@ -38,38 +38,7 @@ impl Ide {
                         .mt(px(6.)),
                     );
             }
-            DataView::Table(t, grid) => {
-                let location = t
-                    .schema
-                    .as_ref()
-                    .map_or(source.clone(), |schema| format!("{source}  /  {schema}"));
-                return panel()
-                    .flex_1()
-                    .child(
-                        strip()
-                            .child(icon("frame").text_color(tone(LINK)))
-                            .child(dim(location).max_w(relative(0.35)))
-                            .child(icon("chevron-right").size(px(12.)))
-                            .child(
-                                div()
-                                    .truncate()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(t.name.clone()),
-                            )
-                            .when(t.columns, |d| d.child(dim("Columns")))
-                            .child(spacer())
-                            .when(!grid.columns.is_empty(), |d| {
-                                d.child(dim(grid.message.clone()))
-                            })
-                            .child(tool(
-                                "refresh",
-                                "Refresh Table",
-                                A::Sql(DatabaseAction::Preview(t.clone())),
-                                cx,
-                            )),
-                    )
-                    .child(self.results(cx));
-            }
+            DataView::Table(table) => return self.table_view(table, source, cx),
             DataView::Console => {}
         }
         panel()
@@ -126,7 +95,7 @@ impl Ide {
             .child(self.results(cx))
     }
 
-    fn results(&self, cx: &Cx) -> Stateful<Div> {
+    pub(super) fn results(&self, cx: &Cx) -> Stateful<Div> {
         let grid = self.console.grid();
         let widths: Vec<f32> = grid
             .columns
@@ -144,7 +113,26 @@ impl Ide {
                 (longest.max(name.chars().count()) as f32 * 7.8 + 28.).clamp(54., 320.)
             })
             .collect();
-        let width = widths.iter().sum::<f32>();
+        let offset = match &self.console.view {
+            DataView::Table(t) if !widths.is_empty() => Some(t.request.offset),
+            _ => None,
+        };
+        let gutter = offset.map_or(0., |start| {
+            ((start + grid.rows.len()).to_string().len() as f32 * 8. + 20.).max(42.)
+        });
+        let width = widths.iter().sum::<f32>() + gutter;
+        let number = move |label: String| {
+            div()
+                .w(px(gutter))
+                .flex_none()
+                .text_right()
+                .pr(px(10.))
+                .text_size(px(11.))
+                .text_color(tone(MUTED))
+                .border_r_1()
+                .border_color(tone(LINE))
+                .child(label)
+        };
         let cell = move |(i, text): (usize, String)| {
             div()
                 .w(px(widths.get(i).copied().unwrap_or(100.)))
@@ -156,7 +144,7 @@ impl Ide {
                 .child(text)
         };
         let mut table = col()
-            .id("results")
+            .id(("results", self.console.table_id as usize))
             .flex_1()
             .overflow_x_scroll()
             .when(width == 0., |d| d.overflow_y_scroll());
@@ -169,6 +157,7 @@ impl Ide {
                     .bg(tone(RAISED))
                     .flex_none()
                     .font_weight(FontWeight::MEDIUM)
+                    .when(offset.is_some(), |d| d.child(number("#".into())))
                     .children(grid.columns.iter().cloned().enumerate().map(&cell)),
             );
         } else if grid.message.is_empty() {
@@ -197,6 +186,9 @@ impl Ide {
                     .child(grid.message.clone()),
             );
         }
+        if width > 0. && grid.rows.is_empty() {
+            return table.child(dim("No rows").p(px(12.)));
+        }
         if width > 0. {
             table = table.child(
                 uniform_list(
@@ -217,6 +209,9 @@ impl Ide {
                                 .border_b_1()
                                 .border_color(tone(LINE))
                                 .hover(|d| d.bg(tone(HOVER)))
+                                .when_some(offset, |d, start| {
+                                    d.child(number((start + i + 1).to_string()))
+                                })
                                 .children(values.iter().cloned().enumerate().map(&cell))
                                 .on_click(cx.listener(move |v, _, _, cx| {
                                     if let Some(row) = v.console.grid().rows.get(i) {

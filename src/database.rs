@@ -1,4 +1,6 @@
+mod browse;
 use anyhow::{Result, bail};
+pub use browse::{PageRequest, Relation, RelationKind};
 use rusqlite::{Connection, OpenFlags, types::ValueRef};
 use std::path::Path;
 #[derive(Default)]
@@ -21,9 +23,6 @@ pub fn tables(path: &Path) -> Result<Vec<String>> {
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?)
 }
-pub fn preview(table: &str) -> String {
-    format!("SELECT * FROM \"{}\" LIMIT 200", table.replace('"', "\"\""))
-}
 pub fn query(path: &Path, sql: &str, write: bool) -> Result<Grid> {
     let flags = if write {
         OpenFlags::SQLITE_OPEN_READ_WRITE
@@ -35,6 +34,9 @@ pub fn query(path: &Path, sql: &str, write: bool) -> Result<Grid> {
     if !write {
         conn.pragma_update(None, "query_only", true)?
     }
+    read_grid(&conn, sql, write)
+}
+fn read_grid(conn: &Connection, sql: &str, write: bool) -> Result<Grid> {
     let mut stmt = conn.prepare(sql)?;
     if !write && !stmt.readonly() {
         bail!("Enable writes to modify this database")
@@ -103,14 +105,14 @@ mod tests {
         assert!(query(&p, insert, false).is_err());
         assert_eq!(query(&p, insert, true).unwrap().message, "1 row affected");
         assert_eq!(
-            query(&p, &preview("fruit"), false).unwrap().message,
+            query(&p, "SELECT * FROM fruit", false).unwrap().message,
             "1 row"
         );
         assert_eq!(row_count(0, false), "0 rows");
         assert_eq!(row_count(500, false), "500 rows (limit)");
         assert_eq!(row_count(500, true), "500 rows affected");
         assert_eq!(
-            query(&p, &preview("fruit"), false).unwrap().rows[0][0],
+            query(&p, "SELECT * FROM fruit", false).unwrap().rows[0][0],
             "lime"
         );
         std::fs::remove_file(p).unwrap();
