@@ -114,6 +114,12 @@ impl Ide {
                 .run_tab(&id)
                 .is_some_and(|j| !self.shells.tabs[j].term.read(cx).ended());
             let script = id.starts_with("script:");
+            let key = self.run_shortcut_hint(&id, cx);
+            let tip = if active {
+                "Show output"
+            } else {
+                "Run   ⌘↵"
+            };
             let edit = if script {
                 "Customize as a saved configuration"
             } else {
@@ -143,6 +149,18 @@ impl Ide {
                         d.child(dim("Running").text_color(tone(SUCCESS)).text_size(px(12.)))
                     })
                     .child(
+                        list_item(("run-key", i), A::Run(Run::Shortcut(id.clone())), cx)
+                            .debug_selector(move || format!("run-key-{i}"))
+                            .h(px(26.))
+                            .min_w(px(26.))
+                            .justify_center()
+                            .map(|d| match key {
+                                Some(key) => d.child(keycap(key)),
+                                None => d.child(icon("keyboard")),
+                            })
+                            .tooltip(|w, cx| Tooltip::new("Assign shortcut").build(w, cx)),
+                    )
+                    .child(
                         list_item(("edit-run", i), A::Run(Run::Edit(id.clone())), cx)
                             .size(px(26.))
                             .justify_center()
@@ -157,19 +175,12 @@ impl Ide {
                                 icon(if active { "square-terminal" } else { "play" })
                                     .text_color(tone(SUCCESS)),
                             )
-                            .tooltip(move |w, cx| {
-                                Tooltip::new(if active {
-                                    "Show output"
-                                } else {
-                                    "Run   ⌘↵"
-                                })
-                                .build(w, cx)
-                            }),
+                            .tooltip(move |w, cx| Tooltip::new(tip).build(w, cx)),
                     ),
             );
         }
         let menu = panel()
-            .w(px(362.))
+            .w(px(418.))
             .bg(tone(MENU))
             .border_color(tone(EDGE))
             .shadow_lg()

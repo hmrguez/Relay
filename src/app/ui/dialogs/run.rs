@@ -33,6 +33,7 @@ impl Ide {
             return;
         }
         self.settings.runs.retain(|c| c.id != id);
+        self.settings.run_keys.remove(&id);
         if self.settings.selected_run.as_ref() == Some(&id) {
             self.settings.selected_run = None;
         }

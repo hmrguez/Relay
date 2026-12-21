@@ -11,6 +11,7 @@ pub enum RunAction {
     EditSelected,
     Select(String),
     Edit(String),
+    Shortcut(String),
     Launch(String),
     StopTab(usize),
 }
@@ -21,6 +22,7 @@ impl IdeAction for RunAction {
         match self {
             New => ide.edit_run(None, w, cx),
             Edit(id) => ide.edit_run(Some(&id), w, cx),
+            Shortcut(id) => ide.record_run_key(&id, w, cx),
             EditSelected => {
                 let id = ide.settings.selected_run.clone();
                 ide.edit_run(id.as_deref(), w, cx);

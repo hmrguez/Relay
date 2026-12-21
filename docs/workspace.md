@@ -19,9 +19,11 @@ Open the **Run** dropdown in the toolbar or press **⌥⌘R**. Search by name or
 - **Package scripts** come from the project root’s `package.json`. Relay checks `packageManager`, then lockfiles, and defaults to npm. Use the copy icon to customize a script without changing the manifest.
 - **New configuration** saves a name and a shell command, such as `PORT=4000 npm run dev`. The working directory defaults to the project root and accepts relative or absolute paths. Choose **Save** or **Save & Run**. Use the pencil to edit or delete a saved configuration.
 
-Relay stores commands and the last selection locally per project. Keep secrets out of saved commands. Opening a project never starts a configuration.
+To **assign a shortcut**, click the keyboard icon beside a configuration or package script, press a combination such as **⌃⌘R**, then choose **Save changes**. The shortcut appears in the dropdown. Click it to record a replacement, or press Delete while recording to clear it. Escape cancels recording.
 
-Press **⌘R** to run the selection. Relay saves your edits first. Each configuration gets its own terminal tab, so a server can keep running while you test. Running an active configuration shows its output. Running it after it exits reuses the same tab.
+Relay stores commands, run shortcuts, and the last selection locally per project. Keep secrets out of saved commands. Opening a project never starts a configuration.
+
+Press **⌘R** to run the selection, or use a configuration’s shortcut to select and run it directly. Relay saves your edits first. Each configuration gets its own terminal tab, so a server can keep running while you test. Running an active configuration shows its output. Running it after it exits reuses the same tab.
 
 Press **⌘.** to stop the selected run and keep its output. If it’s still running, press again to force it to stop. Hiding the terminal with **⌘7** leaves runs active. Closing a run tab stops its process.
 

@@ -17,6 +17,7 @@ pub struct SessionResult {
 #[serde(default)]
 pub struct Settings {
     pub runs: Vec<super::RunConfig>,
+    pub run_keys: HashMap<String, String>,
     pub selected_run: Option<String>,
     pub names: HashMap<String, String>,
     pub pins: HashSet<String>,

@@ -25,6 +25,8 @@ These are the default bindings. Press **⇧⌘A** to find a command by name. Ope
 
 The numbered keys follow toolbar order. Hover over a tool for its name and shortcut. Use F6 to leave the editor or terminal, where Tab stays available for indentation and completion.
 
+To run a specific configuration or package script, press **⌥⌘R** and click the keyboard icon beside its name. Press your shortcut and choose **Save changes**. You can also search by name in **Settings → Shortcuts**. These bindings apply only to the current project. If a global command later takes the same key, Relay marks the project shortcut **In use** until you change one of the bindings.
+
 ## Editing and search
 
 | Shortcut | Action |
@@ -67,4 +69,4 @@ Open the gear menu or press **⌘,**. Search by option, command, or color. Tab b
 - **General** controls the startup shell, Double Shift, and reduced motion. The shell opens on demand by default.
 - **Appearance** offers Graphite, Dusk, Grove, and Paper. Choose JetBrains Mono (default), Menlo, or Monaco from your installed fonts. Select a preset before customizing colors because switching presets clears the draft colors. Edit a hex value, move the sliders, or choose a suggested hue. The preview shows the changes as you go. Terminal settings cover the foreground, background, and 16 ANSI colors. Programs can still request explicit RGB or extended colors.
 - **Languages** lets you switch language servers on or off across projects. JavaScript and TypeScript share one switch. Saving updates open files immediately and keeps syntax highlighting on.
-- **Shortcuts** lets you select a command and press a new combination. Delete clears a binding. Escape stops recording. Edit numbered keys and alternate bindings separately. New File and New Session can share a context-dependent key, as can Run SQL and Commit. Relay flags other duplicates and reserves common text editing combinations. Use the undo icon for one binding or **Reset all** for the default keymap.
+- **Shortcuts** lets you select a command and press a new combination. Delete clears a binding. Escape stops recording. Edit numbered keys and alternate bindings separately. New File and New Session can share a context-dependent key, as can Run SQL and Commit. Relay flags other duplicates and reserves common text editing combinations. Use the undo icon for one binding. **Reset all** restores global defaults and clears this project’s run shortcuts.

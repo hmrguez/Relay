@@ -1,5 +1,6 @@
 use super::{
-    DatabaseAction, GitAction, Ide, IdeCommand, Panel, Picker, SHORTCUTS, SessionAction, Shortcut,
+    DatabaseAction, GitAction, Ide, IdeCommand, Panel, Picker, RunAction, SHORTCUTS, SessionAction,
+    Shortcut,
 };
 use crate::app::{Page, Preferences, ui::layout::Area};
 use IdeCommand as A;
@@ -103,6 +104,12 @@ impl ShortcutContext {
 }
 
 impl Ide {
+    pub fn run_shortcut_hint(&self, id: &str, cx: &App) -> Option<String> {
+        let key = self.settings.run_keys.get(id)?;
+        cx.global::<Preferences>().check_key(None, key).ok()?;
+        Some(display(key))
+    }
+
     pub fn shortcut_hint(&self, action: &A, cx: &App) -> String {
         binding_hint(action, cx, |s| {
             s.active_in_panel(
@@ -125,7 +132,14 @@ impl Ide {
             database: self.console.visible,
             review: self.page == Page::Review,
         };
-        context.resolve(&value, prefs)
+        context.resolve(&value, prefs).or_else(|| {
+            // A global binding set in another project still owns its key,
+            // even when its command is inactive in this context.
+            let (id, _) = self.settings.run_keys.iter().find(|(_, k)| **k == value)?;
+            self.configuration(id)?;
+            prefs.check_key(None, &value).ok()?;
+            Some(A::Run(RunAction::Launch(id.clone())))
+        })
     }
 }
 

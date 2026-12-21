@@ -1,6 +1,7 @@
 use super::*;
 use actions::{SHORTCUTS, Shortcut, chord};
 mod options;
+mod shortcuts;
 pub use options::{Options, Section};
 use serde::{Deserialize, Serialize};
 
@@ -22,7 +23,7 @@ impl CodeFont {
     }
 }
 
-#[derive(Default, Clone, Serialize, Deserialize)]
+#[derive(Default, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
     pub palette: palette::Palette,
@@ -84,9 +85,9 @@ impl Preferences {
     pub fn reset_keys(&mut self) {
         self.bindings.clear()
     }
-    pub fn assign(&mut self, s: &Shortcut, value: String) -> Result<(), String> {
+    pub fn check_key(&self, target: Option<&Shortcut>, value: &str) -> Result<(), String> {
         if !value.is_empty() {
-            let Ok(key) = Keystroke::parse(&value) else {
+            let Ok(key) = Keystroke::parse(value) else {
                 return Err("Unsupported key".into());
             };
             let m = key.modifiers;
@@ -99,17 +100,22 @@ impl Preferences {
                 return Err("Use ⌘, ⌥, ⌃ or a function key.".into());
             }
             if matches!(
-                value.as_str(),
+                value,
                 "cmd-c" | "cmd-x" | "cmd-v" | "cmd-a" | "cmd-z" | "cmd-shift-z"
             ) {
                 return Err("Reserved for text editing".into());
             }
             if let Some(other) = SHORTCUTS.iter().find(|other| {
-                other.id != s.id && self.key(other) == value && !s.can_share_with(other.id)
+                self.key(other) == value
+                    && target.is_none_or(|s| other.id != s.id && !s.can_share_with(other.id))
             }) {
                 return Err(format!("Already assigned to {}", other.name));
             }
         }
+        Ok(())
+    }
+    pub fn assign(&mut self, s: &Shortcut, value: String) -> Result<(), String> {
+        self.check_key(Some(s), &value)?;
         if value == s.default {
             self.bindings.remove(s.id);
         } else {

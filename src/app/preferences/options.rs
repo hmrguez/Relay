@@ -42,6 +42,7 @@ impl TabTarget {
 pub struct Options {
     pub color: ui::appearance::ColorEditor,
     pub draft: Preferences,
+    pub run_keys: HashMap<String, String>,
     pub section: Section,
     pub recording: Option<usize>,
     pub message: String,
@@ -74,6 +75,7 @@ impl Options {
         Self {
             color: ui::appearance::ColorEditor::new(w, cx),
             draft: cx.global::<Preferences>().clone(),
+            run_keys: HashMap::new(),
             section: Section::General,
             recording: None,
             message: String::new(),
@@ -85,9 +87,7 @@ impl Options {
             focus: cx.focus_handle(),
             open: false,
             close_focus: cx.focus_handle().tab_stop(true),
-            key_targets: (0..SHORTCUTS.len() * 2)
-                .map(|_| TabTarget::new(cx))
-                .collect(),
+            key_targets: Vec::new(),
             color_targets: palette::ALL.iter().map(|_| TabTarget::new(cx)).collect(),
             index_targets: (0..ui::options::search_index_len())
                 .map(|_| TabTarget::new(cx))
@@ -120,18 +120,15 @@ impl Options {
             }
         }
     }
-    pub fn set_key(&mut self, i: usize, value: String) {
-        match self.draft.assign(&SHORTCUTS[i], value) {
-            Ok(()) => {
-                self.recording = None;
-                self.message.clear()
-            }
-            Err(msg) => self.message = msg,
-        }
-    }
 }
 impl Ide {
     pub fn options_open(&mut self, w: &mut Window, cx: &mut Cx) {
+        self.shells.scripts = project::scripts(&self.root);
+        let count = SHORTCUTS.len() + self.configurations().count();
+        self.options
+            .key_targets
+            .resize_with(count * 2, || TabTarget::new(cx));
+        self.options.run_keys = self.settings.run_keys.clone();
         self.options.open = true;
         self.options
             .index
@@ -154,13 +151,19 @@ impl Ide {
                 return;
             }
 
-            if let Err(e) = self.options.draft.save() {
+            if self.options.draft != *cx.global::<Preferences>()
+                && let Err(e) = self.options.draft.save()
+            {
                 self.options.message = e.to_string();
                 cx.notify();
                 return;
             }
             let previous = cx.global::<Preferences>().disabled_servers.clone();
             cx.set_global(self.options.draft.clone());
+            if self.settings.run_keys != self.options.run_keys {
+                self.settings.run_keys = self.options.run_keys.clone();
+                self.persist();
+            }
             for &(_, name) in language::SERVERS {
                 if previous.contains(name) != self.options.draft.disabled_servers.contains(name) {
                     self.refresh_server(name, cx);
@@ -183,8 +186,8 @@ impl Ide {
                     self.options.recording = None;
                     self.options.message.clear()
                 }
-                "backspace" | "delete" => self.options.set_key(i, String::new()),
-                _ => self.options.set_key(i, chord(key)),
+                "backspace" | "delete" => self.set_key(i, String::new()),
+                _ => self.set_key(i, chord(key)),
             }
         } else if key.key == "tab"
             && !key.modifiers.platform
