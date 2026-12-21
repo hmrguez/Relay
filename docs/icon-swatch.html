@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay · Icon studies</title>
+<style>
+  body { margin: 0; background: light-dark(#eff0f3,#0b0b0d); color-scheme: light dark; }
+  .cursor-interaction { cursor: pointer; }
+  main { max-width: 860px; margin: 5vh auto; padding: 12px; }
+</style>
+<main>
+<!-- Begin swatch -->
+<div id="relay-studies">
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Felt · soft corners, slightly uneven arcs, one continuous ink color -->
+      <g id="felt-branch" stroke-width="1.85">
+        <path d="M6.3 7.7q-.4 3.8 0 8.6M6.2 15.9c1.3-5.7 11.6-.9 11.6-8"/>
+        <path d="M6 2.4c3.9-.3 4.1 5.2.4 5.4-3.7.2-4.1-5.1-.4-5.4ZM17.7 2.7c3.7-.3 4 5.1.1 5.2-3.5.1-3.7-4.9-.1-5.2ZM6 16.3c3.7-.4 4.2 5 .4 5.3-3.7.3-4.3-4.9-.4-5.3Z"/>
+      </g>
+      <g id="felt-log" stroke-width="1.85">
+        <path d="M2.4 5.9q-.2 1.6.1 4.1 2.3.2 4.3-.1M2.7 9.6C5.1.4 17.4 0 20.6 8.3c3.8 10-9.2 18.5-16.2 9M12 7.4l-.1 4.1q0 .7.7 1.1l3 1.9"/>
+      </g>
+      <g id="felt-terminal" stroke-width="1.85">
+        <path d="M2 12.2c-.2-7.5.6-8.5 8.3-8.6 10.1-.2 11.5.2 11.6 6.8.2 8.2-.3 9.8-7.5 9.9C3 20.5 2.1 20.6 2 12.2Z"/>
+        <path d="m6.8 9 2.9 2.6q.5.5-.1 1L6.9 15m5.9.4 4.2-.1"/>
+      </g>
+      <path id="felt-folder" d="M8.2 20.1c-5.4 0-6.1-.9-6.2-6.6C1.8 4 2.1 3.6 6.4 3.5c4.8-.2 3.2 3 7.1 3 5.7-.1 7.3.2 8 2.4"/>
+      <g id="felt-github" stroke-width="1.85">
+        <use href="#felt-folder"/>
+        <path d="M11.5 16q-.5-1.8.2-3.9 1.5.3 3 1.5 1.7-.4 3.5 0 1.6-1.2 3-1.5.7 2 .3 3.8c1.7 3.6-1 5.7-5.1 5.7-4.2 0-6.5-2.1-4.9-5.6Z" stroke-width="1.65"/>
+        <path d="M14.6 17.4v.4m3.7-.4v.4" stroke-width="1.55"/>
+      </g>
+      <g id="felt-src" stroke-width="1.85">
+        <use href="#felt-folder"/>
+        <path d="M13.9 13c-4.6 4.7-4.5 3.3-.1 7.7m5.1-7.7c4.6 4.2 4.4 3.8 0 7.5"/>
+      </g>
+      <g id="felt-rust" stroke-width="1.8">
+        <path d="M9.3 3.3Q12 .6 14.8 3.2q3.7-.4 4.6 3.3 3.4 1.7 2 5.5 1.4 3.9-2 5.5-1 3.7-4.7 3.2-2.8 2.9-5.6 0-3.7.4-4.5-3.3-3.5-1.9-2-5.5-1.3-4 2.1-5.4.9-3.6 4.6-3.2Z"/>
+        <path d="M9.3 16.7V7.6c8.1-1 7.5 5.7.1 5.1m3.3.1 3 3.8"/>
+      </g>
+
+      <!-- Signal · the app mark's bright endpoint, open contour and short baseline -->
+      <g id="signal-branch" stroke-width="1.9">
+        <path d="M6 3v13m0 0c0-7.8 12-.9 12-10"/>
+        <circle cx="6" cy="18.5" r="2.8"/>
+        <circle fill="var(--spot)" stroke="none" cx="18" cy="5.6" r="3.1"/>
+      </g>
+      <g id="signal-log" stroke-width="1.9">
+        <path d="M5.5 5v10.8M12 5h9m-9 7h6m-6 7h8"/>
+        <circle cx="5.5" cy="18.5" r="2.65"/>
+        <circle fill="var(--spot)" stroke="none" cx="5.5" cy="5" r="2.85"/>
+      </g>
+      <g id="signal-terminal" stroke-width="1.9">
+        <path d="M14.5 4H7Q2 4 2 9v6q0 5 5 5h10q5 0 5-5v-4.5M7 9.1l3.3 3-3.3 3m6 0h4"/>
+        <circle fill="var(--spot)" stroke="none" cx="20" cy="4.8" r="2.35"/>
+      </g>
+      <path id="signal-folder" stroke="var(--icon)" d="M7.5 20H6q-4 0-4-4V7.5q0-4 4-4h2.1c2.8 0 2.6 3 5.6 3H18q3.4 0 3.9 2.2"/>
+      <g id="signal-github" stroke-width="1.9">
+        <use href="#signal-folder"/>
+        <path fill="currentColor" stroke="none" d="M11 15.4c-.5-1.3-.2-3.2.1-4.1 1.3.1 2.5.9 3.5 1.7q1.6-.3 3.4 0c.9-.8 2.2-1.6 3.5-1.7.4 1.2.6 2.8.1 4.1 1.9 4.5-1.2 6.3-5.3 6.3s-7.2-1.8-5.3-6.3Z"/>
+        <path stroke="var(--surface)" d="M14.2 17.1v.8m4.2-.8v.8"/>
+      </g>
+      <g id="signal-src" stroke-width="1.9">
+        <use href="#signal-folder"/>
+        <path d="m14 13-3.5 3.7 3.5 3.7m4-7.4 3.5 3.7-3.5 3.7" stroke-width="2.25"/>
+      </g>
+      <g id="signal-rust" stroke-width="1.9">
+        <path d="m13.9 3-1-.5q-.9-.4-1.8 0L4.6 6.2Q3.5 6.9 3.5 8v8q0 1.2 1.1 1.8l6.5 3.7q.9.5 1.8 0l6.5-3.7q1.1-.6 1.1-1.8v-5"/>
+        <circle fill="currentColor" stroke="none" cx="19.3" cy="5.7" r="2.45"/>
+        <path d="M9 16.4V7.6h3.3c3.9 0 3.9 5.1 0 5.1H9m3.3 0 3 3.7"/>
+      </g>
+
+      <!-- Draft · compact geometry, inset color fields and folded paper -->
+      <g id="draft-branch" stroke-width="1.7">
+        <path d="M5.5 8v8m0-1.5L18 10V8"/>
+        <rect x="3" y="3" width="5" height="5" rx="1.55"/>
+        <rect x="3" y="16" width="5" height="5" rx="1.55"/>
+        <rect fill="var(--spot)" stroke="none" x="14.8" y="2.4" width="6.4" height="6.4" rx="1.9"/>
+      </g>
+      <g id="draft-log" stroke-width="1.7">
+        <path d="M3 5h16M3 11h5m-5 6h3"/>
+        <circle cx="15.5" cy="15" r="6.3" fill="currentColor" stroke="none" opacity=".18"/>
+        <circle cx="15.5" cy="15" r="6.3"/>
+        <path stroke="var(--spot)" d="M15.5 11.9v3.4l2.4 1.3"/>
+      </g>
+      <g id="draft-terminal" stroke-width="1.7">
+        <rect x="2" y="3.5" width="20" height="17" rx="2.75"/>
+        <path d="M2 8h20m-15.5 3.2 3 2.8-3 2.8"/>
+        <path stroke="var(--spot)" d="M13 16.8h4.5" stroke-width="2.1"/>
+      </g>
+      <g id="draft-folder" stroke-width="1.65">
+        <path fill="currentColor" stroke="none" opacity=".18" d="M2 7.3h20V18q0 2-2 2H4q-2 0-2-2Z"/>
+        <path d="M2 7.3V6q0-2 2-2h5l3.5 3.3H20q2 0 2 2V18q0 2-2 2H4q-2 0-2-2V7.3h10.5"/>
+      </g>
+      <g id="draft-github">
+        <use href="#draft-folder"/>
+        <path fill="currentColor" stroke="none" d="M7.3 13.2 7 9.6l3.5 1.6h3L17 9.6l-.3 3.6c1.5 3.5-1.7 4.6-4.7 4.6s-6.2-1.1-4.7-4.6Z"/>
+        <path stroke="var(--surface)" stroke-width="1.45" d="M10.2 14.3v.6m3.6-.6v.6"/>
+      </g>
+      <g id="draft-src" stroke-width="1.85">
+        <use href="#draft-folder"/>
+        <path d="m10 11-3 2.8 3 2.8m4-5.6 3 2.8-3 2.8"/>
+      </g>
+      <g id="draft-rust" stroke-width="1.65">
+        <path fill="currentColor" stroke="none" opacity=".18" d="M4 3h10l6 6v12H4Z"/>
+        <path d="M4 20V4q0-1.5 1.5-1.5H14l6 6V20q0 1.5-1.5 1.5h-13Q4 21.5 4 20ZM14 2.5V7q0 1.5 1.5 1.5H20"/>
+        <path d="M8.2 18v-8h2.4c3.8 0 3.8 4.6 0 4.6H8.2m2.8 0 3 3.4" stroke-width="1.95"/>
+      </g>
+
+      <!-- Brush · forward lean, tapered ends and open folds -->
+      <g id="brush-branch" stroke-width="2">
+        <path d="M7.9 7.7 5.8 16m.2-1c3.7-5.3 10.1-.1 12.5-7.5"/>
+        <path d="M11 5c-.9 3.9-6.2 3.8-5.2-.1C6.7 1.4 12 1 11 5ZM8 18.5c-1.1 3.7-6.3 4-5.2 0 1-3.7 6.4-4.1 5.2 0Z"/>
+        <path fill="currentColor" stroke="none" d="M22 4.9C20.8 9.4 14.5 9.8 15.6 5 16.8.8 23.2.1 22 4.9Z"/>
+      </g>
+      <g id="brush-log" stroke-width="2">
+        <path d="M3.3 9.6c3-4.8 7.6-7.8 12.8-6.8 5 .9 7 6.2 4.4 11.6-2.6 5.4-9.6 8.6-14.6 6.1M3.7 4.6l-.8 5.5 5.3-.5m-6.7 5.6 5.6-.6"/>
+        <path fill="currentColor" stroke="none" d="M14.2 6.6c.6-.7 1.3-.4 1.1.5l-1.5 5 2.4 2.8c.6.7-.2 1.4-.9 1l-4.1-2.5c-.5-.3-.6-1-.3-1.6Z"/>
+      </g>
+      <g id="brush-terminal">
+        <path fill="currentColor" stroke="none" d="M4.6 4.2c-.9-1.3.4-2.1 1.5-1.1l7.2 7.8c.7.9.4 1.9-.5 2.4L2.6 19.2c-1.4.8-2.3-.6-1-1.5l8.4-6.1Z"/>
+        <path fill="currentColor" stroke="none" d="M11.5 17.9q.3-1.6 2.1-1.5l8.1.1c1.4 0 1.2 1.5 0 1.6l-9.3 1q-1.2.1-.9-1.2Z"/>
+      </g>
+      <g id="brush-folder" stroke-width="1.85">
+        <path d="m2 17 1.9-11Q4.2 4 6.3 4l3.6-.3c1.9-.1 1.7 2.5 4 2.4l4.6-.3"/>
+        <path fill="currentColor" stroke="none" opacity=".18" d="m1.8 17.5 3.4-6q.9-1.6 3.1-1.7l12.4-.7q2.3-.1 1.4 2.3l-2.7 7.2q-.5 1.5-2.6 1.5H3q-2.4 0-1.2-2.6Z"/>
+        <path d="m1.8 17.5 3.4-6q.9-1.6 3.1-1.7l12.4-.7q2.3-.1 1.4 2.3l-2.7 7.2q-.5 1.5-2.6 1.5H3q-2.4 0-1.2-2.6Z"/>
+      </g>
+      <g id="brush-github">
+        <use href="#brush-folder"/>
+        <path fill="currentColor" stroke="none" d="m8 14.4.6-3 2.7 1.6 2.7-.1 3.2-1.7-1 3c.4 2.6-1.7 4-5 4-3 0-5.3-1.2-3.2-3.8Z"/>
+        <path stroke="var(--surface)" stroke-width="1.35" d="m10.5 15.3-.2.5m3.3-.6-.2.5"/>
+      </g>
+      <g id="brush-src" stroke-width="1.85">
+        <use href="#brush-folder"/>
+        <path d="m10.7 12.5-3.5 2.6 2.1 2.3m5.4-5.1 1.9 2.1-3.6 2.8"/>
+      </g>
+      <g id="brush-rust">
+        <path stroke-width="1.8" d="M17.4 3.3C12.8 1 5.2 5.7 3 12.4.1 21.3 10 24 17.1 18.8c5.4-4 6.2-10.3 3.4-12.6"/>
+        <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M9.3 8.6C19 3.8 21 12.1 13 13.2l3.1 3.6c.7.9-.3 1.7-1.2 1l-4.3-4-1.8 3.1c-.6 1.1-2 .6-1.6-.7l2.4-6.1c-1.1.2-1.4-1-.3-1.5Zm2.9.5-1.1 3c4.9-.9 6.1-4.6 1.1-3Z"/>
+      </g>
+
+      <!-- Punch · broad silhouettes with counters cut through the face -->
+      <g id="punch-branch">
+        <path d="M5 6v2c0 5 7 2 7 8m7-10v2c0 5-7 2-7 8v2" stroke-width="2.65"/>
+        <circle fill="currentColor" stroke="none" cx="5" cy="5.6" r="3.35"/>
+        <circle fill="currentColor" stroke="none" cx="19" cy="5.6" r="3.35"/>
+        <circle fill="currentColor" stroke="none" cx="12" cy="18.5" r="3.35"/>
+      </g>
+      <g id="punch-log">
+        <path d="M2 6.5h5m-6 5.6h4m-2.5 5.6h5" stroke-width="2.3"/>
+        <circle cx="13.8" cy="12" r="8.95" fill="currentColor" stroke="none"/>
+        <path stroke="var(--surface)" d="M13.3 7.3v5.1l3.6 2" stroke-width="2.35"/>
+      </g>
+      <g id="punch-terminal">
+        <rect fill="currentColor" stroke="none" x="1.5" y="3.3" width="21" height="17.4" rx="5.5"/>
+        <path stroke="var(--surface)" d="m6.6 8.8 3.3 3.2-3.3 3.2m6.4 0h4.5" stroke-width="2.2"/>
+      </g>
+      <path fill="currentColor" stroke="none" id="punch-folder" d="M1.3 8q0-4.7 4.6-4.7h2.5c3.5 0 3 3 6.1 3h3.8q4.4 0 4.4 4.4v5.6q0 4.4-4.4 4.4H5.7q-4.4 0-4.4-4.4Z"/>
+      <g id="punch-github">
+        <use href="#punch-folder"/>
+        <path fill="var(--surface)" stroke="none" d="M6.3 13q-.5-2 .1-4.2 1.9.3 3.6 1.6 2-.4 4 0 1.7-1.3 3.6-1.6.6 2.2.1 4.2c1.5 3.5-1.3 5.5-5.7 5.5S4.8 16.5 6.3 13Z"/>
+        <path d="M9.6 14.1v.9m4.8-.9v.9" stroke-width="2"/>
+      </g>
+      <g id="punch-src">
+        <use href="#punch-folder"/>
+        <path stroke="var(--surface)" stroke-width="2.1" d="m9.5 10.4-3.4 3.2 3.4 3.1m5-6.3 3.4 3.2-3.4 3.1"/>
+      </g>
+      <g id="punch-rust">
+        <path fill="currentColor" stroke="none" d="M9 3.5Q12-.6 15 3.5q5-.8 5 4.2 4.5 2.2 1.7 6.4 2 4.6-3.2 5.4-1.4 4.6-6.5 2-5.1 2.6-6.5-2-5.2-.8-3.2-5.4Q-.5 9.9 4 7.7q0-5 5-4.2Z"/>
+        <path stroke="var(--surface)" d="M9 17V7.5h3.5c4.2 0 4.2 5.5 0 5.5H9m3.4 0 3.2 4" stroke-width="2.25"/>
+      </g>
+    </defs>
+  </svg>
+  <div class="sheet">
+    <div class="bar">
+      <h2>Relay <span>Icon studies</span></h2>
+      <div class="modes">
+        <button type="button" class="scale cursor-interaction" aria-pressed="false">App size</button>
+        <select aria-label="Relay theme" class="cursor-interaction">
+          <option>Graphite</option><option>Paper</option>
+        </select>
+      </div>
+    </div>
+    <div class="labels grid" aria-hidden="true">
+      <span>Style</span><span>Git branch</span><span>Git log</span><span>Terminal</span>
+      <span>.github</span><span>src</span><span>main.rs</span>
+    </div>
+    <div class="samples" role="group" aria-label="Select a style to preview at app size"></div>
+    <div class="preview" aria-live="polite"></div>
+  </div>
+</div>
+<style>
+  #relay-studies {
+    container-type: inline-size;
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    color-scheme: light dark;
+    --panel: light-dark(#fff,#121212);
+    --line: light-dark(#e3e4ea,#252527);
+    --icon: light-dark(#585a69,#ababaf);
+    --ink: light-dark(#202129,#e7e7e9);
+    --muted: light-dark(#595c6a,#a2a2a7);
+    --link: light-dark(#414cb8,#9da6ff);
+    --github: light-dark(#7443ad,#c2a2fa);
+    --src: light-dark(#3466b9,#76adf5);
+    --rust: light-dark(#ab5334,#db906d);
+    --spot: light-dark(#286c9f,#86d6f4);
+    --surface:var(--panel);
+    --label: clamp(135px,23cqw,190px);
+  }
+  #relay-studies * { box-sizing: border-box; }
+  #relay-studies .sheet {
+    background: var(--panel); color: var(--ink); padding: 0 16px;
+    border-radius: 14px; border: 1px solid var(--line); overflow: hidden;
+  }
+  #relay-studies .bar, #relay-studies .modes, #relay-studies .preview, #relay-studies .group {
+    display:flex; align-items:center; gap: 8px; flex-wrap:wrap;
+  }
+  #relay-studies .bar { padding:18px 4px; justify-content:space-between; }
+  #relay-studies h2 { font:600 16px/1.4 -apple-system,system-ui,sans-serif; margin:0; letter-spacing:-.4px; }
+  #relay-studies h2 span { font-weight:400; margin-left:3px; color:var(--muted); }
+  #relay-studies button, #relay-studies select {
+    font:inherit; color:inherit; background:none; border:none; margin:0; padding:0;
+  }
+  #relay-studies .modes > * {
+    font-size:12px; font-weight:500; border-radius:7px; padding:5px 9px;
+    background:var(--panel); border:1px solid var(--line); min-height:30px;
+  }
+  #relay-studies .scale[aria-pressed=true] {
+    background:var(--ink); color:var(--panel);
+  }
+  #relay-studies .grid {
+    display:grid; grid-template-columns:var(--label) repeat(6,minmax(0,1fr));
+    align-items:center; text-align:center; width:100%;
+  }
+  #relay-studies .labels { font-size:12px; color:var(--muted); padding:10px 0; }
+  #relay-studies .labels span:first-child { text-align:left; padding-left:10px; }
+  #relay-studies .samples { border-block:1px solid var(--line); }
+  #relay-studies .sample { min-height:clamp(72px,11cqw,94px); position:relative; }
+  #relay-studies .sample + .sample { border-top:1px solid var(--line); }
+  #relay-studies .sample:hover, #relay-studies .modes > :hover:not([aria-pressed=true]) {
+    --surface:color-mix(in srgb,var(--ink) 4%,var(--panel));
+    background:var(--surface);
+  }
+  #relay-studies .sample[aria-pressed=true] {
+    --surface:color-mix(in srgb,var(--link) 7%,var(--panel));
+    background:var(--surface);
+  }
+  #relay-studies .style { display:flex; align-items:center; gap:10px; padding-left:10px; text-align:left; }
+  #relay-studies .key { color:var(--muted); font:12px ui-monospace,monospace; }
+  #relay-studies .name { font-size:14px; font-weight:550; letter-spacing:-.2px; }
+  #relay-studies .caption { display:block; font-size:11.5px; color:var(--muted); margin-top:1px; }
+  #relay-studies .sample[aria-pressed=true] :is(.key,.name) { color:var(--link); }
+  #relay-studies .sample[aria-pressed=true]::before {
+    content:""; position:absolute; width:3px; height:26px; border-radius:3px; left:0; top:calc(50% - 13px); background:var(--link);
+  }
+  #relay-studies .glyph {
+    color:var(--icon); width:var(--size,clamp(27px,4.7cqw,39px)); aspect-ratio:1; display:block; justify-self:center;
+    stroke:currentColor; stroke-width:1.9; stroke-linejoin:round; stroke-linecap:round; fill:none;
+  }
+  #relay-studies :not(.felt) > .github { color:var(--github); }
+  #relay-studies :not(.felt) > .src { color:var(--src); }
+  #relay-studies :not(.felt) > .rust { color:var(--rust); }
+  #relay-studies .draft { --spot:var(--link); }
+  #relay-studies :is(.preview,.native) .glyph { --size:15px; }
+  #relay-studies :is(.preview,.native) .file { --size:16px; }
+  #relay-studies .preview { padding:17px 10px; justify-content:space-between; gap:12px; }
+  #relay-studies .preview .context { font-size:12px; color:var(--muted); }
+  #relay-studies .group { gap:7px; font-size:13px; }
+  #relay-studies .group .glyph:not(:first-child) { margin-left:10px; }
+  #relay-studies .group i { width:1px; height:14px; background:var(--line); margin-left:9px; }
+  @container (max-width:620px) {
+    #relay-studies .sheet { padding:0 10px; }
+    #relay-studies .labels { font-size:11px; }
+    #relay-studies .style { gap:6px; }
+    #relay-studies .preview { justify-content:center; }
+    #relay-studies .context { width:100%; text-align:center; }
+  }
+  @container (max-width:540px) {
+    #relay-studies .grid { grid-template-columns:repeat(6,minmax(0,1fr)); }
+    #relay-studies .style { grid-column:1/-1; padding:0 8px 8px; gap:8px; }
+    #relay-studies .style > span:last-child { display:flex; gap:8px; align-items:center; }
+    #relay-studies .labels span:first-child { display:none; }
+    #relay-studies .sample { padding:10px 0 13px; }
+    #relay-studies .bar { padding:12px 0; }
+    #relay-studies .sample[aria-pressed=true]::before { top:11px; height:18px; }
+    #relay-studies .preview { padding:14px 0; }
+  }
+  @container (max-width:410px) {
+    #relay-studies .labels { font-size:10.5px; letter-spacing:-.3px; }
+    #relay-studies .bar { justify-content:center; flex-direction:column; }
+    #relay-studies .preview { flex-direction:column; }
+  }
+  @media (pointer:coarse) {
+    #relay-studies .modes > * { min-height:44px; }
+    #relay-studies select { font-size:16px; }
+  }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('relay-studies');
+  const samples = root.querySelector('.samples');
+  const preview = root.querySelector('.preview');
+  const theme = root.querySelector('select');
+  const scale = root.querySelector('.scale');
+  const styles = [
+    ['Felt', 'Soft monoline'],
+    ['Signal', 'Bright endpoints'],
+    ['Draft', 'Geometric tints'],
+    ['Brush', 'Slanted strokes'],
+    ['Punch', 'Solid cutouts']
+  ];
+  const subjects = ['branch', 'log', 'terminal', 'github', 'src', 'rust'];
+  const labels = ['Git branches', 'Git log', 'Terminal', '.github folder', 'src folder', 'Rust file'];
+  const glyph = (style, i) => {
+    const name = subjects[i];
+    return '<svg class="glyph ' + name + (i > 2 ? ' file' : '') + '" viewBox="0 0 24 24" role="img" aria-label="' +
+      labels[i] + '"><use href="#' + style + '-' + name + '"/></svg>';
+  };
+  const rows = styles.map(([name, caption], i) => {
+    const style = name.toLowerCase();
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'grid sample cursor-interaction ' + style;
+    row.setAttribute('aria-label', 'Preview ' + name + ', ' + caption);
+    row.innerHTML = '<span class="style"><span class="key">' + 'ABCDE'[i] +
+      '</span><span><span class="name">' + name + '</span><span class="caption">' + caption +
+      '</span></span></span>' + subjects.map((_, j) => glyph(style,j)).join('');
+    row.onclick = () => { selected = i; render(); save(); };
+    samples.append(row);
+    return row;
+  });
+  let selected = 0;
+  let native = false;
+  function render() {
+    root.style.colorScheme = theme.value === 'Paper' ? 'light' : 'dark';
+    scale.setAttribute('aria-pressed', String(native));
+    samples.classList.toggle('native', native);
+    rows.forEach((row,i) => row.setAttribute('aria-pressed', String(selected === i)));
+    const name = styles[selected][0];
+    const style = name.toLowerCase();
+    const icon = i => glyph(style,i);
+    preview.innerHTML = '<span class="context">' + name + ' · 15 / 16 pt</span>' +
+      '<span class="group ' + style + '">' + icon(0) + 'main<i></i>' + icon(1) + icon(2) + '</span>' +
+      '<span class="group ' + style + '">' + icon(3) + '.github' + icon(4) + 'src' + icon(5) + 'main.rs</span>';
+  }
+  function save() {
+    window.openai?.setWidgetState?.({
+      modelContent: { previewStyle: styles[selected][0] },
+      privateContent: { native, theme: theme.value }
+    }).catch(() => {});
+  }
+  function restore(state) {
+    selected = Math.max(0,styles.findIndex(([name]) => name === state?.modelContent?.previewStyle));
+    native = state?.privateContent?.native === true;
+    theme.value = state?.privateContent?.theme === 'Paper' ? 'Paper' : 'Graphite';
+    render();
+  }
+  theme.onchange = () => { render(); save(); };
+  scale.onclick = () => { native = !native; render(); save(); };
+  window.addEventListener('openai:set_globals', event => {
+    const globals = event.detail?.globals;
+    if (globals && 'widgetState' in globals) restore(globals.widgetState);
+  });
+  restore(window.openai?.widgetState);
+})();
+</script>
+<!-- End swatch -->
+</main>
+</html>
