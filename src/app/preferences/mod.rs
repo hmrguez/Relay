@@ -7,7 +7,6 @@ mod shortcuts;
 pub use catalog::{Behavior, SETTINGS, Section, Setting};
 pub use options::Options;
 use serde::{Deserialize, Serialize};
-pub(super) use shortcuts::{BindingRow, Bindings};
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CodeFont {

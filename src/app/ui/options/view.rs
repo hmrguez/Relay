@@ -53,7 +53,6 @@ impl Ide {
                     )
                     .child(
                         control("discard", cx, |v, w, cx| v.options_close(false, w, cx))
-                            .track_focus(&o.discard_focus)
                             .map(cancel),
                     )
                     .child(

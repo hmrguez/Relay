@@ -44,14 +44,12 @@ pub struct Options {
     pub page_scroll: ScrollHandle,
     pub page_targets: Vec<TabTarget>,
     pub color_scroll: ScrollHandle,
-    pub key_scroll: UniformListScrollHandle,
-    pub bindings: std::cell::OnceCell<Bindings>,
-    pub discard_focus: FocusHandle,
+    pub key_scroll: ScrollHandle,
     pub search: Field,
     pub focus: FocusHandle,
     pub open: bool,
     pub close_focus: FocusHandle,
-    pub key_targets: Vec<std::cell::OnceCell<FocusHandle>>,
+    pub key_targets: Vec<TabTarget>,
     pub color_targets: Vec<TabTarget>,
     pub index_targets: Vec<TabTarget>,
 }
@@ -66,11 +64,8 @@ impl Options {
             cx.notify()
         })
         .detach();
-        cx.subscribe(&search, |v, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                v.options.bindings.take();
-                v.options.key_scroll.scroll_to_item(0, ScrollStrategy::Top);
-            }
+        cx.subscribe(&search, |v, _, _: &InputEvent, cx| {
+            v.options.key_scroll.scroll_to_item(0);
             cx.notify()
         })
         .detach();
@@ -89,9 +84,7 @@ impl Options {
                 .map(|_| TabTarget::new(cx))
                 .collect(),
             color_scroll: ScrollHandle::new(),
-            key_scroll: Default::default(),
-            bindings: Default::default(),
-            discard_focus: cx.focus_handle().tab_stop(true),
+            key_scroll: ScrollHandle::new(),
             search,
             focus: cx.focus_handle(),
             open: false,
@@ -104,9 +97,6 @@ impl Options {
         }
     }
     fn tab(&self, reverse: bool, w: &mut Window, cx: &App) {
-        if self.section == Section::Keys && self.tab_binding(reverse, w, cx) {
-            return;
-        }
         let first = self.index.focus_handle(cx);
         if reverse && (first.is_focused(w) || self.focus.is_focused(w)) {
             w.focus(&self.close_focus);
@@ -121,6 +111,7 @@ impl Options {
             w.focus(if reverse { &self.close_focus } else { &first });
         }
         for (targets, scroll) in [
+            (&self.key_targets, &self.key_scroll),
             (&self.index_targets, &self.index_scroll),
             (&self.page_targets, &self.page_scroll),
             (&self.color_targets, &self.color_scroll),
@@ -139,9 +130,7 @@ impl Ide {
         let count = SHORTCUTS.len() + self.configurations().count();
         self.options
             .key_targets
-            .resize_with(count * 2, Default::default);
-        self.options.bindings.take();
-        self.options.key_scroll = Default::default();
+            .resize_with(count * 2, || TabTarget::new(cx));
         self.options.run_keys = self.settings.run_keys.clone();
         self.options.open = true;
         self.options

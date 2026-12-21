@@ -2,41 +2,49 @@ use super::*;
 impl Ide {
     pub(super) fn shortcuts(&self, cx: &Cx) -> Div {
         let o = &self.options;
-        use preferences::BindingRow::*;
-        let count = self.bindings(cx).rows.len();
-        let mut list = col().relative().flex_1().pr(px(12.)).mr(px(-12.));
-        if count == 0 {
-            list = list.child(dim("No matching shortcuts").mt(px(14.)));
-        } else {
-            let rows = virtual_rows("bindings", count, cx, move |v, pos, cx| {
-                let rows = &v.bindings(cx).rows;
-                let i = match rows[pos] {
-                    Header(label) => {
-                        return row()
-                            .w_full()
-                            .h(px(45.))
-                            .pl(px(6.))
-                            .pt(px(6.))
-                            .child(heading(label));
-                    }
-                    Command(i) => i,
-                };
-                let first = matches!(rows[pos - 1], Header(_));
-                let last = !matches!(rows.get(pos + 1), Some(Command(_)));
-                let o = &v.options;
-                let (_, label, default, value) = v.binding(i);
-                let name = display(value);
-                let editing = o.recording == Some(i);
+        let q = o.search.read(cx).value().trim().to_lowercase();
+        let exact = q.strip_prefix('"').and_then(|s| s.strip_suffix('"'));
+        let mut list = col().id("bindings").flex_1().gap(px(10.)).pr(px(12.));
+        let mut last = "";
+        let mut items = group();
+        let commands = SHORTCUTS
+            .iter()
+            .map(|s| (s.group, s.name, s.default, o.draft.key(s)));
+        let runs = self.configurations().map(|c| {
+            let group = if c.script() {
+                "Run package scripts · This project"
+            } else {
+                "Run configurations · This project"
+            };
+            let value = o.run_keys.get(&c.id).map_or("", String::as_str);
+            (group, c.name.as_str(), "", value)
+        });
+        for (i, (section, label, default, value)) in commands.chain(runs).enumerate() {
+            let name = display(value);
+            let matches = match exact {
+                Some(target) => label.to_lowercase() == target,
+                None => format!("{label} {section} {name} {value}")
+                    .to_lowercase()
+                    .contains(&q),
+            };
+            if !matches {
+                continue;
+            }
+            if last != section {
+                if !last.is_empty() {
+                    list = list.child(items);
+                    items = group()
+                }
+                last = section;
+                list = list.child(heading(last).mt(px(12.)).ml(px(6.)).flex_none());
+            } else {
+                items = items.child(rule(15.))
+            }
+            let editing = o.recording == Some(i);
+            items = items.child(
                 row()
                     .px(px(15.))
-                    .w_full()
-                    .h(px(45.))
-                    .bg(tone(MENU))
-                    .border_x_1()
-                    .border_t_1()
-                    .border_color(tone(EDGE))
-                    .when(first, |d| d.rounded_t(px(11.)))
-                    .when(last, |d| d.rounded_b(px(11.)).border_b_1())
+                    .h(px(44.))
                     .gap(px(8.))
                     .child(div().min_w_0().truncate().child(label.to_owned()))
                     .child(spacer())
@@ -46,11 +54,11 @@ impl Ide {
                     )
                     .when(value != default, |d| {
                         d.child(
-                            control(("restore", i), cx, move |v, w, cx| {
-                                w.focus(v.options.key_focus(2 * i, cx));
+                            control(("restore", i), cx, move |v, w, _| {
+                                w.focus(&v.options.key_targets[2 * i].focus);
                                 v.set_key(i, default.into())
                             })
-                            .track_focus(o.key_focus(2 * i + 1, cx))
+                            .map(|d| o.key_targets[2 * i + 1].track(d))
                             .p(px(5.))
                             .child(icon("undo-2"))
                             .tooltip(|w, cx| Tooltip::new("Restore default").build(w, cx)),
@@ -61,14 +69,8 @@ impl Ide {
                             v.options.message.clear();
                             v.options.recording = Some(i);
                         })
-                        .track_focus(o.key_focus(2 * i, cx))
-                        .debug_selector(|| {
-                            if editing {
-                                "recording-key".into()
-                            } else {
-                                format!("binding-{i}")
-                            }
-                        })
+                        .when(editing, |d| d.debug_selector(|| "recording-key".into()))
+                        .map(|d| o.key_targets[2 * i].track(d))
                         .flex_none()
                         .px(px(10.))
                         .h(px(27.))
@@ -89,12 +91,13 @@ impl Ide {
                         } else {
                             name
                         }),
-                    )
-            })
-            .track_scroll(o.key_scroll.clone());
-            list = list
-                .child(rows)
-                .child(Scrollbar::vertical(&o.key_scroll).scrollbar_show(ScrollbarShow::Always));
+                    ),
+            );
+        }
+        if last.is_empty() {
+            list = list.child(dim("No matching shortcuts").mt(px(14.)))
+        } else {
+            list = list.child(items)
         }
         col()
             .flex_1()
@@ -106,7 +109,6 @@ impl Ide {
                     .child(
                         control("reset-keys", cx, |v, _, _| {
                             v.options.draft.reset_keys();
-                            v.options.bindings.take();
                             v.options.run_keys.clear();
                             v.options.recording = None;
                             v.options.message.clear()
@@ -140,6 +142,6 @@ impl Ide {
                         ),
                     ),
             )
-            .child(list)
+            .child(scrolling(list, &o.key_scroll).mr(px(-12.)))
     }
 }
