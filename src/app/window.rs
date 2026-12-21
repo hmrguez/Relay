@@ -89,7 +89,7 @@ impl Ide {
                             v.reload_clean(w, cx)
                         }
                         if tick == 0 && v.ready && w.is_window_active() {
-                            v.files.entries = project::tree(&v.root, &v.files.dirs);
+                            v.refresh_tree(cx);
                             if (v.panel == Panel::Commit || v.vcs.visible) && !v.vcs.busy {
                                 v.git_refresh(false, cx)
                             }

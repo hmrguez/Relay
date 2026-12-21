@@ -41,6 +41,7 @@ impl FolderMotion {
 
 impl Ide {
     pub(crate) fn refresh_folders(&mut self, folder: Option<PathBuf>, opening: bool, cx: &Cx) {
+        self.files.refresh = None;
         let next = project::tree(&self.root, &self.files.dirs);
         let old = std::mem::replace(&mut self.files.entries, next);
         let previous = self.files.motion.take();
