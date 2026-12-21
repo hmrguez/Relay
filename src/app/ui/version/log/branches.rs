@@ -10,6 +10,7 @@ impl Ide {
             .overflow_y_scroll()
             .py(px(6.))
             .px(px(8.))
+            .gap(px(2.))
             .child(
                 click("head-branch", branch_history("HEAD"), cx)
                     .pl(px(4.))
