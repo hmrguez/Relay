@@ -4,6 +4,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod launch;
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RunConfig {
     pub id: String,
@@ -17,14 +19,6 @@ pub struct RunConfig {
 impl RunConfig {
     pub fn script(&self) -> bool {
         self.package_manager.is_some()
-    }
-
-    pub fn invocation(&self) -> (String, Vec<String>) {
-        if let Some(manager) = &self.package_manager {
-            return (manager.clone(), vec!["run".into(), self.name.clone()]);
-        }
-        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
-        (shell, vec!["-lc".into(), self.command.clone()])
     }
 
     pub fn cwd(&self, root: &Path) -> Result<PathBuf, &'static str> {
@@ -69,20 +63,19 @@ fn manager<'a>(root: &Path, package: &'a serde_json::Value) -> &'a str {
     "npm"
 }
 
+fn manifest(root: &Path) -> Option<serde_json::Value> {
+    let path = root.join("package.json");
+    let metadata = path.metadata().ok()?;
+    if !metadata.is_file() || metadata.len() > 4 * 1024 * 1024 {
+        return None;
+    }
+    serde_json::from_slice(&fs::read(path).ok()?).ok()
+}
+
 // Never evaluate a manifest or interpolate its script bodies into the shell.
 // Only pass a single literal script name to a known package manager.
 pub fn scripts(root: &Path) -> Vec<RunConfig> {
-    let path = root.join("package.json");
-    if !path
-        .metadata()
-        .is_ok_and(|m| m.is_file() && m.len() <= 4 * 1024 * 1024)
-    {
-        return vec![];
-    }
-    let Some(package) = fs::read(path)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
-    else {
+    let Some(package) = manifest(root) else {
         return vec![];
     };
     let Some(scripts) = package["scripts"].as_object() else {
@@ -156,7 +149,7 @@ mod tests {
         c.name = "Server".into();
         assert!(c.validate(root, &[]).is_err());
         c.command = "echo '$PORT' && ./run".into();
-        assert_eq!(c.invocation().1, ["-lc", &c.command]);
+        assert_eq!(c.invocation(root, root).1, ["-lc", &c.command]);
         assert_eq!(c.cwd(root).unwrap(), root);
         c.directory = "sub dir".into();
         assert!(c.validate(root, &[]).is_err());
@@ -193,7 +186,7 @@ mod tests {
             fs::write(root.join(lock), "").unwrap();
             let config = &scripts(root)[0];
             assert_eq!(config.id, npm[0].id);
-            assert_eq!(config.invocation().0, name);
+            assert_eq!(config.invocation(root, root).0, name);
         }
         fs::write(
             &path,
@@ -201,9 +194,8 @@ mod tests {
         )
         .unwrap();
         let c = &scripts(root)[0];
-        let (program, args) = c.invocation();
-        assert_eq!(program, "yarn");
-        assert_eq!(args, ["run", "dev '$(echo x)"]);
+        let (_, args) = c.invocation(root, root);
+        assert!(args.ends_with(&["yarn".into(), "run".into(), "dev '$(echo x)".into()]));
         assert_eq!(c.command, r#"yarn run 'dev '\''$(echo x)'"#);
     }
 }

@@ -19,6 +19,10 @@ Open the **Run** dropdown in the toolbar or press **⌥⌘R**. Search by name or
 - **Package scripts** come from the project root’s `package.json`. Relay checks `packageManager`, then lockfiles, and defaults to npm. Use the copy icon to customize a script without changing the manifest.
 - **New configuration** saves a name and a shell command, such as `PORT=4000 npm run dev`. The working directory defaults to the project root and accepts relative or absolute paths. Choose **Save** or **Save & Run**. Use the pencil to edit or delete a saved configuration.
 
+For package scripts and saved commands in shells such as zsh and Bash, Relay checks the working directory up to the project root for Node.js settings. If it finds an `.nvmrc` and nvm is installed, Relay runs `nvm use` first. If nvm can’t select that version, the run stops and the terminal shows the error.
+
+If `package.json` pins npm, pnpm, or Yarn with `packageManager` (for example, `"pnpm@9.15.0"`), Relay uses Corepack for that manager when available. This also works for direct calls such as `PORT=4000 pnpm run dev` in saved commands. Relay leaves global shims unchanged. Without nvm or Corepack, Relay uses the tools on your path.
+
 To **assign a shortcut**, click the keyboard icon beside a configuration or package script, press a combination such as **⌃⌘R**, then choose **Save changes**. The shortcut appears in the dropdown. Click it to record a replacement, or press Delete while recording to clear it. Escape cancels recording.
 
 Relay stores commands, run shortcuts, and the last selection locally per project. Keep secrets out of saved commands. Opening a project never starts a configuration.

@@ -120,7 +120,7 @@ impl Ide {
             self.status = format!("Working directory not found · {}", config.directory);
             return;
         };
-        let (program, args) = config.invocation();
+        let (program, args) = config.invocation(&self.root, &path);
         let term = match Terminal::spawn_run(&path, &program, &args, cx) {
             Ok(t) => t,
             Err(e) => {
