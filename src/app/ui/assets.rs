@@ -4,7 +4,10 @@ use std::borrow::Cow;
 pub struct Assets;
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
-        if let Some(svg) = felt(path).or_else(|| file_icons::asset(path)) {
+        if let Some(svg) = felt(path)
+            .or_else(|| file_icons::asset(path))
+            .or_else(|| file_icons::folders::asset(path))
+        {
             return Ok(Some(Cow::Borrowed(svg)));
         }
         gpui_component_assets::Assets.load(path)

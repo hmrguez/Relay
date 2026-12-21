@@ -82,10 +82,7 @@ impl Ide {
             cx,
         )
         .when(&self.data.prefix == key, |d| d.bg(tone(HOVER)))
-        .child(
-            icon(if open { "folder-open" } else { "folder" })
-                .when(open, |i| i.text_color(tone(WARNING))),
-        )
+        .child(file_icons::folders::folder_state(Path::new(label), open))
         .child(div().truncate().child(label.to_owned()))
     }
 }

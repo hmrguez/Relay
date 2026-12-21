@@ -27,13 +27,13 @@ Enter a message and press **⌘Return** in the message field. Press **⇧⌘K** 
 
 ## Explore history
 
-Open **Git Log** with **⌘6**. Select a commit, then a filename to compare it with its first parent. Right-click a branch or commit for additional actions. Text and hash searches filter loaded results. Use **Load Older Commits** to go beyond the first 500.
+Click the clock with a curved arrow or press **⌘6** to open **Git Log**. Select a commit, then a filename to compare it with its first parent. Right-click a branch or commit for additional actions. Text and hash searches filter loaded results. Use **Load Older Commits** to go beyond the first 500.
 
 For a file or selection, right-click in the editor or press **⌃.**. History uses committed line numbers, which can differ from the current buffer. **Console** shows Git output and selected-line blame.
 
 ## Switch or compare branches
 
-Click the branch name in the toolbar. Type to filter branches, tags, and actions, including entries in the collapsed **Local** section.
+Click the fork icon beside the branch name in the toolbar. Type to filter branches, tags, and actions, including entries in the collapsed **Local** section.
 
 - Use ↑ and ↓ to select a row. Use ← and → to move between **Update**, **Push**, and **Fetch**.
 - Press → or Return on a branch to open its menu. Press ← or Escape to go back.

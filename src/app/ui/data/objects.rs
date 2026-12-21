@@ -69,7 +69,7 @@ impl Ide {
                         .gap(px(10.))
                         .flex_none()
                         .child(if *folder {
-                            row().child(icon("folder").text_color(tone(WARNING)))
+                            folder_icon(Path::new(&name))
                         } else {
                             file_icon(Path::new(&name))
                         })

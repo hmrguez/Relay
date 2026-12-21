@@ -59,7 +59,7 @@ impl Ide {
                                 .gap(px(6.))
                                 .text_size(px(12.))
                                 .text_color(tone(MUTED))
-                                .child(icon("folder").size(px(13.)))
+                                .child(folder_icon(&self.root))
                                 .child(dim(name(&self.root)))
                                 .child(icon("chevron-right").size(px(12.)))
                                 .child(dim(self.branch.clone())),

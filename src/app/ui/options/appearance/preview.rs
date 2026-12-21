@@ -142,10 +142,12 @@ impl Ide {
                     row()
                         .h(px(36.))
                         .flex_none()
-                        .gap(px(12.))
+                        .gap(px(9.))
                         .px(px(10.))
                         .rounded(px(7.))
                         .bg(tone(BG))
+                        .child(folder_icon(Path::new(".github")))
+                        .child(folder_icon(Path::new("src")))
                         .children(
                             [
                                 "ui.tsx",

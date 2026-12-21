@@ -23,7 +23,7 @@ impl Ide {
                         .gap(px(4.))
                         .text_color(tone(MUTED))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(icon("folder"))
+                        .child(folder_icon(folder))
                         .child(fitted(folder.display().to_string(), true))
                         .into_any_element();
                 }

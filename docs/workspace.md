@@ -47,7 +47,7 @@ RELAY_CODEX="$(command -v codex)" dist/Relay.app/Contents/MacOS/Relay "/path/to/
 ```
 
 1. Open a file with **⌘P**. Press **⌥⇧Return** to choose an agent. The terminal starts in the project folder.
-2. Press **⌘5** to see the file and session together. Use **+** in the session header to insert the file path. In the source editor, Relay also includes the line number. Check the prompt before pressing Return.
+2. Press **⌘5** to see the file and session together. Use the paperclip in the session header to insert the file path. In the source editor, Relay also includes the line number. Check the prompt before pressing Return.
 3. Use **⌘1** to switch sessions, **⌘7** for a local shell, or **⌘4** to [review the working tree](git.md).
 
 In Claude Code, scroll over the conversation with your mouse or trackpad to read earlier replies without changing your draft. Use the Up and Down arrow keys to recall previous prompts.
@@ -84,6 +84,7 @@ Relay stores preferences, recent paths, layout, connection details, and session 
 ## Edit and preview files
 
 - **⌘2** shows the project tree. Use **⌘P** for a path, **⌘E** for recent files, or **⇧⌘F** for text across the project.
+- Folder badges identify roles such as source code, tests, and dependencies. A folder with three dots is an unrecognized hidden folder. Toggle **Settings → Project → File and folder icons** to hide or show tree icons.
 - Markdown and SVG open in preview. Choose **Raw** to edit the source and **Preview** to check your changes. In a narrow editor, open **…** for **Edit source**, **Show preview**, and **Reveal in Project**. Find and Go to Line switch to source.
 - Raster images show the first frame over a checkerboard where transparent. SVG previews support embedded images and skip external file references.
 

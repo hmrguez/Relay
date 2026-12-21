@@ -13,7 +13,7 @@ macro_rules! glyphs {
             }}
             fn color(self) -> Token { match self { $(Self::$name => $color,)* }}
         }
-        pub(super) fn asset(path: &str) -> Option<&'static [u8]> {
+        pub(in crate::app::ui) fn asset(path: &str) -> Option<&'static [u8]> {
             match path {
                 $(concat!($prefix,stringify!($name),".svg") => Some(concat!(
                     r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="none" stroke="black" stroke-width=""#,stringify!($weight),r#"" stroke-linejoin="round" stroke-linecap="round" d=""#,
@@ -29,6 +29,7 @@ macro_rules! glyphs {
         const GLYPHS: &[Glyph] = &[$(Glyph::$name,)*];
     }
 }
+pub(super) mod folders;
 glyphs! {
     "file-types/", 1.9;
     TypeScript, TS, "M2 5.5h8m-4 0v13m14.8-12C14 3 10.1 9.5 16.9 12c6.6 2.4 4.1 9.2-3.8 5.8";

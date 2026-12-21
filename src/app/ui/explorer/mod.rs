@@ -150,9 +150,7 @@ impl Ide {
                 )
                 .when(prefs.tree_icons, |d| {
                     d.child(if *folder {
-                        row().size(px(16.)).flex_none().child(
-                            icon("folder").text_color(tone(if excluded { color } else { ICON })),
-                        )
+                        folder_icon(p).when(excluded, |d| d.opacity(0.8))
                     } else {
                         file_icon(p)
                     })

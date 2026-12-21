@@ -26,7 +26,7 @@ use IdeCommand as A;
 use actions::hint;
 pub(super) use assets::Assets;
 pub(super) use explorer::FolderMotion;
-use file_icons::file_icon;
+use file_icons::{file_icon, folders::folder_icon};
 use gpui_component::{input::Input, tooltip::Tooltip};
 use layout::{Pane, divider, extent};
 pub(super) use options::appearance;

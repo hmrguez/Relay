@@ -83,7 +83,7 @@ impl Ide {
                     ))
                 }),
             _ => bar
-                .child(icon("folder"))
+                .child(folder_icon(&self.root))
                 .child(dim(name(&self.root)))
                 .child(icon("chevron-right").size(px(12.)))
                 .child(heading("Workspace"))
