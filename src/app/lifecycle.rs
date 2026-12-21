@@ -83,7 +83,6 @@ impl Ide {
         }
     }
     pub(super) fn refresh(&mut self, cx: &mut Cx) {
-        self.files.refresh = None;
         self.files.entries = self.project_tree(cx);
         self.scan_chats(cx);
         let id = self.load_id;

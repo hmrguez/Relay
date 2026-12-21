@@ -35,7 +35,6 @@ impl Ide {
             }
         }
         if old.show_git_folder != new.show_git_folder {
-            self.files.refresh = None;
             self.files.motion = None;
             let previous = self.files.entries.get(self.files.index).map(|e| &e.0);
             let entries = self.project_tree(cx);

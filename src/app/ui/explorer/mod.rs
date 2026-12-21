@@ -31,47 +31,32 @@ impl Ide {
             .track_focus(&self.files.focus)
             .flex_1()
             .min_h_0();
-        let count = self
-            .files
-            .motion
-            .as_ref()
-            .and_then(|m| m.outgoing.as_ref())
-            .unwrap_or(&self.files.entries)
-            .len();
-        let scroll = &self.files.scroll;
-        // Only use variable heights when the whole transition fits in the viewport.
-        let fits = px(cx.global::<Preferences>().behavior.tree_height.into()) * count
-            <= scroll.0.borrow().base_handle.bounds().size.height;
-        let list = if self.files.motion.is_some() && fits {
+        // Only a transitioning subtree has variable-height rows.
+        let list = if let Some(m) = &self.files.motion {
+            let count = m.outgoing.as_ref().unwrap_or(&self.files.entries).len();
             list.child(
                 col()
                     .id("moving-files")
                     .flex_1()
                     .overflow_y_scroll()
-                    .track_scroll(&scroll.0.borrow().base_handle)
-                    .children(self.file_rows(0..count, true, w, cx)),
+                    .track_scroll(&self.files.scroll.0.borrow().base_handle)
+                    .children(self.file_rows(0..count, w, cx)),
             )
         } else {
             list.child(
                 uniform_list(
                     "files",
-                    count,
-                    cx.processor(|v, r, w, cx| v.file_rows(r, false, w, cx)),
+                    self.files.entries.len(),
+                    cx.processor(|v, r, w, cx| v.file_rows(r, w, cx)),
                 )
-                .track_scroll(scroll.clone())
+                .track_scroll(self.files.scroll.clone())
                 .flex_1()
                 .w_full(),
             )
         };
         panel().h_full().child(header).child(list)
     }
-    fn file_rows(
-        &self,
-        range: std::ops::Range<usize>,
-        slide: bool,
-        w: &Window,
-        cx: &Cx,
-    ) -> Vec<AnyElement> {
+    fn file_rows(&self, range: std::ops::Range<usize>, w: &Window, cx: &Cx) -> Vec<AnyElement> {
         let mut rows = Vec::with_capacity(range.len());
         let motion = self.files.motion.as_ref();
         let prefs = &cx.global::<Preferences>().behavior;
@@ -83,13 +68,7 @@ impl Ide {
         let mut child = 0;
         for i in range {
             let (p, depth, folder) = &tree[i];
-            let visible = if !slide {
-                if motion.is_some_and(|m| m.affects(p, *depth)) {
-                    fraction
-                } else {
-                    1.
-                }
-            } else if let Some(m) = motion.filter(|m| m.affects(p, *depth)) {
+            let visible = if let Some(m) = motion.filter(|m| m.affects(p, *depth)) {
                 let amount = m.visible(child, fraction);
                 child += 1;
                 if amount <= 0. {
@@ -162,7 +141,7 @@ impl Ide {
                 col()
                     .relative()
                     .flex_none()
-                    .h(px(if slide { visible * height } else { height }))
+                    .h(px(visible * height))
                     .overflow_hidden()
                     .opacity(visible)
                     .child(item)
