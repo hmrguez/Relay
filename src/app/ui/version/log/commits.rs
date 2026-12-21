@@ -1,13 +1,26 @@
 use super::*;
-fn graph(row: &git::Commit, lanes: &mut Vec<String>) -> Div {
+
+const STROKE: Pixels = px(1.);
+
+fn lane_x(lane: usize) -> Pixels {
+    px((lane * 13 + 11) as f32)
+}
+
+fn lane_center(bounds: Bounds<Pixels>, lane: usize, scale: f32) -> Point<Pixels> {
+    // Snap the stroke's left edge, then use its exact center for both paths and dots.
+    let left = bounds.left() + lane_x(lane) - STROKE / 2.;
+    point(
+        (left * scale).round() / scale + STROKE / 2.,
+        bounds.center().y,
+    )
+}
+
+fn graph(row: &git::Commit, lanes: &mut Vec<String>) -> Canvas<()> {
     let lane = lanes
         .iter()
         .position(|v| v == &row.hash)
         .unwrap_or(lanes.len());
-    let mut connections = vec![];
-    for i in 0..lanes.len() {
-        connections.push((i, 0, i, 12))
-    }
+    let incoming = lanes.len();
     if lane < lanes.len() {
         lanes.remove(lane);
     }
@@ -18,55 +31,58 @@ fn graph(row: &git::Commit, lanes: &mut Vec<String>) -> Div {
             inserted += 1;
         }
     }
+    let mut outgoing = vec![];
     for (i, p) in lanes.iter().enumerate() {
         if row.parents.contains(p) {
-            connections.push((lane, 12, i, 24));
+            outgoing.push((lane, i));
         }
         if i < lane || i >= lane + inserted {
-            connections.push((if i < lane { i } else { i - inserted + 1 }, 12, i, 24))
+            outgoing.push((if i < lane { i } else { i - inserted + 1 }, i))
         }
     }
     let colors = [LANE1, LANE2, LANE3, LANE4, LANE5];
-    let x = |lane: usize| px((lane * 13 + 11) as f32);
-    let dot = if row.refs.is_empty() { 7. } else { 12. };
-    div()
-        .relative()
-        .flex_none()
-        .w(x(lanes.len().max(lane + 1)))
-        .h(px(24.))
-        .child(
-            canvas(
-                |_, _, _| (),
-                move |bounds, _, w, _| {
-                    for (a, y, b, z) in connections {
-                        let mut path = PathBuilder::stroke(px(1.));
-                        path.move_to(bounds.origin + point(x(a), px(y as f32)));
-                        path.line_to(bounds.origin + point(x(b), px(z as f32)));
-                        if let Ok(p) = path.build() {
-                            w.paint_path(p, tone(colors[b % 5]));
-                        }
-                    }
-                },
-            )
-            .size_full(),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(x(lane) - px(dot / 2.))
-                .top(px(12. - dot / 2.))
-                .size(px(dot))
-                .rounded_full()
-                .bg(tone(colors[lane % 5]))
-                .when(dot > 8., |d| {
-                    d.border_2()
-                        .border_color(tone(colors[lane % 5]))
-                        .bg(tone(BG))
-                        .p(px(2.))
-                        .child(div().size_full().rounded_full().bg(tone(colors[lane % 5])))
-                }),
-        )
+    let has_refs = !row.refs.is_empty();
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, w, _| {
+            let scale = w.scale_factor();
+            let center = |i| lane_center(bounds, i, scale);
+            let color = |i: usize| tone(colors[i % colors.len()]);
+            let mut connect = |from, to, i| {
+                let mut path = PathBuilder::stroke(STROKE);
+                path.move_to(from);
+                path.line_to(to);
+                if let Ok(path) = path.build() {
+                    w.paint_path(path, color(i));
+                }
+            };
+            for i in 0..incoming {
+                let mid = center(i);
+                connect(point(mid.x, bounds.top()), mid, i);
+            }
+            for (a, b) in outgoing {
+                connect(center(a), point(center(b).x, bounds.bottom()), b);
+            }
+
+            let circle = |diameter: Pixels, bg| {
+                let rect = Bounds::centered_at(center(lane), size(diameter, diameter));
+                fill(rect, bg).corner_radii(diameter / 2.)
+            };
+            if has_refs {
+                w.paint_quad(
+                    circle(px(12.), tone(BG))
+                        .border_widths(px(2.))
+                        .border_color(color(lane)),
+                );
+            }
+            w.paint_quad(circle(px(if has_refs { 4. } else { 7. }), color(lane)));
+        },
+    )
+    .flex_none()
+    .w(lane_x(lanes.len().max(lane + 1)))
+    .h_full()
 }
+
 impl Ide {
     pub(super) fn log_commits(&self, width: f32, cx: &Cx) -> Div {
         let g = &self.vcs;
@@ -190,5 +206,19 @@ impl Ide {
             .overflow_hidden()
             .child(tools)
             .child(list)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Bounds, lane_center, point, px, size};
+
+    #[test]
+    fn lane_centers_follow_the_pixel_grid_at_both_display_scales() {
+        let bounds = Bounds::new(point(px(10.), px(20.)), size(px(37.), px(24.)));
+        for (scale, x) in [(1., 21.5), (2., 21.)] {
+            assert_eq!(lane_center(bounds, 0, scale), point(px(x), px(32.)));
+            assert_eq!(lane_center(bounds, 1, scale), point(px(x + 13.), px(32.)));
+        }
     }
 }
