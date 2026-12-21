@@ -15,10 +15,17 @@ impl Sessions {
         self.unread.take();
     }
 
+    pub(super) fn history(&self) -> impl Iterator<Item = (usize, &Chat)> {
+        self.chats
+            .iter()
+            .enumerate()
+            .filter(|(_, chat)| !chat.pending)
+    }
+
     pub(super) fn visible_rows(&self, settings: &Settings) -> &[usize] {
         let rows = self.rows.get_or_init(|| {
             let mut rows = [vec![], vec![]];
-            for (i, chat) in self.chats.iter().enumerate() {
+            for (i, chat) in self.history() {
                 rows[settings.archived.contains(&chat.info.id) as usize].push(i);
             }
             rows
@@ -28,9 +35,8 @@ impl Sessions {
 
     pub(super) fn has_unread(&self, settings: &Settings) -> bool {
         *self.unread.get_or_init(|| {
-            self.chats
-                .iter()
-                .any(|c| settings.results.get(&c.info.id).is_some_and(|r| r.unread))
+            self.history()
+                .any(|(_, c)| settings.results.get(&c.info.id).is_some_and(|r| r.unread))
         })
     }
 }

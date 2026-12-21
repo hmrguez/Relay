@@ -169,9 +169,8 @@ impl Ide {
             ],
             Picker::Sessions => self
                 .sessions
-                .chats
-                .iter()
-                .map(|c| {
+                .history()
+                .map(|(_, c)| {
                     (
                         self.chat_title(c),
                         c.info.agent.label().into(),

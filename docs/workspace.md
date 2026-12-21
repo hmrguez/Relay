@@ -73,7 +73,9 @@ Live status requires a CLI that sends [program status reports](https://www.super
 
 Right-click a session to rename, pin, archive, or stop it. A green icon indicates a running process. Use **Archived** to find conversations you archived in Relay.
 
-Relay reads the current folder's entries from the Codex thread index and Claude Code project logs. It resumes recorded sessions through the corresponding CLI. Empty sessions may disappear. The Codex index format can change between CLI versions. For new Codex sessions, Relay requests the thread ID in the terminal title and matches it to a unique index entry. If the CLI omits the ID or the match is ambiguous, the live session and its history may appear separately.
+Opening a terminal leaves the session list unchanged. A new conversation appears in the list and search when Relay finds your first message in the Codex thread index or Claude Code project log for the current folder.
+
+Relay resumes recorded sessions through the corresponding CLI. The Codex index format can change between CLI versions. For new Codex sessions, Relay requests the thread ID in the terminal title and matches it to a unique index entry. If the CLI omits the ID or the match is ambiguous, opening the history entry may start a separate terminal.
 
 Relay stores preferences, recent paths, layout, connection details, and session labels under `~/Library/Application Support/Relay`. Renaming or archiving a session in Relay leaves the provider's records intact.
 

@@ -46,6 +46,11 @@ fn parallel_turns_track_their_own_terminal_and_seen_state(cx: &mut TestAppContex
             );
             let a = v.terminal("alpha").unwrap().clone();
             let b = v.terminal("beta").unwrap().clone();
+            v.picker.mode = Some(super::Picker::Sessions);
+            let choices = v.choices(cx);
+            assert_eq!(choices.len(), 1);
+            assert_eq!(choices[0].0, "beta-1");
+            v.picker.mode = None;
             v.bind_threads(&[entry("beta-1"), entry("external"), entry("alpha-1")]);
             assert_eq!(v.sessions.chats.len(), 2);
             assert!(v.terminal("alpha-1") == Some(&a));
@@ -111,4 +116,33 @@ fn session_rows_follow_archiving_and_keep_original_indices() {
     assert_eq!(sessions.visible_rows(&settings), [0, 2]);
     sessions.show_archived = true;
     assert_eq!(sessions.visible_rows(&settings), [1]);
+}
+
+#[test]
+fn empty_sessions_stay_out_of_recent_archived_and_unread() {
+    let mut sessions = super::Sessions::default();
+    let mut settings = super::Settings::default();
+    let mut claude = entry("claude");
+    claude.agent = Agent::Claude;
+    sessions.chats = vec![
+        Chat::new(entry("codex"), true),
+        Chat::new(entry("recorded"), false),
+        Chat::new(claude, true),
+    ];
+    settings.archived.insert("claude".into());
+    settings.results.insert(
+        "codex".into(),
+        project::SessionResult {
+            unread: true,
+            failed: true,
+        },
+    );
+    assert_eq!(sessions.visible_rows(&settings), [1]);
+    assert!(!sessions.has_unread(&settings));
+    sessions.show_archived = true;
+    assert!(sessions.visible_rows(&settings).is_empty());
+
+    sessions.chats[2].pending = false;
+    sessions.invalidate();
+    assert_eq!(sessions.visible_rows(&settings), [2]);
 }

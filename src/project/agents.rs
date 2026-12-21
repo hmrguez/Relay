@@ -70,16 +70,23 @@ fn codex(root: &Path) -> Result<Vec<Session>> {
     codex_rows(root, &db)
 }
 fn codex_rows(root: &Path, db: &Connection) -> Result<Vec<Session>> {
-    // Older CLIs didn't store a separate user-facing name.
-    let has_name = db.prepare("SELECT name FROM threads LIMIT 0").is_ok();
-    let label = if has_name {
+    let label = if db.column_exists(None, "threads", "name")? {
         "coalesce(nullif(name,''),title,'')"
     } else {
         "coalesce(title,'')"
     };
+    // Current indexes can leave has_user_event at zero even after a prompt.
+    let has_prompt = if db.column_exists(None, "threads", "first_user_message")? {
+        "trim(first_user_message, char(9,10,11,12,13,32)) <> ''"
+    } else if db.column_exists(None, "threads", "has_user_event")? {
+        "has_user_event = 1"
+    } else {
+        "trim(title, char(9,10,11,12,13,32)) <> ''"
+    };
     let mut stmt = db.prepare(&format!(
         "SELECT id, substr({label},1,160), updated_at, created_at
         FROM threads WHERE cwd=?1 AND archived=0 AND source NOT LIKE '%subagent%'
+        AND {has_prompt}
         ORDER BY updated_at DESC LIMIT 500"
     ))?;
     let rows = stmt.query_map([root.to_string_lossy()], |r| {
@@ -102,18 +109,49 @@ fn codex_rows(root: &Path, db: &Connection) -> Result<Vec<Session>> {
         .filter(|s| Uuid::parse_str(&s.id).is_ok())
         .collect())
 }
+fn prompt_text(text: &str) -> Option<&str> {
+    let text = text.trim();
+    // Claude logs some CLI actions as user messages. Keep actual markup prompts.
+    let control = [
+        "<command",
+        "<local-command-",
+        "<system-reminder>",
+        "<ide_",
+        "<task-notification>",
+        "<bash-",
+    ]
+    .iter()
+    .any(|tag| text.starts_with(tag));
+    (!text.is_empty() && !control).then_some(text)
+}
+fn claude_prompt(content: &serde_json::Value) -> Option<&str> {
+    if let Some(text) = content.as_str() {
+        return prompt_text(text);
+    }
+    let blocks = content.as_array()?;
+    blocks
+        .iter()
+        .filter(|b| b["type"] == "text")
+        .filter_map(|b| b["text"].as_str())
+        .find_map(prompt_text)
+        .or_else(|| {
+            blocks
+                .iter()
+                .any(|b| b["type"] == "image" || b["type"] == "document")
+                .then_some("Claude Code")
+        })
+}
 fn claude_title(path: &Path) -> Option<String> {
     for line in BufReader::new(fs::File::open(path).ok()?)
         .lines()
-        .take(80)
-        .flatten()
+        .map_while(Result::ok)
     {
         let Ok(value) = serde_json::from_str::<serde_json::Value>(&line) else {
             continue;
         };
         if value["type"] == "user"
-            && let Some(s) = value["message"]["content"].as_str()
-            && !s.starts_with('<')
+            && value["isMeta"] != true
+            && let Some(s) = claude_prompt(&value["message"]["content"])
         {
             return Some(s.lines().next()?.chars().take(160).collect());
         }
@@ -130,87 +168,39 @@ pub fn sessions(root: &Path) -> Vec<Session> {
             root.to_string_lossy()
                 .replace(|c: char| !c.is_ascii_alphanumeric(), "-"),
         );
-    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
-        let p = entry.path();
-        if p.extension().is_none_or(|e| e != "jsonl") {
-            continue;
-        }
-        let id = p.file_stem().unwrap().to_string_lossy().to_string();
-        if Uuid::parse_str(&id).is_err() {
-            continue;
-        }
-        let time = entry
-            .metadata()
-            .ok()
-            .and_then(|m| m.modified().ok())
-            .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
-            .unwrap_or_default()
-            .as_secs();
-        list.push(Session {
-            id,
-            title: claude_title(&p).unwrap_or_else(|| "Claude Code".into()),
-            agent: Agent::Claude,
-            time,
-            created: time,
-        });
-    }
+    list.extend(
+        fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(claude_session),
+    );
     list.sort_by_key(|s| std::cmp::Reverse(s.time));
     list
 }
+fn claude_session(entry: fs::DirEntry) -> Option<Session> {
+    let p = entry.path();
+    if p.extension()? != "jsonl" {
+        return None;
+    }
+    let id = p.file_stem()?.to_str()?;
+    Uuid::parse_str(id).ok()?;
+    let title = claude_title(&p)?;
+    let time = entry
+        .metadata()
+        .ok()
+        .and_then(|m| m.modified().ok())
+        .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
+        .unwrap_or_default()
+        .as_secs();
+    Some(Session {
+        id: id.into(),
+        title,
+        agent: Agent::Claude,
+        time,
+        created: time,
+    })
+}
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::project::Settings;
-    #[test]
-    fn session_index_is_project_scoped() {
-        let db = Connection::open_in_memory().unwrap();
-        db.execute_batch("CREATE TABLE threads(id TEXT, cwd TEXT, source TEXT, archived INTEGER, title TEXT, name TEXT, created_at INTEGER, updated_at INTEGER)").unwrap();
-        let id = Uuid::new_v4().to_string();
-        for (root, source, archived) in [
-            ("/app", "cli", 0),
-            ("/app", "subagent", 0),
-            ("/app", "cli", 1),
-            ("/other", "cli", 0),
-        ] {
-            db.execute(
-                "INSERT INTO threads VALUES (?1,?2,?3,?4,'<context>','Fix routing',10,11)",
-                rusqlite::params![id, root, source, archived],
-            )
-            .unwrap();
-        }
-        let rows = codex_rows(Path::new("/app"), &db).unwrap();
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].title, "Fix routing");
-        assert_eq!(rows[0].id, id);
-    }
-    #[test]
-    fn cli_resume_uses_the_selected_thread() {
-        let id = Uuid::new_v4().to_string();
-        let (_, codex) = Agent::Codex.command(&id, true);
-        assert_eq!(codex, ["--no-alt-screen", "resume", &id]);
-        let (_, claude) = Agent::Claude.command(&id, true);
-        assert_eq!(claude, ["--resume", &id]);
-        let (_, new) = Agent::Claude.command(&id, false);
-        assert_eq!(new, ["--session-id", &id]);
-        let mut settings = Settings::default();
-        settings.names.insert(id.clone(), "Investigate".into());
-        settings.pins.insert(id.clone());
-        let restored: Settings =
-            serde_json::from_slice(&serde_json::to_vec(&settings).unwrap()).unwrap();
-        assert!(restored.pins.contains(&id));
-        assert_eq!(restored.names[&id], "Investigate");
-    }
-    #[test]
-    fn claude_title_skips_control_messages() {
-        let p = std::env::temp_dir().join(Uuid::new_v4().to_string());
-        fs::write(
-            &p,
-            r#"{"type":"user","message":{"content":"<command>"}}
-{"type":"user","message":{"content":"Fix search"}}"#,
-        )
-        .unwrap();
-        assert_eq!(claude_title(&p).as_deref(), Some("Fix search"));
-        fs::remove_file(p).unwrap();
-    }
-}
+mod tests;
