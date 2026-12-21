@@ -3,6 +3,21 @@ use project::SessionResult;
 use terminal::{Activity, AgentEvent};
 use ui::layout::Area;
 
+#[cfg(test)]
+use super::tests::play_completion_sound;
+
+#[cfg(not(test))]
+fn play_completion_sound() {
+    #[cfg(target_os = "macos")]
+    unsafe {
+        unsafe extern "C" {
+            fn relay_play_completion_sound();
+        }
+        // GPUI delivers session events on the AppKit main thread.
+        relay_play_completion_sound();
+    }
+}
+
 impl Ide {
     // A selected row can remain selected while its terminal is hidden.
     fn visible_chat(&self) -> Option<&str> {
@@ -71,13 +86,19 @@ impl Ide {
                         let viewed = w.is_window_active()
                             && self.visible_chat() == Some(&id)
                             && term.read(cx).at_bottom();
-                        self.settings.results.insert(
-                            id,
-                            SessionResult {
-                                unread: !viewed,
-                                failed: *status == Activity::Error,
-                            },
-                        );
+                        let result = SessionResult {
+                            unread: !viewed,
+                            failed: *status == Activity::Error,
+                        };
+                        // Working clears the previous result, so repeating a
+                        // completion report cannot play a second sound.
+                        let previous = self.settings.results.insert(id, result);
+                        if result.unread
+                            && previous.is_none()
+                            && cx.global::<Preferences>().behavior.completion_sound
+                        {
+                            play_completion_sound();
+                        }
                         self.persist();
                         if pending {
                             self.scan_chats(cx);

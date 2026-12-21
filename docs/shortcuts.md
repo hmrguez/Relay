@@ -76,7 +76,7 @@ A dot in the sidebar marks sections with customized switches or numbers. Use the
 - **Previews** controls whether Markdown and SVG open as previews or source. You can also adjust image margins and transparency grids.
 - **Project** controls file reveal, background refresh, indentation, row height, icons, and excluded item styling.
 - **Search** sets case sensitivity, delay, maximum file size, result count, and snippet length for project text searches.
-- **Sessions** controls time labels, row height, the unread badge, and split orientation and proportions.
+- **Sessions** controls time labels, row height, the unread badge, the completion sound, and split orientation and proportions.
 - **Terminal** sets type size, spacing, and cursor visibility for shells, run output, and agents. Login mode applies to new local shells. Tab title width affects the terminal panel.
 - **Git** controls the width at which diffs switch to unified view, folding of unchanged lines, the branch panel, and commit log columns. You can still change the layout in the review toolbar.
 - **Data** sets the default page size for newly opened tables, filter delay, row numbers, result spacing, and alternating row shading. Connections still start read-only.

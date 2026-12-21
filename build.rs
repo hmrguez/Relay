@@ -3,9 +3,11 @@ fn main() {
     println!("cargo:rerun-if-changed=src/reopen.m");
     println!("cargo:rerun-if-changed=src/reopen_test.m");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rerun-if-changed=src/sound.m");
         println!("cargo:rerun-if-changed=src/thumbnail.m");
         println!("cargo:rustc-link-lib=framework=ImageIO");
         cc::Build::new()
+            .file("src/sound.m")
             .file("src/thumbnail.m")
             .file("src/accessibility.m")
             .file("src/reopen.m")

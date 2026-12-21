@@ -193,7 +193,10 @@ catalog! {
     Sessions "Session list" {
         session_time: bool = true => "Session age", "Show time since the last update beside each conversation.";
         session_height: u16 = 32, " pt" [26, 28, 30, 32, 36, 40, 44] => "Session row height", "Adjust spacing in Recent and Archived.";
+    }
+    Sessions "Notifications" {
         unread_badge: bool = true => "Unread badge", "Mark the Sessions toolbar button when a result is unread.";
+        completion_sound: bool = true => "Completion sound", "Play a short chime when a turn finishes or fails while you’re away from the latest output.";
     }
     Sessions "Split view" {
         split_percent: u16 = 46, "%" [25, 30, 35, 40, 46, 50, 55, 60, 65, 70] => "Session width", "Default share of a side-by-side editor and session.";

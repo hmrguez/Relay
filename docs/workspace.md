@@ -65,7 +65,9 @@ The Sessions list and session header show the latest status reported by Codex or
 | Green dot | The agent finished its turn and you haven’t seen the result yet. |
 | Red dot | The agent reported an error. |
 
-When the latest output is visible in the active window, including in a split pane, the green dot disappears. A red dot becomes a red ring once you’ve seen the error. A dot on the Sessions toolbar button tells you there are unread results. Relay saves the last result and its read state per project.
+If a turn finishes or reports an error while you’re away from its latest output, Relay plays a short chime and marks the Sessions toolbar button with a purple dot. You’ll hear the chime even if another result is already unread. To keep just the dot, turn off **Settings → Sessions → Completion sound**.
+
+When the latest output is visible in the active window, including in a split pane, the green dot disappears. A red dot becomes a red ring once you’ve seen the error. Relay saves the last result and its read state per project.
 
 Live status requires a CLI that sends [program status reports](https://www.superlogical.com/rex/docs/build/program-status) to a terminal opened in Relay. Sessions running elsewhere and older CLIs may have no indicator. Relay only records an explicit finish or error. Stopping a session or reaching an idle prompt alone does not count as finishing.
 

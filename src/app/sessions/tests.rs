@@ -2,6 +2,14 @@ use super::{Agent, Chat, Ide, Page, Panel, Preferences, Session, Terminal, proje
 use gpui::{AppContext, TestAppContext};
 use terminal::{Activity::*, AgentEvent::Status};
 
+thread_local! {
+    static CHIMES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+pub(super) fn play_completion_sound() {
+    CHIMES.set(CHIMES.get() + 1);
+}
+
 fn entry(id: &str) -> Session {
     Session {
         id: id.into(),
@@ -14,6 +22,7 @@ fn entry(id: &str) -> Session {
 
 #[gpui::test]
 fn parallel_turns_track_their_own_terminal_and_seen_state(cx: &mut TestAppContext) {
+    CHIMES.set(0);
     cx.update(|cx| {
         gpui_component::init(cx);
         let mut prefs = Preferences::default();
@@ -63,8 +72,11 @@ fn parallel_turns_track_their_own_terminal_and_seen_state(cx: &mut TestAppContex
             assert!(v.settings.results.is_empty());
             v.agent_event(&b, &Status(Blocked), w, cx);
             assert!(v.settings.results.is_empty());
+            assert_eq!(CHIMES.get(), 0);
             v.agent_event(&b, &Status(Done), w, cx);
             v.agent_event(&b, &Status(Idle), w, cx);
+            v.agent_event(&b, &Status(Done), w, cx);
+            assert_eq!(CHIMES.get(), 1);
             v.mark_viewed(cx);
             assert!(v.settings.results["beta-1"].unread);
             v
@@ -92,15 +104,44 @@ fn parallel_turns_track_their_own_terminal_and_seen_state(cx: &mut TestAppContex
             v.agent_event(&a, &Status(Error), w, cx);
             let result = v.settings.results["alpha-1"];
             assert!(result.failed && result.unread);
+            assert_eq!(CHIMES.get(), 2);
             v.agent_event(&a, &Status(Working), w, cx);
             v.agent_event(&a, &Status(Idle), w, cx);
             assert!(!v.settings.results.contains_key("alpha-1"));
+            assert_eq!(CHIMES.get(), 2);
         })
     });
     cx.run_until_parked();
     assert!(cx.debug_bounds("activity-Finished · Unread").is_none());
     assert!(cx.debug_bounds("activity-Finished").is_none());
     assert!(cx.debug_bounds("activity-Working").is_none());
+    cx.update(|w, _| w.activate_window());
+    cx.run_until_parked();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            let a = v.terminal("alpha-1").unwrap().clone();
+            v.page = Page::Agent("alpha-1".into());
+            v.agent_event(&a, &Status(Working), w, cx);
+            v.agent_event(&a, &Status(Done), w, cx);
+            assert!(!v.settings.results["alpha-1"].unread);
+            assert_eq!(CHIMES.get(), 2);
+        })
+    });
+    cx.deactivate_window();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            let a = v.terminal("alpha-1").unwrap().clone();
+            v.agent_event(&a, &Status(Working), w, cx);
+            v.agent_event(&a, &Status(Done), w, cx);
+            assert!(v.settings.results["alpha-1"].unread);
+            assert_eq!(CHIMES.get(), 3);
+            cx.global_mut::<Preferences>().behavior.completion_sound = false;
+            v.agent_event(&a, &Status(Working), w, cx);
+            v.agent_event(&a, &Status(Done), w, cx);
+            assert!(v.sessions.has_unread(&v.settings));
+            assert_eq!(CHIMES.get(), 3);
+        })
+    });
 }
 
 #[test]
