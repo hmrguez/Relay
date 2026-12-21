@@ -13,6 +13,7 @@ pub struct Terminal {
     process: Process,
     origin: Point<Pixels>,
     cell: f32,
+    scroll_pixels: f32,
     selection: Option<(Coord, Coord)>,
 }
 pub struct Exited;
@@ -91,6 +92,7 @@ impl Terminal {
                 process,
                 cell: DEFAULT_CELL,
                 origin: Default::default(),
+                scroll_pixels: 0.,
                 selection: None,
             }
         })
@@ -201,10 +203,17 @@ impl Terminal {
         cx.notify();
     }
     fn cell_at(&self, p: Point<Pixels>) -> Coord {
-        let (r, c) = self.process.parser.lock().unwrap().screen().size();
+        let parser = self.process.parser.lock().unwrap();
+        self.screen_cell(p, parser.screen())
+    }
+    fn screen_cell(&self, p: Point<Pixels>, screen: &vt100::Screen) -> Coord {
+        let (r, c) = screen.size();
         (
             ((f32::from(p.y - self.origin.y) / LINE) as u16).min(r - 1),
             ((f32::from(p.x - self.origin.x) / self.cell) as u16).min(c - 1),
         )
     }
 }
+
+#[cfg(test)]
+mod tests;

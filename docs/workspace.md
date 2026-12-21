@@ -50,6 +50,8 @@ RELAY_CODEX="$(command -v codex)" dist/Relay.app/Contents/MacOS/Relay "/path/to/
 2. Press **⌘5** to see the file and session together. Use **+** in the session header to insert the file path. In the source editor, Relay also includes the line number. Check the prompt before pressing Return.
 3. Use **⌘1** to switch sessions, **⌘7** for a local shell, or **⌘4** to [review the working tree](git.md).
 
+In Claude Code, scroll over the conversation with your mouse or trackpad to read earlier replies without changing your draft. Use the Up and Down arrow keys to recall previous prompts.
+
 Sessions keep running as you navigate. They share the same files, branch, and Git index. To work on independent changes, use separate checkouts or worktrees. Switching projects or quitting Relay ends the running terminals.
 
 ## Follow a turn

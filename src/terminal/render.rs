@@ -1,6 +1,6 @@
 use super::*;
 use crate::palette::{self, Token};
-use vt100::Color;
+use vt100::{Color, MouseProtocolEncoding, MouseProtocolMode};
 fn color(c: Color, default: u32, base: &[u32; 16]) -> Hsla {
     rgb(match c {
         Color::Default => default,
@@ -77,25 +77,7 @@ impl Render for Terminal {
                     cx.notify()
                 }
             }))
-            .on_scroll_wheel(cx.listener(|v, e: &ScrollWheelEvent, _, cx| {
-                let mut parser = v.process.parser.lock().unwrap();
-                let screen = parser.screen_mut();
-                let dy = f32::from(e.delta.pixel_delta(px(LINE)).y);
-                if screen.alternate_screen() {
-                    let _ = v
-                        .process
-                        .input
-                        .send(if dy > 0. { "\x1b[A" } else { "\x1b[B" }.into());
-                } else {
-                    screen.set_scrollback(
-                        screen
-                            .scrollback()
-                            .saturating_add_signed((dy / LINE).round() as isize),
-                    );
-                }
-                v.selection = None;
-                cx.notify()
-            }));
+            .on_scroll_wheel(cx.listener(Self::scroll));
         let parser = self.process.parser.lock().unwrap();
         let s = parser.screen();
         let (rows, cols) = s.size();
@@ -168,5 +150,41 @@ impl Render for Terminal {
             );
         }
         view
+    }
+}
+
+impl Terminal {
+    fn scroll(&mut self, e: &ScrollWheelEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let dy = f32::from(e.delta.pixel_delta(px(LINE)).y);
+        if matches!(e.touch_phase, TouchPhase::Started) || self.scroll_pixels * dy < 0. {
+            self.scroll_pixels = 0.;
+        }
+        self.scroll_pixels += dy;
+        let lines = (self.scroll_pixels / LINE) as isize;
+        if lines == 0 {
+            return;
+        }
+        self.scroll_pixels %= LINE;
+        let mut parser = self.process.parser.lock().unwrap();
+        let screen = parser.screen_mut();
+        if screen.mouse_protocol_mode() != MouseProtocolMode::None
+            && screen.mouse_protocol_encoding() == MouseProtocolEncoding::Sgr
+        {
+            // Full-screen apps like Claude use arrows for prompt history.
+            // Report wheel presses at the pointer's one-based column and row.
+            let (row, col) = self.screen_cell(e.position, screen);
+            let button = if lines > 0 { 64 } else { 65 };
+            let report = format!("\x1b[<{button};{};{}M", col + 1, row + 1);
+            // Bound a single momentum event to one screen of wheel presses.
+            let count = lines.unsigned_abs().min(usize::from(screen.size().0));
+            let _ = self.process.input.send(report.repeat(count));
+        } else if screen.alternate_screen() {
+            let arrow = if lines > 0 { "\x1b[A" } else { "\x1b[B" };
+            let _ = self.process.input.send(arrow.into());
+        } else {
+            screen.set_scrollback(screen.scrollback().saturating_add_signed(lines));
+        }
+        self.selection = None;
+        cx.notify();
     }
 }
