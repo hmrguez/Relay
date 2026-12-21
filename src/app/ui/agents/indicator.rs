@@ -66,15 +66,11 @@ impl Indicator {
                 }
             }
             Self::Waiting => slot.child(dot.bg(tone(WARNING))),
-            Self::Result(r) => {
-                let color = tone(if r.failed { DANGER } else { SUCCESS });
-                slot.child(if r.unread {
-                    dot.bg(color)
-                } else {
-                    dot.border_1().border_color(color)
-                })
+            Self::Result(r) if r.unread => {
+                slot.child(dot.bg(tone(if r.failed { DANGER } else { SUCCESS })))
             }
-            Self::Idle | Self::Unknown | Self::Closed => return None,
+            Self::Result(r) if r.failed => slot.child(dot.border_1().border_color(tone(DANGER))),
+            Self::Result(_) | Self::Idle | Self::Unknown | Self::Closed => return None,
         })
     }
 }

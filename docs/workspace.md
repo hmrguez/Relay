@@ -54,10 +54,10 @@ The Sessions list and session header show the latest status reported by Codex or
 | --- | --- |
 | Spinning arc | The agent is working, including thinking and using tools. Reduce Motion keeps the arc still. |
 | Amber dot | The agent is waiting for input. |
-| Green dot | The agent finished its turn. |
+| Green dot | The agent finished its turn and you haven’t seen the result yet. |
 | Red dot | The agent reported an error. |
 
-A solid green or red dot means the result is unread. A ring means you’ve seen it. Relay marks a result seen when the latest output is visible in the active window, including in a split pane. A dot on the Sessions toolbar button tells you there are unread results. Relay saves the last result and its read state per project.
+When the latest output is visible in the active window, including in a split pane, the green dot disappears. A red dot becomes a red ring once you’ve seen the error. A dot on the Sessions toolbar button tells you there are unread results. Relay saves the last result and its read state per project.
 
 Live status requires a CLI that sends [program status reports](https://www.superlogical.com/rex/docs/build/program-status) to a terminal opened in Relay. Sessions running elsewhere and older CLIs may have no indicator. Relay only records an explicit finish or error. Stopping a session or reaching an idle prompt alone does not count as finishing.
 

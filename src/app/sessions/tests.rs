@@ -93,6 +93,7 @@ fn parallel_turns_track_their_own_terminal_and_seen_state(cx: &mut TestAppContex
         })
     });
     cx.run_until_parked();
-    assert!(cx.debug_bounds("activity-Finished").is_some());
+    assert!(cx.debug_bounds("activity-Finished · Unread").is_none());
+    assert!(cx.debug_bounds("activity-Finished").is_none());
     assert!(cx.debug_bounds("activity-Working").is_none());
 }
