@@ -27,7 +27,7 @@ Enter a message and press **⌘Return** in the message field. Press **⇧⌘K** 
 
 ## Explore history
 
-Click the clock with a curved arrow or press **⌘6** to open **Git Log**. Select a commit, then a filename to compare it with its first parent. Right-click a branch or commit for additional actions. Text and hash searches filter loaded results. Use **Load Older Commits** to go beyond the first 500.
+Click the commit timeline icon (two connected dots beside three lines) or press **⌘6** to open **Git Log**. Select a commit, then a filename to compare it with its first parent. Right-click a branch or commit for additional actions. Text and hash searches filter loaded results. Use **Load Older Commits** to go beyond the first 500.
 
 For a file or selection, right-click in the editor or press **⌃.**. History uses committed line numbers, which can differ from the current buffer. **Console** shows Git output and selected-line blame.
 

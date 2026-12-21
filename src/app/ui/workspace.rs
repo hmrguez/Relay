@@ -115,7 +115,7 @@ impl Ide {
         for (n, label, a) in [
             ("compose", "New session", A::Pick(Picker::Agents)),
             ("review", "Review changes", A::Review),
-            ("search", "Go to file", A::Pick(Picker::Files)),
+            ("find-file", "Go to file", A::Pick(Picker::Files)),
             ("folder-open", "Open project", A::Project),
         ] {
             let key = hint(&a, cx);

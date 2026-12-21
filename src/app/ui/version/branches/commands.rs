@@ -84,7 +84,7 @@ pub(super) fn actions(repo: &git::Repo, b: &str) -> Vec<Entry> {
     list.push(
         item(
             "New Worktree…".into(),
-            "folder",
+            "worktree",
             prompt(Prompt::Worktree(b.into())),
         )
         .separated(),

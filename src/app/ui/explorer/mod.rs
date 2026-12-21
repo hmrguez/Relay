@@ -13,7 +13,7 @@ impl Ide {
                 cx,
             ))
             .child(tool(
-                "chevrons-up-down",
+                "collapse-all",
                 "Collapse All",
                 A::Explorer(ExplorerAction::Collapse),
                 cx,

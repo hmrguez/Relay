@@ -90,11 +90,7 @@ impl Ide {
                                     cx.notify()
                                 })),
                         )
-                        .child(icon(if *folder {
-                            "chevron-right"
-                        } else {
-                            "arrow-down"
-                        }))
+                        .child(icon(if *folder { "chevron-right" } else { "download" }))
                         .tooltip(move |w, cx| {
                             Tooltip::new(if is_folder {
                                 "Open folder"

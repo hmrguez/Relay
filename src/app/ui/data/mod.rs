@@ -33,7 +33,7 @@ impl Ide {
             ))
         } else if self.console.db.is_some() || self.source().is_some() {
             tools = tools.child(tool(
-                "square-terminal",
+                "sql-console",
                 "Open Query Console",
                 A::Data(SourceAction::Console),
                 cx,

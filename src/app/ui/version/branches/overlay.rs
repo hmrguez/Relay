@@ -88,7 +88,14 @@ impl Ide {
                     .mb(px(4.))
                     .border_b_1()
                     .border_color(tone(EDGE))
-                    .child(icon(if prompt { "branch" } else { "search" }).size(px(14.)))
+                    .child(
+                        icon(if prompt {
+                            action_icons::picker(mode)
+                        } else {
+                            "search"
+                        })
+                        .size(px(14.)),
+                    )
                     .child(
                         div().flex_1().child(
                             Input::new(&self.picker.filter)

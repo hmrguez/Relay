@@ -68,7 +68,7 @@ impl Ide {
                             cx,
                         ))
                         .child(tool(
-                            "history",
+                            "git-log",
                             "History Up to Here",
                             A::Git(GitAction::Filter(git::Filter {
                                 branch: r.hash.clone(),

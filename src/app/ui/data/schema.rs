@@ -46,7 +46,7 @@ impl Ide {
             .child(div().truncate().flex_1().child(t[1].clone()))
             .child(
                 click(("columns", j), preview(true), cx)
-                    .child(icon("inspector").size(px(14.)))
+                    .child(icon("columns").size(px(14.)))
                     .tooltip(|w, cx| Tooltip::new("Columns").build(w, cx)),
             )
     }

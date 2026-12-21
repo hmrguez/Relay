@@ -82,7 +82,7 @@ impl Ide {
                         cx,
                     ))
                     .child(tool(
-                        "chevrons-up-down",
+                        "collapse-all",
                         "Collapse Changes",
                         A::Git(GitAction::Fold(false)),
                         cx,
@@ -118,7 +118,7 @@ impl Ide {
                                     .child(down()),
                             )
                             .child(tool(
-                                "history",
+                                "messages",
                                 "Commit Message History",
                                 A::Pick(Picker::Messages),
                                 cx,

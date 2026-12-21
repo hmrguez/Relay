@@ -74,12 +74,7 @@ impl Ide {
                     .when(show_results, |d| d.border_b_1())
                     .border_color(tone(EDGE))
                     .when(!compact, |d| d.bg(tone(RAISED)))
-                    .child(icon(match mode {
-                        Picker::Line => "line",
-                        Picker::NewFile => "new-file",
-                        Picker::Name(_) => "compose",
-                        _ => "search",
-                    }))
+                    .child(icon(action_icons::picker(mode)))
                     .child(
                         div().flex_1().child(
                             Input::new(&self.picker.filter)
@@ -129,7 +124,7 @@ impl Ide {
                             d.child(icon(match hint.as_str() {
                                 "Branch" => "branch",
                                 "User" => "user",
-                                "Date" => "history",
+                                "Date" => "calendar",
                                 _ => "filter-clear",
                             }))
                         }

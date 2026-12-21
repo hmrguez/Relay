@@ -207,13 +207,8 @@ impl Ide {
                     })
                     .child(self.run_controls(run_width, &ax, cx))
                     .child(divider())
-                    .child(tool("search", "Go to File", A::Pick(Picker::Files), cx))
-                    .child(tool(
-                        "ellipsis",
-                        "Find Action",
-                        A::Pick(Picker::Actions),
-                        cx,
-                    ))
+                    .child(tool("find-file", "Go to File", A::Pick(Picker::Files), cx))
+                    .child(tool("command", "Find Action", A::Pick(Picker::Actions), cx))
                     .child(tool("settings", "Settings", A::Preferences, cx))
                     .child(divider())
                     .child(
