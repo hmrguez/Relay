@@ -2,7 +2,7 @@ use super::*;
 impl Ide {
     pub(in crate::app::ui) fn objects(&self, s: &sources::Source, cx: &Cx) -> Div {
         let prefix = &self.data.prefix;
-        let mut bar = strip().child(icon("inbox")).child(
+        let mut bar = strip().child(icon("bucket")).child(
             click(
                 "root-prefix",
                 A::Data(SourceAction::Folder(s.mode.clone())),

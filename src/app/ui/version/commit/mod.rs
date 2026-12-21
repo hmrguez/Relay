@@ -70,7 +70,7 @@ impl Ide {
                         cx,
                     ))
                     .child(tool(
-                        "eye",
+                        "git-log",
                         "Open Git Log",
                         A::Git(GitAction::Filter(Default::default())),
                         cx,
@@ -153,7 +153,7 @@ impl Ide {
                             })
                             .child(
                                 tool(
-                                    "arrow-up",
+                                    "push",
                                     "Commit and Push…",
                                     A::Git(GitAction::Commit(true)),
                                     cx,
@@ -162,7 +162,7 @@ impl Ide {
                             )
                             .child(spacer())
                             .child(tool(
-                                "settings",
+                                "ellipsis",
                                 "Git Actions",
                                 A::Pick(Picker::Branches),
                                 cx,

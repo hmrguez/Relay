@@ -39,11 +39,12 @@ impl Ide {
                         .into_any_element();
                 };
                 let repo = &v.vcs.repo;
-                let b = &match group {
-                    "Local" => &repo.locals,
-                    "Remote" => &repo.remotes,
-                    _ => &repo.tags,
-                }[index];
+                let (refs, glyph) = match group {
+                    "Local" => (&repo.locals, "branch"),
+                    "Remote" => (&repo.remotes, "globe"),
+                    _ => (&repo.tags, "tag"),
+                };
+                let b = &refs[index];
                 let branch = b.clone();
                 click(
                     SharedString::from(format!("{group}-{b}")),
@@ -61,7 +62,7 @@ impl Ide {
                 .gap(px(4.))
                 .when(v.vcs.filter.branch == *b, |d| d.bg(tone(SELECTED)))
                 .child(
-                    icon("tag")
+                    icon(glyph)
                         .size(px(14.))
                         .text_color(tone(if v.branch == *b { WARNING } else { LINK })),
                 )

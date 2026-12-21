@@ -106,7 +106,7 @@ impl Ide {
                     cx,
                 ))
                 .child(tool(
-                    "eye",
+                    "filter-clear",
                     "Clear Log Filters",
                     A::Git(GitAction::Filter(Default::default())),
                     cx,
@@ -161,15 +161,23 @@ impl Ide {
                 })
                 .child(fitted(r.subject.clone(), false))
                 .when(width > 570. && !r.refs.is_empty(), |d| {
-                    d.child(icon("tag").size(px(13.)).text_color(tone(WARNING)))
-                        .child(
-                            row()
-                                .w(px(95.))
-                                .flex_none()
-                                .text_color(tone(MUTED))
-                                .text_size(px(11.))
-                                .child(fitted(r.refs.clone(), true)),
-                        )
+                    d.child(
+                        icon(if r.refs.contains("tag: ") {
+                            "tag"
+                        } else {
+                            "branch"
+                        })
+                        .size(px(13.))
+                        .text_color(tone(WARNING)),
+                    )
+                    .child(
+                        row()
+                            .w(px(95.))
+                            .flex_none()
+                            .text_color(tone(MUTED))
+                            .text_size(px(11.))
+                            .child(fitted(r.refs.clone(), true)),
+                    )
                 })
                 .when(prefs.log_author, |d| {
                     d.child(

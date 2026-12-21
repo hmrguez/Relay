@@ -39,11 +39,30 @@ impl Markdown {
                     }))
                     .on_click(cx.listener(move |v, _, w, cx| v.choose(action, w, cx)))
                     .child(
-                        div()
+                        row()
+                            .justify_center()
                             .w(px(22.))
-                            .text_center()
                             .text_color(tone(MUTED))
-                            .child(symbol),
+                            .child(match action {
+                                commands::Command::Duplicate => icon("copy").into_any_element(),
+                                commands::Command::Delete => icon("delete").into_any_element(),
+                                commands::Command::Turn(Kind::Bullet) => {
+                                    icon("bullets").into_any_element()
+                                }
+                                commands::Command::Turn(Kind::Task(_)) => {
+                                    icon("task").into_any_element()
+                                }
+                                commands::Command::Turn(Kind::Quote) => {
+                                    icon("quote").into_any_element()
+                                }
+                                commands::Command::Turn(Kind::Code) => {
+                                    icon("code").into_any_element()
+                                }
+                                commands::Command::Turn(Kind::Divider) => {
+                                    icon("minus").into_any_element()
+                                }
+                                _ => div().child(symbol).into_any_element(),
+                            }),
                     )
                     .child(name),
             );

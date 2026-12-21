@@ -18,7 +18,7 @@ impl Ide {
                 A::Explorer(ExplorerAction::Collapse),
                 cx,
             ))
-            .child(tool("plus", "New File", A::Pick(Picker::NewFile), cx))
+            .child(tool("new-file", "New File", A::Pick(Picker::NewFile), cx))
             .child(tool(
                 "panel-left-close",
                 "Hide Project",

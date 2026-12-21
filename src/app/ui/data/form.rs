@@ -24,7 +24,7 @@ impl Ide {
             .child(
                 row()
                     .gap(px(9.))
-                    .child(icon(if pg { "db" } else { "inbox" }).size(px(19.)))
+                    .child(icon(if pg { "db" } else { "bucket" }).size(px(19.)))
                     .child(
                         heading(if pg {
                             "PostgreSQL connection"

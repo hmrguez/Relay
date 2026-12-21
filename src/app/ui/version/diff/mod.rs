@@ -53,7 +53,7 @@ impl Ide {
                     )))
                     .child(spacer())
                     .child(tool(
-                        if unified { "unified" } else { "split" },
+                        if unified { "split" } else { "unified" },
                         if unified {
                             "Switch to Side by Side"
                         } else {
@@ -94,7 +94,7 @@ impl Ide {
                             row()
                                 .id("pan-hint")
                                 .text_color(tone(MUTED))
-                                .child("↔")
+                                .child(icon("compare"))
                                 .tooltip(|w, cx| {
                                     Tooltip::new(
                                         "Scroll horizontally or use the left and right arrow keys",

@@ -28,21 +28,21 @@ pub(super) fn actions(repo: &git::Repo, b: &str) -> Vec<Entry> {
     }
     list.push(item(
         format!("New Branch from {b}…"),
-        "plus",
+        "new-branch",
         prompt(Prompt::Create(b.into())),
     ));
     if local && !active {
         if !current.is_empty() {
             list.push(item(
                 format!("Checkout and Rebase onto {current}"),
-                "arrow-up",
+                "rebase",
                 run(Op::SwitchRebase(b.into(), current.clone())),
             ));
         }
         if tracks {
             list.push(item(
                 "Checkout and Update".into(),
-                "arrow-down",
+                "pull",
                 run(Op::SwitchUpdate(b.into())),
             ));
         }
@@ -54,7 +54,7 @@ pub(super) fn actions(repo: &git::Repo, b: &str) -> Vec<Entry> {
                     "Compare with {}",
                     if current.is_empty() { "HEAD" } else { current }
                 ),
-                "history",
+                "compare",
                 log(format!("HEAD...{b}")),
             )
             .separated(),
@@ -62,22 +62,22 @@ pub(super) fn actions(repo: &git::Repo, b: &str) -> Vec<Entry> {
     }
     list.push(item(
         "Show Diff with Working Tree".into(),
-        "split",
+        "review",
         A::Pick(Picker::WorkingFiles(b.into())),
     ));
-    list.push(item("Show in Git Log".into(), "branch", log(b.into())));
+    list.push(item("Show in Git Log".into(), "git-log", log(b.into())));
     if !active {
         list.push(
             item(
                 format!("Rebase Current onto {b}"),
-                "arrow-up",
+                "rebase",
                 run(Op::Rebase(b.into())),
             )
             .separated(),
         );
         list.push(item(
             format!("Merge {b} into Current"),
-            "arrow-down",
+            "merge",
             run(Op::Merge(b.into())),
         ));
     }
@@ -90,14 +90,10 @@ pub(super) fn actions(repo: &git::Repo, b: &str) -> Vec<Entry> {
         .separated(),
     );
     if active {
-        list.push(item("Update Project…".into(), "arrow-down", run(Op::Pull)));
-        list.push(item("Push…".into(), "arrow-up", run(Op::Push)));
+        list.push(item("Update Project…".into(), "pull", run(Op::Pull)));
+        list.push(item("Push…".into(), "push", run(Op::Push)));
     } else if tracks {
-        list.push(item(
-            "Push…".into(),
-            "arrow-up",
-            run(Op::PushBranch(b.into())),
-        ));
+        list.push(item("Push…".into(), "push", run(Op::PushBranch(b.into()))));
     }
     list.push(
         item(

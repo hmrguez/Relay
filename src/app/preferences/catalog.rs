@@ -24,7 +24,7 @@ impl Section {
         (Self::Appearance, "Appearance", "palette"),
         (Self::Layout, "Layout", "layout-dashboard"),
         (Self::Editor, "Editor", "compose"),
-        (Self::Saving, "Saving", "history"),
+        (Self::Saving, "Saving", "save"),
         (Self::Preview, "Previews", "eye"),
         (Self::Project, "Project", "folder"),
         (Self::Search, "Search", "search"),

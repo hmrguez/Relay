@@ -1,4 +1,5 @@
 mod accessibility;
+mod action_icons;
 mod agents;
 mod assets;
 mod data;

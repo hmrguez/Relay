@@ -58,17 +58,14 @@ impl Ide {
                     .child(dim(hint(&A::Git(GitAction::Menu(None)), cx))),
             );
         for (i, (label, a)) in self.vcs.menu_items().into_iter().enumerate() {
+            let glyph = action_icons::command(&a);
             menu = menu.child(
                 list_item(("git-item", i), a, cx)
                     .h(px(31.))
                     .px(px(9.))
                     .gap(px(9.))
                     .when(i == self.vcs.menu_index, |d| d.bg(tone(SELECTED)))
-                    .child(icon(
-                        [
-                            "commit", "review", "history", "history", "user", "branch", "tag",
-                        ][i],
-                    ))
+                    .child(icon(glyph))
                     .child(label),
             );
         }

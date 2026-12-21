@@ -26,7 +26,7 @@ impl Ide {
             .child(tool("plus", "New Data Source", add.clone(), cx));
         if bucket {
             tools = tools.child(tool(
-                "arrow-up",
+                "upload",
                 "Upload File…",
                 A::Data(SourceAction::Upload),
                 cx,
@@ -156,7 +156,7 @@ impl Ide {
             .when(active, |d| d.font_weight(FontWeight::MEDIUM))
             .child(self.connection_chevron(active, cx))
             .child(
-                icon(if pg { "db" } else { "inbox" }).text_color(tone(if pg {
+                icon(if pg { "db" } else { "bucket" }).text_color(tone(if pg {
                     LINK
                 } else {
                     WARNING

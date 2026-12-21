@@ -117,7 +117,7 @@ impl Ide {
                     for (i, (key, n)) in [
                         (ACCENT, "layout-dashboard"),
                         (EDITOR, "file"),
-                        (KEYWORD, "frame"),
+                        (KEYWORD, "code"),
                         (ADDED, "branch"),
                         (REACT, "folder"),
                         (TERM_BG, "square-terminal"),

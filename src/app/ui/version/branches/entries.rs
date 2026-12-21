@@ -8,10 +8,15 @@ pub(super) fn entries(repo: &git::Repo, folded: &HashSet<String>, q: &str) -> Ve
         search(repo, q)
     };
     for e in [
-        Entry::quick("Update", "arrow-down", run(Op::Pull)),
-        Entry::quick("Push", "arrow-up", run(Op::Push)),
-        Entry::quick("Fetch", "refresh", A::Git(GitAction::Execute(Op::Fetch))),
-        Entry::action("New Branch…".into(), "plus", A::Pick(Picker::NewBranch)).separated(),
+        Entry::quick("Update", "pull", run(Op::Pull)),
+        Entry::quick("Push", "push", run(Op::Push)),
+        Entry::quick("Fetch", "fetch", A::Git(GitAction::Execute(Op::Fetch))),
+        Entry::action(
+            "New Branch…".into(),
+            "new-branch",
+            A::Pick(Picker::NewBranch),
+        )
+        .separated(),
         Entry::action(
             "New Worktree…".into(),
             "folder",
@@ -26,8 +31,8 @@ pub(super) fn entries(repo: &git::Repo, folded: &HashSet<String>, q: &str) -> Ve
         append_tree(&mut rows, repo, folded);
     }
     for e in [
-        Entry::action("Stash Changes…".into(), "inbox", run(Op::Stash)).separated(),
-        Entry::action("Apply Latest Stash…".into(), "arrow-up", run(Op::Apply)),
+        Entry::action("Stash Changes…".into(), "stash", run(Op::Stash)).separated(),
+        Entry::action("Apply Latest Stash…".into(), "unstash", run(Op::Apply)),
     ] {
         if q.is_empty() || utils::fuzzy(&e.label, q).is_some() {
             rows.push(e)
@@ -128,10 +133,10 @@ fn append_tree(rows: &mut Vec<Entry>, repo: &git::Repo, folded: &HashSet<String>
             }
             rows.push(Entry {
                 label: label.into(),
-                icon: if b == &repo.branch || group == "Tags" {
-                    "tag"
-                } else {
-                    "branch"
+                icon: match group {
+                    "Tags" => "tag",
+                    "Remote" => "globe",
+                    _ => "branch",
                 },
                 kind: Kind::Ref(b.clone()),
                 level: level.min(6),

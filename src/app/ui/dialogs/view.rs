@@ -18,7 +18,13 @@ impl Ide {
                     .px(px(18.))
                     .pt(px(16.))
                     .gap(px(8.))
-                    .child(icon(if upload { "upload" } else { "branch" }).size(px(16.)))
+                    .child(
+                        icon(match &d.body {
+                            Body::Git(op) => action_icons::operation(op),
+                            _ => "upload",
+                        })
+                        .size(px(16.)),
+                    )
                     .child(heading(info.title).text_size(px(17.)).line_height(px(23.)))
                     .child(spacer())
                     .child(

@@ -16,15 +16,10 @@ impl Ide {
         let short = height < 232.;
         let trailing = || {
             [
-                tool("arrow-up", "Push…", A::Git(GitAction::Run(Op::Push)), cx),
+                tool("push", "Push…", A::Git(GitAction::Run(Op::Push)), cx),
+                tool("fetch", "Fetch", A::Git(GitAction::Execute(Op::Fetch)), cx),
                 tool(
-                    "refresh",
-                    "Fetch",
-                    A::Git(GitAction::Execute(Op::Fetch)),
-                    cx,
-                ),
-                tool(
-                    "target",
+                    "filter-clear",
                     "Reset Filters",
                     A::Git(GitAction::Filter(Default::default())),
                     cx,
@@ -45,7 +40,12 @@ impl Ide {
             ))
         }
         head = head
-            .child(tool("plus", "New Branch", A::Pick(Picker::NewBranch), cx))
+            .child(tool(
+                "new-branch",
+                "New Branch",
+                A::Pick(Picker::NewBranch),
+                cx,
+            ))
             .when(f != &Default::default(), |d| {
                 d.child(
                     click(
@@ -120,17 +120,12 @@ impl Ide {
                 cx,
             ))
             .child(tool(
-                "plus",
+                "new-branch",
                 "Create Branch",
                 A::Pick(Picker::NewBranch),
                 cx,
             ))
-            .child(tool(
-                "arrow-down",
-                "Pull…",
-                A::Git(GitAction::Run(Op::Pull)),
-                cx,
-            ));
+            .child(tool("pull", "Pull…", A::Git(GitAction::Run(Op::Pull)), cx));
         if !short {
             rail = rail.children(trailing())
         };

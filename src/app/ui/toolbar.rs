@@ -174,7 +174,7 @@ impl Ide {
             )
             .child(divider())
             .child(
-                tool("branch", "Git Log", A::Git(GitAction::Toggle), cx)
+                tool("git-log", "Git Log", A::Git(GitAction::Toggle), cx)
                     .when(self.vcs.visible, active),
             )
             .child(

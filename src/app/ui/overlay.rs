@@ -30,6 +30,7 @@ impl Ide {
             Picker::Conflict(_) => "Couldn’t save file",
         };
         let choices = self.choices(cx);
+        let filtering_git = matches!(mode, Picker::GitFilter(_));
         let rows = ((f32::from(w.viewport_size().height) * 0.58 / 33.) as usize).clamp(1, 16);
         let compact = matches!(
             mode,
@@ -74,8 +75,8 @@ impl Ide {
                     .border_color(tone(EDGE))
                     .when(!compact, |d| d.bg(tone(RAISED)))
                     .child(icon(match mode {
-                        Picker::Line => "target",
-                        Picker::NewFile => "plus",
+                        Picker::Line => "line",
+                        Picker::NewFile => "new-file",
                         Picker::Name(_) => "compose",
                         _ => "search",
                     }))
@@ -124,50 +125,15 @@ impl Ide {
                     .map(|d| match a {
                         A::Editor(EditorAction::Open(p, _))
                         | A::Editor(EditorAction::Usage(p, _)) => d.child(file_icon(&p)),
-                        A::Sessions(SessionAction::New(provider)) => d.child(agent(provider)),
-                        A::Data(SourceAction::Form(sources::Kind::S3, _)) => d.child(icon("inbox")),
-                        A::Data(_)
-                        | A::Sql(DatabaseAction::Connect)
-                        | A::Sql(DatabaseAction::Create) => d.child(icon("db")),
-                        A::Preferences => d.child(icon("settings")),
-                        A::Pick(Picker::Agents) | A::Sessions(SessionAction::NewDefault) => {
-                            d.child(icon("compose"))
+                        A::Git(GitAction::Filter(_)) if filtering_git => {
+                            d.child(icon(match hint.as_str() {
+                                "Branch" => "branch",
+                                "User" => "user",
+                                "Date" => "history",
+                                _ => "filter-clear",
+                            }))
                         }
-                        A::Panel(Panel::Agents) | A::Sessions(SessionAction::Open(_)) => {
-                            d.child(icon("agents"))
-                        }
-                        A::Panel(Panel::Files) | A::Project => d.child(icon("folder")),
-                        A::Panel(Panel::Commit) => d.child(icon("commit")),
-                        A::Editor(EditorAction::TogglePreview) => d.child(icon("eye")),
-                        A::Editor(EditorAction::Close) => d.child(icon("close")),
-                        A::Explorer(ExplorerAction::Reveal) => d.child(icon("target")),
-                        A::Pick(Picker::Recent) => d.child(icon("history")),
-                        A::Pick(Picker::NewFile) => d.child(icon("plus")),
-                        A::Sql(DatabaseAction::Toggle) | A::Pick(Picker::Sources) => {
-                            d.child(icon("db"))
-                        }
-                        A::Review => d.child(icon("review")),
-                        A::Sessions(SessionAction::Split) => d.child(icon("split")),
-                        A::Sql(DatabaseAction::FilterColumn(_) | DatabaseAction::PageSize(_)) => {
-                            d.child(icon("frame"))
-                        }
-                        A::Sql(DatabaseAction::OpenConsole(_))
-                        | A::Terminal(ShellAction::Toggle)
-                        | A::Terminal(ShellAction::New) => d.child(icon("square-terminal")),
-                        A::Run(RunAction::Stop | RunAction::StopTab(_)) => d.child(icon("stop")),
-                        A::Run(RunAction::New) => d.child(icon("plus")),
-                        A::Run(RunAction::Edit(_) | RunAction::EditSelected) => {
-                            d.child(icon("compose"))
-                        }
-                        A::Pick(Picker::Runs) => d.child(icon("settings-2")),
-                        A::Run(_) => d.child(icon("play")),
-                        A::Refresh => d.child(icon("refresh")),
-                        A::Pick(Picker::Branches) | A::Git(_) => d.child(icon("branch")),
-                        A::Editor(EditorAction::Find) | A::Pick(_) => d.child(icon("search")),
-                        A::Sessions(SessionAction::Pin(_)) => d.child(icon("star")),
-                        A::Sessions(SessionAction::Archive(_)) => d.child(icon("inbox")),
-                        A::Sessions(SessionAction::Stop(_)) => d.child(icon("circle-x")),
-                        _ => d.child(icon("chevron-right").size(px(13.))),
+                        _ => d.child(icon(action_icons::command(&a))),
                     })
                     .child(div().flex_1().truncate().child(label))
                     .child(dim(hint).text_size(px(12.)).max_w(relative(0.48)))

@@ -141,7 +141,7 @@ impl Ide {
                 self.sessions.split && matches!(self.page, Page::File(_)),
                 |d| {
                     d.child(tool(
-                        "plus",
+                        "attach",
                         "Attach current file and line",
                         A::Sessions(SessionAction::Attach),
                         cx,

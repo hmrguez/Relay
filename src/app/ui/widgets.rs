@@ -72,7 +72,7 @@ pub(super) fn heading(s: &'static str) -> Div {
 }
 pub(super) fn icon(n: &str) -> Svg {
     svg()
-        .path(format!("icons/{n}.svg"))
+        .path(assets::control_path(n))
         .size(px(15.))
         .flex_none()
         .text_color(tone(ICON))
