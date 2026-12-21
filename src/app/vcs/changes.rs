@@ -38,6 +38,7 @@ impl Ide {
                 }
                 if let Some(log) = log {
                     let selected = g.current().map(|r| r.hash.clone());
+                    g.rows.take();
                     g.log = log.unwrap_or_else(|e| {
                         g.error = e.to_string();
                         vec![]

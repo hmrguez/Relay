@@ -13,72 +13,89 @@ pub(super) fn check(on: bool) -> Div {
         })
 }
 impl Ide {
-    pub(super) fn commit_changes(&self, compact: bool, cx: &Cx) -> Stateful<Div> {
+    pub(super) fn commit_changes(&self, compact: bool, cx: &Cx) -> Div {
         let g = &self.vcs;
-        let mut list = col().id("changes").overflow_y_scroll().flex_1().px(px(7.));
+        enum Row {
+            Group(bool, usize, bool),
+            File(usize),
+        }
+        let mut rows = vec![];
         for new in [false, true] {
-            let files: Vec<_> = g
+            let start = rows.len();
+            let mut count = 0;
+            let mut checked = true;
+            for (i, c) in g
                 .repo
                 .changes
                 .iter()
                 .enumerate()
                 .filter(|(_, r)| (r.code == "??") == new)
-                .collect();
-            if new && files.is_empty() {
-                continue;
+            {
+                count += 1;
+                checked &= g.checked.contains(&c.path);
+                if !g.folded[new as usize] {
+                    rows.push(Row::File(i));
+                }
             }
-            let folded = g.folded[new as usize];
-            let checked = files.iter().all(|(_, r)| g.checked.contains(&r.path));
-            let label = if new { "Untracked" } else { "Changes" };
-            list = list.child(
-                click(label, A::Git(GitAction::Fold(new)), cx)
-                    .h(px(if compact { 22. } else { 28. }))
-                    .flex_none()
-                    .bg(tone(RAISED))
-                    .px(px(6.))
-                    .gap(px(7.))
-                    .child(
-                        icon(if folded {
-                            "chevron-right"
-                        } else {
-                            "chevron-down"
-                        })
-                        .size(px(14.))
-                        .when(files.is_empty(), |d| d.invisible()),
-                    )
-                    .when(!files.is_empty(), |d| {
-                        d.child(
-                            click(
-                                if new { "new-check" } else { "tracked-check" },
-                                A::Git(GitAction::Group(new)),
-                                cx,
-                            )
-                            .child(check(checked)),
+            if !new || count > 0 {
+                rows.insert(start, Row::Group(new, count, checked));
+            }
+        }
+        let height = px(if compact { 22. } else { 29. });
+        let list = virtual_rows("changes", rows.len(), cx, move |v, pos, cx| {
+            let g = &v.vcs;
+            match rows[pos] {
+                Row::Group(new, count, checked) => {
+                    let label = if new { "Untracked" } else { "Changes" };
+                    let folded = g.folded[new as usize];
+                    click(label, A::Git(GitAction::Fold(new)), cx)
+                        .w_full()
+                        .h(height)
+                        .flex_none()
+                        .bg(tone(RAISED))
+                        .px(px(6.))
+                        .gap(px(7.))
+                        .child(
+                            icon(if folded {
+                                "chevron-right"
+                            } else {
+                                "chevron-down"
+                            })
+                            .size(px(14.))
+                            .when(count == 0, |d| d.invisible()),
                         )
-                    })
-                    .child(heading(label))
-                    .when(!files.is_empty(), |d| d.child(dim(files.len().to_string()))),
-            );
-            if folded {
-                continue;
-            }
-            for (i, c) in files {
-                let p = Path::new(&c.path);
-                let active =
-                    g.diff.path == c.path && self.page == Page::Review && g.revision.is_none();
-                let op = if c.code.starts_with(' ') || new {
-                    Op::Stage(c.path.clone())
-                } else {
-                    Op::Unstage(c.path.clone())
-                };
-                let title = op.label();
-                list = list.child(
+                        .when(count > 0, |d| {
+                            d.child(
+                                click(
+                                    if new { "new-check" } else { "tracked-check" },
+                                    A::Git(GitAction::Group(new)),
+                                    cx,
+                                )
+                                .child(check(checked)),
+                            )
+                        })
+                        .child(heading(label))
+                        .when(count > 0, |d| d.child(dim(count.to_string())))
+                }
+                Row::File(i) => {
+                    let c = &g.repo.changes[i];
+                    let new = c.code == "??";
+                    let p = Path::new(&c.path);
+                    let active =
+                        g.diff.path == c.path && v.page == Page::Review && g.revision.is_none();
+                    let op = if c.code.starts_with(' ') || new {
+                        Op::Stage(c.path.clone())
+                    } else {
+                        Op::Unstage(c.path.clone())
+                    };
+                    let title = op.label();
                     click(
                         ("change", i),
                         A::Git(GitAction::Diff(c.path.clone(), None)),
                         cx,
                     )
-                    .h(px(if compact { 22. } else { 29. }))
+                    .w_full()
+                    .h(height)
                     .flex_none()
                     .pl(px(27.))
                     .pr(px(6.))
@@ -92,7 +109,7 @@ impl Ide {
                     )
                     .child(file_icon(p))
                     .child(file_label(p).text_color(tone(color(&c.code))))
-                    .map(|d| self.full_label(d, c.path.clone()))
+                    .map(|d| v.full_label(d, c.path.clone()))
                     .child(
                         click(("stage", i), A::Git(GitAction::Execute(op)), cx)
                             .flex_none()
@@ -104,10 +121,10 @@ impl Ide {
                             .invisible()
                             .group_hover("change", |d| d.visible())
                             .tooltip(move |w, cx| Tooltip::new(title.clone()).build(w, cx)),
-                    ),
-                );
+                    )
+                }
             }
-        }
-        list
+        });
+        col().flex_1().px(px(7.)).child(list)
     }
 }

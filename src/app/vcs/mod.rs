@@ -61,7 +61,8 @@ pub struct Vcs {
     pub range: (usize, usize),
     pub error: String,
     pub log_focus: FocusHandle,
-    pub log_scroll: ScrollHandle,
+    pub log_scroll: UniformListScrollHandle,
+    rows: std::cell::OnceCell<Vec<LogRow>>,
     version: u64,
     details: u64,
     diff_id: u64,
@@ -76,7 +77,15 @@ impl Vcs {
                 .multi_line(true)
                 .placeholder("Commit Message")
         });
-        for field in [&search, &branch_search, &message] {
+        cx.subscribe(&search, |v, _, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::Change) {
+                v.vcs.rows.take();
+                v.vcs.log_scroll.scroll_to_item(0, ScrollStrategy::Top);
+            }
+            cx.notify()
+        })
+        .detach();
+        for field in [&branch_search, &message] {
             cx.subscribe(field, |_, _, _: &InputEvent, cx| cx.notify())
                 .detach()
         }
@@ -111,7 +120,8 @@ impl Vcs {
             range: (1, 1),
             error: String::new(),
             log_focus: cx.focus_handle(),
-            log_scroll: ScrollHandle::new(),
+            log_scroll: Default::default(),
+            rows: Default::default(),
             version: 0,
             details: 0,
             diff_id: 0,
@@ -194,21 +204,6 @@ impl Vcs {
     pub fn current(&self) -> Option<&Commit> {
         self.selected.and_then(|i| self.log.get(i))
     }
-    pub fn matching(&self, cx: &App) -> Vec<usize> {
-        let q = self.search.read(cx).value().to_lowercase();
-        self.log
-            .iter()
-            .enumerate()
-            .filter(|(_, r)| {
-                q.is_empty()
-                    || r.subject.to_lowercase().contains(&q)
-                    || r.hash.starts_with(&q)
-                    || r.author.to_lowercase().contains(&q)
-                    || r.body.to_lowercase().contains(&q)
-            })
-            .map(|(i, _)| i)
-            .collect()
-    }
     pub fn menu_items(&self) -> Vec<(String, IdeCommand)> {
         use IdeCommand as A;
         let (a, b) = self.range;
@@ -231,4 +226,6 @@ impl Vcs {
 }
 mod actions;
 mod changes;
+mod history;
 mod operations;
+pub(super) use history::LogRow;
