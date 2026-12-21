@@ -6,7 +6,6 @@ pub(in crate::app) struct Table {
     pub filter: Field,
     pub columns: Vec<String>,
     pub grid: Grid,
-    pub(super) layout: Columns,
     pub more: bool,
     pub loading: bool,
 }
@@ -69,7 +68,6 @@ impl Ide {
                 column: None,
             },
             grid: Grid::default(),
-            layout: Default::default(),
             more: false,
             loading: false,
         }));
@@ -111,7 +109,6 @@ impl Ide {
                     return;
                 };
                 table.loading = false;
-                table.layout = Default::default();
                 table.grid = result.unwrap_or_else(|e| Grid {
                     message: e.to_string(),
                     ..Default::default()

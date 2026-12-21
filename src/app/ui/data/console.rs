@@ -101,21 +101,34 @@ impl Ide {
                         d.child(dim(self.console.grid.message.clone()))
                     }),
             )
-            .child(self.results(width, cx))
+            .child(self.results(cx))
     }
 
-    pub(super) fn results(&self, viewport: f32, cx: &Cx) -> Stateful<Div> {
+    pub(super) fn results(&self, cx: &Cx) -> Stateful<Div> {
         let prefs = cx.global::<Preferences>().behavior;
         let grid = self.console.grid();
-        let columns = self.console.columns();
+        let widths: Vec<f32> = grid
+            .columns
+            .iter()
+            .enumerate()
+            .map(|(i, name)| {
+                let longest = grid
+                    .rows
+                    .iter()
+                    .filter_map(|row| row.get(i))
+                    .take(80)
+                    .map(|s| s.chars().take(40).count())
+                    .max()
+                    .unwrap_or_default();
+                (longest.max(name.chars().count()) as f32 * 7.8 + 28.).clamp(54., 320.)
+            })
+            .collect();
         let offset = self.row_offset(cx);
         let gutter = offset.map_or(0., |start| {
             ((start + grid.rows.len()).to_string().len() as f32 * 8. + 20.).max(42.)
         });
-        let edges = columns.edges(grid);
-        let width = edges[grid.columns.len()] + gutter;
-        let visible = columns.visible(&edges, gutter, viewport);
-        let skip = edges[visible.start];
+        let width = widths.iter().sum::<f32>() + gutter;
+        let count = grid.columns.len();
         let number = move |label: String| {
             div()
                 .w(px(gutter))
@@ -130,7 +143,7 @@ impl Ide {
         };
         let cell = move |i: usize| {
             div()
-                .w(px(edges[i + 1] - edges[i]))
+                .w(px(widths[i]))
                 .flex_none()
                 .px(px(12.))
                 .border_r_1()
@@ -139,7 +152,6 @@ impl Ide {
         let mut table = col()
             .id(("results", self.console.table_id as usize))
             .flex_1()
-            .track_scroll(&columns.scroll)
             .map(dominant_axis);
         if width > 0. {
             table = table.child(
@@ -151,8 +163,7 @@ impl Ide {
                     .flex_none()
                     .font_weight(FontWeight::MEDIUM)
                     .when(offset.is_some(), |d| d.child(number("#".into())))
-                    .child(div().w(px(skip)).flex_none())
-                    .children(visible.clone().map(|i| {
+                    .children((0..count).map(|i| {
                         cell(i)
                             .debug_selector(|| format!("column-{i}"))
                             .truncate()
@@ -220,8 +231,7 @@ impl Ide {
                                 .when_some(offset, |d, start| {
                                     d.child(number((start + i + 1).to_string()))
                                 })
-                                .child(div().w(px(skip)).flex_none())
-                                .children(visible.clone().map(|j| {
+                                .children((0..count).map(|j| {
                                     let value = values.get(j).cloned().unwrap_or_default();
                                     cells::result_cell(cell(j), (i, j), value, &hover, cx)
                                 }))

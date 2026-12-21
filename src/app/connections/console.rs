@@ -19,7 +19,6 @@ pub(in crate::app) struct Console {
     pub(in crate::app) page_size: usize,
     pub(in crate::app) table_id: u64,
     pub(in crate::app) grid: database::Grid,
-    pub(super) layout: Columns,
     pub(in crate::app) query_id: u64,
 }
 impl Console {
@@ -35,7 +34,6 @@ impl Console {
             page_size: cx.global::<Preferences>().behavior.page_size.into(),
             table_id: 0,
             grid: Default::default(),
-            layout: Default::default(),
             query_id: 0,
         }
     }
@@ -58,7 +56,6 @@ impl Console {
         self.tables.clear();
         self.writes = false;
         self.grid = Default::default();
-        self.layout = Default::default();
         self.query_id += 1;
         self.sql = code_input("sql", "SELECT sqlite_version();".into(), w, cx);
     }
@@ -122,7 +119,6 @@ impl Ide {
                 if let Ok(t) = tables {
                     v.console.tables = t
                 }
-                v.console.layout = Default::default();
                 v.console.grid = result.unwrap_or_else(|e| database::Grid {
                     message: e.to_string(),
                     ..Default::default()

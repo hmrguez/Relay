@@ -1,7 +1,5 @@
 use super::*;
 mod actions;
-mod columns;
-use columns::Columns;
 mod console;
 pub(super) use console::{Console, DataView};
 #[derive(Clone, PartialEq, Eq)]
