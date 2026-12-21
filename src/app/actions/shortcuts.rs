@@ -1,6 +1,6 @@
 use super::{
-    DatabaseAction, GitAction, Ide, IdeCommand, Panel, Picker, RunAction, SHORTCUTS, SessionAction,
-    Shortcut,
+    DatabaseAction, EditorAction, GitAction, Ide, IdeCommand, Panel, Picker, RunAction, SHORTCUTS,
+    SessionAction, ShellAction, Shortcut,
 };
 use crate::app::{Page, Preferences, ui::layout::Area};
 use IdeCommand as A;
@@ -132,14 +132,21 @@ impl Ide {
             database: self.console.visible,
             review: self.page == Page::Review,
         };
-        context.resolve(&value, prefs).or_else(|| {
+        let action = context.resolve(&value, prefs).or_else(|| {
             // A global binding set in another project still owns its key,
             // even when its command is inactive in this context.
             let (id, _) = self.settings.run_keys.iter().find(|(_, k)| **k == value)?;
             self.configuration(id)?;
             prefs.check_key(None, &value).ok()?;
             Some(A::Run(RunAction::Launch(id.clone())))
-        })
+        })?;
+        if action == A::Editor(EditorAction::Close)
+            && self.shells.visible
+            && self.shells.focus.contains_focused(w, cx)
+        {
+            return Some(A::Terminal(ShellAction::Toggle));
+        }
+        Some(action)
     }
 }
 

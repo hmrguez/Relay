@@ -50,3 +50,61 @@ impl Ide {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Ide, Page, Preferences, ShellTab, Terminal};
+    use gpui::{AppContext, TestAppContext};
+
+    #[gpui::test]
+    fn close_shortcut_follows_terminal_focus(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            let mut prefs = Preferences::default();
+            prefs.reduce_motion = true;
+            cx.set_global(prefs);
+        });
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("sample.txt");
+        std::fs::write(&path, "keep open").unwrap();
+        let mut entity = None;
+        let (_, cx) = cx.add_window_view(|w, cx| {
+            let ide = cx.new(|cx| {
+                let mut v = Ide::new(root.path().to_owned(), w, cx);
+                v.load_id += 1;
+                v.ready = true;
+                v.buffer(&path, w, cx).unwrap();
+                v.page = Page::File(path.clone());
+                let term = Terminal::spawn(root.path(), "/bin/cat", &[], cx).unwrap();
+                v.shells.tabs.push(ShellTab { term, run: None });
+                v
+            });
+            entity = Some(ide.clone());
+            gpui_component::Root::new(ide, w, cx)
+        });
+        let ide = entity.unwrap();
+        cx.simulate_keystrokes("cmd-7");
+        cx.run_until_parked();
+        cx.update(|w, cx| {
+            let v = ide.read(cx);
+            assert!(v.shells.visible && v.shells.tabs[0].term.read(cx).focus.is_focused(w));
+        });
+        cx.simulate_keystrokes("cmd-w");
+        cx.update(|w, cx| {
+            let v = ide.read(cx);
+            assert!(!v.shells.visible);
+            assert_eq!(v.shells.tabs.len(), 1);
+            assert!(v.page == Page::File(path));
+            assert!(v.page_handle(cx).is_focused(w));
+        });
+
+        cx.simulate_keystrokes("cmd-7");
+        cx.update(|w, cx| ide.read(cx).focus_page(w, cx));
+        cx.simulate_keystrokes("cmd-w");
+        cx.update(|_, cx| {
+            let v = ide.read(cx);
+            assert!(v.shells.visible);
+            assert!(v.page == Page::Empty);
+        });
+    }
+}

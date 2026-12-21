@@ -40,7 +40,8 @@ To run a specific configuration or package script, press **⌥⌘R** and click t
 | ⌘L | Go to a line or line and column, such as `42:8` |
 | ⌘⌥← / ⌘⌥→ | Navigate back or forward |
 | ⌘[ / ⌘] | Navigate back or forward |
-| ⌘S / ⌘W | Save all files or close the current editor |
+| ⌘S | Save all files |
+| ⌘W | Hide the terminal panel when it has focus, otherwise close the current editor |
 
 Use the arrow keys and Return in the Project tree and search results. Left collapses a folder or selects the parent. Right expands a folder or selects its first child. Mouse buttons 4 and 5 also navigate back and forward.
 
