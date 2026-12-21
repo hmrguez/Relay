@@ -33,11 +33,12 @@ pub fn excluded(path: &Path) -> bool {
         )
     )
 }
-pub fn tree(root: &Path, open: &HashSet<PathBuf>) -> Vec<(PathBuf, usize, bool)> {
+pub fn tree(root: &Path, open: &HashSet<PathBuf>, show_git: bool) -> Vec<(PathBuf, usize, bool)> {
     fn add(
         p: &Path,
         depth: usize,
         open: &HashSet<PathBuf>,
+        show_git: bool,
         list: &mut Vec<(PathBuf, usize, bool)>,
     ) {
         let dir = p.is_dir();
@@ -50,15 +51,19 @@ pub fn tree(root: &Path, open: &HashSet<PathBuf>) -> Vec<(PathBuf, usize, bool)>
             .flatten()
             .flatten()
             .map(|e| e.path())
-            .filter(|p| !matches!(name(p).as_str(), ".git" | ".DS_Store"))
+            .filter(|p| match name(p).as_str() {
+                ".git" => show_git && p.is_dir(),
+                ".DS_Store" => false,
+                _ => true,
+            })
             .collect();
         items.sort_by_cached_key(|p| (!p.is_dir(), name(p).to_lowercase().replace('.', "!")));
         for item in items {
-            add(&item, depth + 1, open, list)
+            add(&item, depth + 1, open, show_git, list)
         }
     }
     let mut list = vec![];
-    add(root, 0, open, &mut list);
+    add(root, 0, open, show_git, &mut list);
     list
 }
 pub fn index(root: &Path) -> Vec<PathBuf> {
@@ -89,4 +94,23 @@ fn reveal_skips_dependency_trees_relative_to_the_open_project() {
         Path::new("/app/node_modules/pkg"),
         Path::new("/app/node_modules/pkg/index.ts")
     ));
+}
+
+#[test]
+fn git_folder_visibility_only_changes_the_tree() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let git = root.join(".git");
+    fs::create_dir(&git).unwrap();
+    let head = git.join("HEAD");
+    fs::write(&head, "ref: refs/heads/main").unwrap();
+    fs::write(root.join(".DS_Store"), "").unwrap();
+    let open = HashSet::from([root.to_owned(), git.clone()]);
+    assert_eq!(tree(root, &open, false).len(), 1);
+    let shown = tree(root, &open, true);
+    assert_eq!(shown.len(), 3);
+    assert_eq!(shown[1], (git, 1, true));
+    assert_eq!(shown[2], (head.clone(), 2, false));
+    assert!(!index(root).contains(&head));
+    assert!(!auto_reveal(root, &head));
 }

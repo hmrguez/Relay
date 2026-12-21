@@ -34,6 +34,17 @@ impl Ide {
                 });
             }
         }
+        if old.show_git_folder != new.show_git_folder {
+            self.files.refresh = None;
+            self.files.motion = None;
+            let previous = self.files.entries.get(self.files.index).map(|e| &e.0);
+            let entries = self.project_tree(cx);
+            self.files.index = entries
+                .iter()
+                .position(|e| Some(&e.0) == previous)
+                .unwrap_or_default();
+            self.files.entries = entries;
+        }
         if old.page_size != new.page_size {
             self.console.page_size = new.page_size.into();
         }

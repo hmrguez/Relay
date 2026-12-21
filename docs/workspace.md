@@ -84,6 +84,7 @@ Relay stores preferences, recent paths, layout, connection details, and session 
 ## Edit and preview files
 
 - **⌘2** shows the project tree. Use **⌘P** for a path, **⌘E** for recent files, or **⇧⌘F** for text across the project.
+- To browse Git metadata, enable **Settings → Project → Show .git folder**. [See the project tree with Git metadata visible](screenshots/icons.png). Relay keeps it hidden by default and excludes it from project search.
 - Folder badges identify roles such as source code, tests, and dependencies. A folder with three dots is an unrecognized hidden folder. Toggle **Settings → Project → File and folder icons** to hide or show tree icons.
 - Markdown and SVG open in preview. Choose **Raw** to edit the source and **Preview** to check your changes. In a narrow editor, open **…** for **Edit source**, **Show preview**, and **Reveal in Project**. Find and Go to Line switch to source.
 - Raster images show the first frame over a checkerboard where transparent. SVG previews support embedded images and skip external file references.

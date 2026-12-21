@@ -48,7 +48,7 @@ impl Ide {
         self.settings.recent.truncate(80);
         self.persist();
         if cx.global::<Preferences>().behavior.auto_reveal {
-            self.reveal(false);
+            self.reveal(false, cx);
         }
         self.focus_page(w, cx);
         if let Some(pos) = pos {
@@ -119,7 +119,7 @@ impl Ide {
                 self.editor.preview = None;
             }
             if cx.global::<Preferences>().behavior.auto_reveal {
-                self.reveal(false);
+                self.reveal(false, cx);
             }
             self.focus_page(w, cx);
             if let Some(pos) = pos {

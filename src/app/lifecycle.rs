@@ -84,7 +84,7 @@ impl Ide {
     }
     pub(super) fn refresh(&mut self, cx: &mut Cx) {
         self.files.refresh = None;
-        self.files.entries = project::tree(&self.root, &self.files.dirs);
+        self.files.entries = self.project_tree(cx);
         self.scan_chats(cx);
         let id = self.load_id;
         let root = self.root.clone();

@@ -180,6 +180,7 @@ catalog! {
     Project "Tree" {
         tree_height: u16 = 29, " pt" [22, 24, 26, 29, 32, 36, 40] => "Tree row height", "Adjust spacing between files and folders.";
         tree_indent: u16 = 15, " pt" [8, 10, 12, 15, 18, 20, 24] => "Folder indentation", "Horizontal offset for each level of nesting.";
+        show_git_folder: bool = false => "Show .git folder", "Include Git metadata in the project tree. Project search still skips it.";
         tree_icons: bool = true => "File and folder icons", "Show type icons next to names in Project.";
         dim_excluded: bool = true => "Dim excluded items", "Mute files and folders excluded from indexing.";
     }

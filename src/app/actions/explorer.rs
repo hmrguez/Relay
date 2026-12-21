@@ -29,7 +29,7 @@ impl IdeAction for ExplorerAction {
             Reveal => {
                 ide.panel = Panel::Files;
                 w.focus(&ide.files.focus);
-                ide.reveal(true)
+                ide.reveal(true, cx)
             }
             Collapse => {
                 let root_closed = !ide.files.dirs.contains(&ide.root);
