@@ -12,7 +12,7 @@ fn catalog_round_trips_and_all_controls_are_reachable() {
         assert!(!s.modified(&prefs), "incorrect default for {}", s.label);
         assert!(page::rows(s.section).contains(&Some(i)));
         assert!(
-            search_index(&s.label.to_lowercase())
+            search_index(&s.label.to_lowercase(), &prefs)
                 .iter()
                 .any(|(_, t)| matches!(t, Target::Setting(n) if *n == i))
         );
@@ -22,6 +22,12 @@ fn catalog_round_trips_and_all_controls_are_reachable() {
             s.values
         };
         assert!(choices.is_sorted() && choices.contains(&s.default));
+        if !s.choices.is_empty() {
+            assert!(s.choices.len() <= 3, "three focus targets per setting");
+            for (index, label) in s.choices.iter().enumerate() {
+                assert_eq!(s.display(index as u16), *label);
+            }
+        }
         let other = *choices.iter().find(|&&v| v != s.default).unwrap();
         (s.set)(&mut prefs, other);
         assert_eq!((s.get)(&prefs), other);
@@ -164,3 +170,5 @@ fn settings_search_reveals_rows_reset_and_cancel_are_local(cx: &mut TestAppConte
         assert!(&prefs == cx.global::<Preferences>());
     });
 }
+
+mod agents;

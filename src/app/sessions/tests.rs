@@ -138,7 +138,10 @@ fn parallel_turns_track_their_own_terminal_and_seen_state(cx: &mut TestAppContex
             cx.global_mut::<Preferences>().behavior.completion_sound = false;
             v.agent_event(&a, &Status(Working), w, cx);
             v.agent_event(&a, &Status(Done), w, cx);
-            assert!(v.sessions.has_unread(&v.settings));
+            assert!(
+                v.sessions
+                    .has_unread(&v.settings, cx.global::<Preferences>())
+            );
             assert_eq!(CHIMES.get(), 3);
         })
     });
@@ -146,20 +149,22 @@ fn parallel_turns_track_their_own_terminal_and_seen_state(cx: &mut TestAppContex
 
 #[test]
 fn session_rows_follow_archiving_and_keep_original_indices() {
+    let prefs = Preferences::default();
     let mut sessions = super::Sessions::default();
     let mut settings = super::Settings::default();
     sessions.chats = ["one", "two", "three"]
         .map(|id| Chat::new(entry(id), false))
         .into();
-    assert_eq!(sessions.visible_rows(&settings), [0, 1, 2]);
+    assert_eq!(sessions.visible_rows(&settings, &prefs), [0, 1, 2]);
     settings.archived.insert("two".into());
-    assert_eq!(sessions.visible_rows(&settings), [0, 2]);
+    assert_eq!(sessions.visible_rows(&settings, &prefs), [0, 2]);
     sessions.show_archived = true;
-    assert_eq!(sessions.visible_rows(&settings), [1]);
+    assert_eq!(sessions.visible_rows(&settings, &prefs), [1]);
 }
 
 #[test]
 fn empty_sessions_stay_out_of_recent_archived_and_unread() {
+    let prefs = Preferences::default();
     let mut sessions = super::Sessions::default();
     let mut settings = super::Settings::default();
     let mut claude = entry("claude");
@@ -177,11 +182,11 @@ fn empty_sessions_stay_out_of_recent_archived_and_unread() {
             failed: true,
         },
     );
-    assert_eq!(sessions.visible_rows(&settings), [1]);
-    assert!(!sessions.has_unread(&settings));
+    assert_eq!(sessions.visible_rows(&settings, &prefs), [1]);
+    assert!(!sessions.has_unread(&settings, &prefs));
     sessions.show_archived = true;
-    assert!(sessions.visible_rows(&settings).is_empty());
+    assert!(sessions.visible_rows(&settings, &prefs).is_empty());
 
     sessions.chats[2].pending = false;
-    assert_eq!(sessions.visible_rows(&settings), [2]);
+    assert_eq!(sessions.visible_rows(&settings, &prefs), [2]);
 }

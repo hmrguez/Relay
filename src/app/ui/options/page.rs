@@ -74,7 +74,41 @@ impl Ide {
             let last = entries.get(pos + 1).is_none_or(Option::is_none);
             let s = &SETTINGS[i];
             let value = (s.get)(&o.draft);
-            let item = if s.values.is_empty() {
+            let item = if !s.choices.is_empty() {
+                let segments = s.choices.iter().enumerate().map(|(index, &label)| {
+                    let selected = value as usize == index;
+                    plain_control(("choice-setting", 3 * i + index), cx, move |v, _, _| {
+                        (s.set)(&mut v.options.draft, index as u16)
+                    })
+                    .map(|d| o.page_targets[3 * i + index].track(d))
+                    .debug_selector(move || format!("setting-{}-{label}", s.label))
+                    .flex_1()
+                    .h(px(28.))
+                    .justify_center()
+                    .when(selected, |d| {
+                        d.bg(tone(SELECTED)).font_weight(FontWeight::MEDIUM)
+                    })
+                    .when(!selected, |d| {
+                        d.text_color(tone(MUTED)).hover(|d| d.bg(tone(HOVER)))
+                    })
+                    .child(label)
+                });
+                col()
+                    .px(px(20.))
+                    .py(px(14.))
+                    .gap(px(10.))
+                    .child(description(s.label, s.help).flex_none())
+                    .child(
+                        row()
+                            .bg(tone(RAISED))
+                            .border_1()
+                            .border_color(tone(EDGE))
+                            .rounded(px(9.))
+                            .p(px(2.))
+                            .children(segments),
+                    )
+                    .into_any_element()
+            } else if s.values.is_empty() {
                 toggle(s.label, value != 0, s.help, cx, move |p| {
                     (s.set)(p, 1 - value)
                 })

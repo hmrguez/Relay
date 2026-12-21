@@ -63,11 +63,14 @@ impl Ide {
         else {
             return;
         };
+        let enabled = cx.global::<Preferences>().agent_enabled(chat.info.agent);
         match event {
             AgentEvent::Thread(prefix) => {
                 if chat.pending && chat.thread_prefix.is_none() {
                     chat.thread_prefix = Some(prefix.clone());
-                    self.scan_chats(cx);
+                    if enabled {
+                        self.scan_chats(cx);
+                    }
                 }
             }
             AgentEvent::Status(status) => {
@@ -91,14 +94,15 @@ impl Ide {
                         // Working clears the previous result, so repeating a
                         // completion report cannot play a second sound.
                         let previous = self.settings.results.insert(id, result);
-                        if result.unread
+                        if enabled
+                            && result.unread
                             && previous.is_none()
                             && cx.global::<Preferences>().behavior.completion_sound
                         {
                             play_completion_sound();
                         }
                         self.persist();
-                        if pending {
+                        if enabled && pending {
                             self.scan_chats(cx);
                         }
                     }

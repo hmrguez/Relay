@@ -8,9 +8,9 @@ pub(super) enum Target {
 }
 
 pub(crate) fn search_index_len() -> usize {
-    search_index("").len()
+    search_index("", &Preferences::default()).len()
 }
-pub(super) fn search_index(query: &str) -> Vec<(&'static str, Target)> {
+pub(super) fn search_index(query: &str, prefs: &Preferences) -> Vec<(&'static str, Target)> {
     let names = Section::ALL.iter().map(|&(s, label, _)| (label, s)).chain([
         ("Code font", Section::Appearance),
         ("Language servers (LSP)", Section::Languages),
@@ -25,8 +25,15 @@ pub(super) fn search_index(query: &str) -> Vec<(&'static str, Target)> {
                 .iter()
                 .enumerate()
                 .filter(|(_, s)| {
-                    let text = format!("{} {} {} {}", s.section.label(), s.group, s.label, s.help)
-                        .to_lowercase();
+                    let text = format!(
+                        "{} {} {} {} {}",
+                        s.section.label(),
+                        s.group,
+                        s.label,
+                        s.help,
+                        s.choices.join(" ")
+                    )
+                    .to_lowercase();
                     query.split_whitespace().all(|word| text.contains(word))
                 })
                 .map(|(i, s)| (s.label, Target::Setting(i))),
@@ -48,8 +55,9 @@ pub(super) fn search_index(query: &str) -> Vec<(&'static str, Target)> {
         .chain(
             SHORTCUTS
                 .iter()
-                .filter(|s| matches(s.name) || matches(s.group))
-                .map(|s| (s.name, Target::Key(s.name))),
+                .filter_map(|s| Some((s.label(prefs)?, s.group)))
+                .filter(|(label, group)| matches(label) || matches(group))
+                .map(|(label, _)| (label, Target::Key(label))),
         )
         .collect();
     hits.sort_by_key(|(name, _)| {
@@ -71,7 +79,7 @@ impl Ide {
     pub(in crate::app) fn first_setting(&mut self, w: &mut Window, cx: &mut Cx) {
         let q = self.options.index.read(cx).value().trim().to_lowercase();
         if !q.is_empty()
-            && let Some(&(_, target)) = search_index(&q).first()
+            && let Some(&(_, target)) = search_index(&q, &self.options.draft).first()
         {
             self.select_setting(target, w, cx);
         }

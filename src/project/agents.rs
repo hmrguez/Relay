@@ -158,8 +158,19 @@ fn claude_title(path: &Path) -> Option<String> {
     }
     None
 }
-pub fn sessions(root: &Path) -> Vec<Session> {
-    let mut list = codex(root).unwrap_or_default();
+pub fn sessions(root: &Path, only: Option<Agent>) -> Vec<Session> {
+    let mut list = if only == Some(Agent::Claude) {
+        Vec::new()
+    } else {
+        codex(root).unwrap_or_default()
+    };
+    if only != Some(Agent::Codex) {
+        list.extend(claude(root));
+    }
+    list.sort_by_key(|s| std::cmp::Reverse(s.time));
+    list
+}
+fn claude(root: &Path) -> impl Iterator<Item = Session> {
     let dir = std::env::var_os("CLAUDE_CONFIG_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| home().join(".claude"))
@@ -168,15 +179,11 @@ pub fn sessions(root: &Path) -> Vec<Session> {
             root.to_string_lossy()
                 .replace(|c: char| !c.is_ascii_alphanumeric(), "-"),
         );
-    list.extend(
-        fs::read_dir(dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter_map(claude_session),
-    );
-    list.sort_by_key(|s| std::cmp::Reverse(s.time));
-    list
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(claude_session)
 }
 fn claude_session(entry: fs::DirEntry) -> Option<Session> {
     let p = entry.path();

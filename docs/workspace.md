@@ -33,6 +33,10 @@ Press **⌘.** to stop the selected run and keep its output. If it’s still run
 
 ## Connect an agent
 
+In **Settings → Sessions → Enabled agents**, choose **Both** (the default), **Codex**, or **Claude Code**. This applies to every project. With one agent enabled, **New session** and **⌥⇧Return** start that agent directly. **⌘5** also skips the picker when opening a split without a session.
+
+Relay hides the other agent’s history, shortcuts, and notifications. Its running terminals stay alive. Re-enable the agent to see its conversations again, including pins and archived sessions.
+
 Use the same CLI you would run from a terminal. Each agent handles its own sign-in, project trust, and command permissions.
 
 | Agent | How Relay finds the executable | Path override |
@@ -46,7 +50,7 @@ If a CLI works in Terminal but Relay cannot find it, launch the executable direc
 RELAY_CODEX="$(command -v codex)" dist/Relay.app/Contents/MacOS/Relay "/path/to/project"
 ```
 
-1. Open a file with **⌘P**. Press **⌥⇧Return** to choose an agent. The terminal starts in the project folder.
+1. Open a file with **⌘P**. Press **⌥⇧Return** and choose an agent if prompted. The terminal starts in the project folder.
 2. Press **⌘5** to see the file and session together. Use the paperclip in the session header to insert the file path. In the source editor, Relay also includes the line number. Check the prompt before pressing Return.
 3. Use **⌘1** to switch sessions, **⌘7** for a local shell, or **⌘4** to [review the working tree](git.md).
 

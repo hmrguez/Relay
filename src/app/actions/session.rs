@@ -1,6 +1,6 @@
-use super::{Cx, Ide, IdeAction, Picker};
+use super::{Cx, Ide, IdeAction, IdeCommand, Picker};
 use crate::{
-    app::{Page, sessions::Chat},
+    app::{Page, Preferences, sessions::Chat},
     project::{self, Agent},
     utils,
 };
@@ -9,6 +9,16 @@ use std::collections::HashSet;
 fn toggle(set: &mut HashSet<String>, id: String) {
     if !set.remove(&id) {
         set.insert(id);
+    }
+}
+
+impl IdeCommand {
+    pub fn new_session(prefs: &Preferences) -> Self {
+        if prefs.only_agent.is_some() {
+            Self::Sessions(SessionAction::NewDefault)
+        } else {
+            Self::Pick(Picker::Agents)
+        }
     }
 }
 
@@ -28,9 +38,12 @@ impl IdeAction for SessionAction {
     fn perform(self, ide: &mut Ide, w: &mut Window, cx: &mut Cx) {
         use SessionAction::*;
         match self {
-            NewDefault => New(ide.settings.agent).perform(ide, w, cx),
+            NewDefault => {
+                let agent = cx.global::<Preferences>().default_agent(ide.settings.agent);
+                New(agent).perform(ide, w, cx)
+            }
             New(agent) => {
-                if !ide.save_all(w, cx) {
+                if !cx.global::<Preferences>().agent_enabled(agent) || !ide.save_all(w, cx) {
                     return;
                 }
                 let id = uuid::Uuid::new_v4().to_string();
@@ -83,7 +96,7 @@ impl IdeAction for SessionAction {
                             ide.pick(Picker::Files, w, cx)
                         }
                     } else if ide.sessions.last_agent.is_none() {
-                        ide.pick(Picker::Agents, w, cx)
+                        ide.act(IdeCommand::Pick(Picker::Agents), w, cx)
                     }
                 } else {
                     ide.focus_page(w, cx)

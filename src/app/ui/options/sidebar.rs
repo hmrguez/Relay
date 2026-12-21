@@ -146,7 +146,7 @@ impl Ide {
                 }
             }
         } else {
-            let hits = search_index(&q);
+            let hits = search_index(&q, &o.draft);
             if hits.is_empty() {
                 nav = nav.child(
                     div()

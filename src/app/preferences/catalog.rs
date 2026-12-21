@@ -50,6 +50,7 @@ pub struct Setting {
     pub set: fn(&mut Preferences, u16),
     pub default: u16,
     pub values: &'static [u16],
+    pub choices: &'static [&'static str],
     pub unit: &'static str,
 }
 
@@ -58,7 +59,9 @@ impl Setting {
         (self.get)(p) != self.default
     }
     pub fn display(&self, value: u16) -> String {
-        if self.values.is_empty() {
+        if let Some(label) = self.choices.get(value as usize) {
+            (*label).into()
+        } else if self.values.is_empty() {
             if value == 0 { "Off" } else { "On" }.into()
         } else {
             format!("{value}{}", self.unit)
@@ -100,21 +103,26 @@ macro_rules! catalog {
             Setting { section: Section::General, group: "Startup", label: "Terminal on startup",
                 help: "Start a local shell when opening a project.",
                 get: |p| p.open_shell as u16, set: |p,v| p.open_shell = v != 0,
-                default: 0, values: &[], unit: "" },
+                default: 0, values: &[], choices: &[], unit: "" },
             Setting { section: Section::General, group: "Interaction", label: "Double Shift",
                 help: "Press Shift twice to search for a file.",
                 get: |p| !p.disable_double_shift as u16, set: |p,v| p.disable_double_shift = v == 0,
-                default: 1, values: &[], unit: "" },
+                default: 1, values: &[], choices: &[], unit: "" },
             Setting { section: Section::General, group: "Interaction", label: "Reduce motion",
                 help: "Skip animations for panels, menus and folders.",
                 get: |p| p.reduce_motion as u16, set: |p,v| p.reduce_motion = v != 0,
-                default: 0, values: &[], unit: "" },
+                default: 0, values: &[], choices: &[], unit: "" },
+            Setting { section: Section::Sessions, group: "Agents", label: "Enabled agents",
+                help: "Choose one agent to start sessions directly. The other agent’s sessions stay hidden and keep running.",
+                get: |p| match p.only_agent { None => 0, Some(Agent::Codex) => 1, Some(Agent::Claude) => 2 },
+                set: |p,v| p.only_agent = match v { 1 => Some(Agent::Codex), 2 => Some(Agent::Claude), _ => None },
+                default: 0, values: &[0, 1, 2], choices: &["Both", "Codex", "Claude Code"], unit: "" },
             $($(Setting {
                 section: Section::$section, group: $group, label: $label, help: $help,
                 get: |p| p.behavior.$field as u16,
                 set: |p, value| p.behavior.$field = catalog!(@value $ty value),
                 default: $default as u16,
-                values: catalog!(@steps $($steps)?), unit: concat!($($unit)?),
+                choices: &[], values: catalog!(@steps $($steps)?), unit: concat!($($unit)?),
             },)+)+
         ];
     };

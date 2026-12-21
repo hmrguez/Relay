@@ -48,7 +48,11 @@ fn binding_hint(a: &A, cx: &App, active: impl Fn(&Shortcut) -> bool) -> String {
     let prefs = cx.global::<Preferences>();
     SHORTCUTS
         .iter()
-        .find(|s| &s.action == a && !prefs.key(s).is_empty() && active(s))
+        .find(|s| {
+            let matches = &s.action == a
+                || (s.action == A::Pick(Picker::Agents) && &A::new_session(prefs) == a);
+            matches && !prefs.key(s).is_empty() && active(s)
+        })
         .map(|s| display(prefs.key(s)))
         .unwrap_or_default()
 }
@@ -57,9 +61,23 @@ fn sessions_visible(panel: Panel, zoom: Option<Area>) -> bool {
 }
 
 impl Shortcut {
+    pub fn label(&self, prefs: &Preferences) -> Option<&'static str> {
+        match self.action {
+            // Keep an existing dedicated binding editable when it still works.
+            A::Sessions(SessionAction::New(agent)) if prefs.only_agent.is_some() => {
+                (prefs.agent_enabled(agent) && !prefs.key(self).is_empty()).then_some(self.name)
+            }
+            A::Pick(Picker::Agents) if prefs.only_agent.is_some() => {
+                Some("New session (alternate)")
+            }
+            _ => Some(self.name),
+        }
+    }
+
     // Distinct bindings stay global. Only a shared key depends on the sidebar.
     fn active_in_panel(&self, sessions: bool, prefs: &Preferences) -> bool {
         let preferred = match self.action {
+            A::Sessions(SessionAction::New(agent)) => return prefs.agent_enabled(agent),
             A::Sessions(SessionAction::NewDefault) => sessions,
             A::Pick(Picker::NewFile) => !sessions,
             _ => return true,

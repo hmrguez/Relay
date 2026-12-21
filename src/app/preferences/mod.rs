@@ -30,6 +30,7 @@ impl CodeFont {
 #[serde(default)]
 pub struct Preferences {
     pub behavior: Behavior,
+    pub only_agent: Option<Agent>,
     pub palette: palette::Palette,
     pub font: CodeFont,
     bindings: HashMap<String, String>,
@@ -41,6 +42,12 @@ pub struct Preferences {
 impl Global for Preferences {}
 
 impl Preferences {
+    pub fn default_agent(&self, last: Agent) -> Agent {
+        self.only_agent.unwrap_or(last)
+    }
+    pub fn agent_enabled(&self, agent: Agent) -> bool {
+        self.only_agent.is_none_or(|only| only == agent)
+    }
     pub fn apply(&self, cx: &mut App) {
         self.palette.apply(self.font.family(), cx);
     }

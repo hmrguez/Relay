@@ -23,7 +23,10 @@ impl Ide {
             .as_deref()
             .and_then(|id| self.configuration(id))
             .map_or("Run", |c| c.name.as_str());
-        let right = 236. + if self.zoom.is_some() { 31. } else { 0. };
+        let prefs = cx.global::<Preferences>();
+        let choose = prefs.only_agent.is_none();
+        let right =
+            213. + if choose { 23. } else { 0. } + if self.zoom.is_some() { 31. } else { 0. };
         // Frame, eight tool slots, dividers and inter-group spacing.
         let available = f32::from(w.viewport_size().width) - 377.;
         let spare = (available - right - 265.).max(0.);
@@ -135,8 +138,8 @@ impl Ide {
                 tool("agents", "Agent Sessions", A::Panel(Panel::Agents), cx)
                     .when(self.panel == Panel::Agents, active)
                     .when(
-                        cx.global::<Preferences>().behavior.unread_badge
-                            && self.sessions.has_unread(&self.settings),
+                        prefs.behavior.unread_badge
+                            && self.sessions.has_unread(&self.settings, prefs),
                         |d| {
                             d.child(
                                 div()
@@ -224,14 +227,17 @@ impl Ide {
                             new_session,
                             None,
                         )
+                        .debug_selector(|| "toolbar-new-session".into())
                         .bg(tone(RAISED))
                         .border_1()
                         .border_color(tone(EDGE)),
                     )
-                    .child(
-                        tool("chevron-down", "Choose agent", A::Pick(Picker::Agents), cx)
-                            .w(px(20.)),
-                    ),
+                    .when(choose, |d| {
+                        d.child(
+                            tool("chevron-down", "Choose agent", A::Pick(Picker::Agents), cx)
+                                .w(px(20.)),
+                        )
+                    }),
             )
             .relative()
             .child(ax.finish(self, cx))

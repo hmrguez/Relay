@@ -13,6 +13,19 @@ pub fn install(cx: &mut App) {
         name: title.into(),
         items,
     };
+    let mut sessions = if cx.global::<crate::app::Preferences>().only_agent.is_some() {
+        vec![item("New Session", ActionId::NewSession)]
+    } else {
+        vec![
+            item("New Codex Session", ActionId::Codex),
+            item("New Claude Session", ActionId::Claude),
+        ]
+    };
+    sessions.extend([
+        item("Search Sessions…", ActionId::SearchSessions),
+        item("Attach Current File", ActionId::Attach),
+        item("Review Code", ActionId::Review),
+    ]);
     cx.set_menus(vec![
         menu(
             "Relay",
@@ -86,16 +99,7 @@ pub fn install(cx: &mut App) {
                 item("Edit Selected Configuration…", ActionId::EditRun),
             ],
         ),
-        menu(
-            "Sessions",
-            vec![
-                item("New Codex Session", ActionId::Codex),
-                item("New Claude Session", ActionId::Claude),
-                item("Search Sessions…", ActionId::SearchSessions),
-                item("Attach Current File", ActionId::Attach),
-                item("Review Code", ActionId::Review),
-            ],
-        ),
+        menu("Sessions", sessions),
         menu(
             "Git",
             vec![

@@ -139,7 +139,11 @@ mod search_tests {
             ("jdtls", "Java"),
             ("rust-analyzer", "Rust"),
         ] {
-            assert!(search_index(query).iter().any(|(name, _)| *name == label));
+            assert!(
+                search_index(query, &super::Preferences::default())
+                    .iter()
+                    .any(|(name, _)| *name == label)
+            );
         }
     }
 }

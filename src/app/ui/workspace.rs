@@ -113,12 +113,16 @@ impl Ide {
                     .mb(px(15.)),
             );
         for (n, label, a) in [
-            ("compose", "New session", A::Pick(Picker::Agents)),
+            (
+                "compose",
+                "New session",
+                A::new_session(cx.global::<Preferences>()),
+            ),
             ("review", "Review changes", A::Review),
             ("find-file", "Go to file", A::Pick(Picker::Files)),
             ("folder-open", "Open project", A::Project),
         ] {
-            let key = hint(&a, cx);
+            let key = self.shortcut_hint(&a, cx);
             actions = actions.child(
                 click(label, a, cx)
                     .h(px(36.))

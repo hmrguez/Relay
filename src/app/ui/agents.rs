@@ -3,6 +3,12 @@ use super::*;
 use indicator::Indicator;
 impl Ide {
     pub(in crate::app::ui) fn agent_panel(&self, cx: &Cx) -> Div {
+        let prefs = cx.global::<Preferences>();
+        let compose = if prefs.only_agent.is_some() {
+            "New Session"
+        } else {
+            "Choose Agent"
+        };
         let top = strip()
             .id(("sessions-strip", self.picker.mode.is_some() as usize))
             .child(heading("Sessions"))
@@ -13,7 +19,7 @@ impl Ide {
                 A::Pick(Picker::Sessions),
                 cx,
             ))
-            .child(tool("compose", "Choose Agent", A::Pick(Picker::Agents), cx))
+            .child(tool("compose", compose, A::new_session(prefs), cx))
             .child(tool(
                 "panel-left-close",
                 "Hide Sessions",
@@ -33,7 +39,7 @@ impl Ide {
                     cx,
                 )
             }));
-        let indices = self.sessions.visible_rows(&self.settings);
+        let indices = self.sessions.visible_rows(&self.settings, prefs);
         let list = col().flex_1().px(px(7.));
         let list = if indices.is_empty() {
             list.child(
@@ -130,7 +136,7 @@ impl Ide {
         let state = chat.map(|c| Indicator::for_chat(c, &self.settings, cx));
         let top = strip()
             .id(("session-strip", self.picker.mode.is_some() as usize))
-            .child(agent(chat.map_or(self.settings.agent, |c| c.info.agent)))
+            .when_some(chat, |d, c| d.child(agent(c.info.agent)))
             .when_some(state, |d, state| {
                 d.when_some(state.view(cx), |d, marker| {
                     d.child(

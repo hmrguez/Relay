@@ -8,22 +8,25 @@ pub(super) struct Sessions {
     pub(super) split: bool,
 }
 impl Sessions {
-    pub(super) fn history(&self) -> impl Iterator<Item = (usize, &Chat)> {
+    pub(super) fn history<'a>(
+        &'a self,
+        prefs: &'a Preferences,
+    ) -> impl Iterator<Item = (usize, &'a Chat)> {
         self.chats
             .iter()
             .enumerate()
-            .filter(|(_, chat)| !chat.pending)
+            .filter(|(_, chat)| !chat.pending && prefs.agent_enabled(chat.info.agent))
     }
 
-    pub(super) fn visible_rows(&self, settings: &Settings) -> Vec<usize> {
-        self.history()
+    pub(super) fn visible_rows(&self, settings: &Settings, prefs: &Preferences) -> Vec<usize> {
+        self.history(prefs)
             .filter(|(_, chat)| settings.archived.contains(&chat.info.id) == self.show_archived)
             .map(|(i, _)| i)
             .collect()
     }
 
-    pub(super) fn has_unread(&self, settings: &Settings) -> bool {
-        self.history()
+    pub(super) fn has_unread(&self, settings: &Settings, prefs: &Preferences) -> bool {
+        self.history(prefs)
             .any(|(_, c)| settings.results.get(&c.info.id).is_some_and(|r| r.unread))
     }
 }
@@ -49,13 +52,14 @@ impl Ide {
     pub(super) fn scan_chats(&mut self, cx: &mut Cx) {
         let root = self.root.clone();
         let id = self.load_id;
+        let only = cx.global::<Preferences>().only_agent;
         let task = cx
             .background_executor()
-            .spawn(async move { project::sessions(&root) });
+            .spawn(async move { project::sessions(&root, only) });
         cx.spawn(async move |weak, cx| {
             let list = task.await;
             let _ = weak.update(cx, |v, cx| {
-                if id != v.load_id {
+                if id != v.load_id || only != cx.global::<Preferences>().only_agent {
                     return;
                 }
                 v.bind_threads(&list);
@@ -180,6 +184,9 @@ impl Ide {
         let Some(chat) = self.sessions.chats.iter_mut().find(|c| c.info.id == id) else {
             return;
         };
+        if !cx.global::<Preferences>().agent_enabled(chat.info.agent) {
+            return;
+        }
         if chat.terminal.as_ref().is_none_or(|t| t.read(cx).ended()) {
             if chat.pending {
                 chat.info.created = utils::now();

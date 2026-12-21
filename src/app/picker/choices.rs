@@ -2,6 +2,7 @@ use super::*;
 impl Ide {
     pub(crate) fn choices(&self, cx: &App) -> Vec<Choice> {
         use IdeCommand::*;
+        let prefs = cx.global::<super::Preferences>();
         let q = self.picker.filter.read(cx).value().trim().to_lowercase();
         let Some(mode) = &self.picker.mode else {
             return vec![];
@@ -140,25 +141,24 @@ impl Ide {
                 rows
             }
             Picker::Recent => self.settings.recent.iter().map(file).collect(),
-            Picker::Agents => vec![
-                choice(
-                    "Codex",
-                    "New Session",
-                    Sessions(SessionAction::New(Agent::Codex)),
-                ),
-                choice(
-                    "Claude Code",
-                    "New Session",
-                    Sessions(SessionAction::New(Agent::Claude)),
-                ),
-            ],
+            Picker::Agents => [(Agent::Codex, "Codex"), (Agent::Claude, "Claude Code")]
+                .into_iter()
+                .filter(|(agent, _)| prefs.agent_enabled(*agent))
+                .map(|(agent, label)| {
+                    choice(label, "New Session", Sessions(SessionAction::New(agent)))
+                })
+                .collect(),
             Picker::Sessions => self
                 .sessions
-                .history()
+                .history(prefs)
                 .map(|(_, c)| {
                     (
                         self.title(&c.info.id),
-                        c.info.agent.label().into(),
+                        if prefs.only_agent.is_none() {
+                            c.info.agent.label().into()
+                        } else {
+                            String::new()
+                        },
                         Sessions(SessionAction::Open(c.info.id.clone())),
                     )
                 })
@@ -213,6 +213,13 @@ impl Ide {
                 self.git_choices(mode)
             }
             Picker::Actions => actions::searchable()
+                .filter(|s| {
+                    prefs.only_agent.is_none()
+                        || !matches!(
+                            s.action,
+                            Pick(Picker::Agents) | Sessions(SessionAction::New(_))
+                        )
+                })
                 .map(|s| {
                     (
                         s.name.to_owned(),

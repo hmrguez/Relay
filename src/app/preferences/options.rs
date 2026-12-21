@@ -164,6 +164,10 @@ impl Ide {
             let previous = cx.global::<Preferences>().clone();
             cx.set_global(self.options.draft.clone());
             self.apply_behavior(previous.behavior, w, cx);
+            if previous.only_agent != self.options.draft.only_agent {
+                actions::menu::install(cx);
+                self.apply_agents(cx);
+            }
             if self.settings.run_keys != self.options.run_keys {
                 self.settings.run_keys = self.options.run_keys.clone();
                 self.persist();

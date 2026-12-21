@@ -2,7 +2,7 @@ use super::{
     Cx, DatabaseAction, EditorAction, ExplorerAction, GitAction, Ide, IdeAction, IdeCommand, Panel,
     SessionAction, ShellAction, SourceAction,
 };
-use crate::app::{Page, ui};
+use crate::app::{Page, Picker, Preferences as Prefs, ui};
 use gpui::{Focusable, PathPromptOptions, Window};
 use ui::layout::Area;
 
@@ -56,6 +56,10 @@ impl Ide {
         }
         use IdeCommand::*;
 
+        let a = match a {
+            Pick(Picker::Agents) => IdeCommand::new_session(cx.global::<Prefs>()),
+            other => other,
+        };
         if self.zoom.is_some_and(|area| a.restores_layout(area)) {
             self.zoom = None;
         }

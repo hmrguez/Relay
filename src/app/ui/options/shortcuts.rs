@@ -9,7 +9,7 @@ impl Ide {
         let mut items = group();
         let commands = SHORTCUTS
             .iter()
-            .map(|s| (s.group, s.name, s.default, o.draft.key(s)));
+            .map(|s| (s.group, s.label(&o.draft), s.default, o.draft.key(s)));
         let runs = self.configurations().map(|c| {
             let group = if c.script() {
                 "Run package scripts · This project"
@@ -17,9 +17,10 @@ impl Ide {
                 "Run configurations · This project"
             };
             let value = o.run_keys.get(&c.id).map_or("", String::as_str);
-            (group, c.name.as_str(), "", value)
+            (group, Some(c.name.as_str()), "", value)
         });
         for (i, (section, label, default, value)) in commands.chain(runs).enumerate() {
+            let Some(label) = label else { continue };
             let name = display(value);
             let matches = match exact {
                 Some(target) => label.to_lowercase() == target,

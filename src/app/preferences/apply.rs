@@ -11,6 +11,38 @@ impl Behavior {
 }
 
 impl Ide {
+    pub(super) fn apply_agents(&mut self, cx: &mut Cx) {
+        // Keep live terminals and session metadata intact for re-enabling.
+        let prefs = cx.global::<Preferences>();
+        let hidden = self
+            .sessions
+            .chats
+            .iter()
+            .filter(|chat| !prefs.agent_enabled(chat.info.agent))
+            .map(|chat| chat.info.id.as_str())
+            .collect::<HashSet<_>>();
+        let visible =
+            |page: &Page| !matches!(page, Page::Agent(id) if hidden.contains(id.as_str()));
+        self.history.retain(|(page, _)| visible(page));
+        self.forward.retain(|(page, _)| visible(page));
+        if !visible(&self.page) {
+            self.page = Page::Empty;
+        }
+        if self
+            .sessions
+            .last_agent
+            .as_deref()
+            .is_some_and(|id| hidden.contains(id))
+        {
+            self.sessions.last_agent = None;
+            self.sessions.split = false;
+            if self.zoom == Some(ui::layout::Area::Session) {
+                self.zoom = None;
+            }
+        }
+        self.scan_chats(cx);
+    }
+
     pub(super) fn apply_behavior(&mut self, old: Behavior, w: &mut Window, cx: &mut Cx) {
         let new = cx.global::<Preferences>().behavior;
         if old == new {
