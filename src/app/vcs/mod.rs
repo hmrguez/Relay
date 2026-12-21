@@ -63,6 +63,7 @@ pub struct Vcs {
     pub log_focus: FocusHandle,
     pub log_scroll: UniformListScrollHandle,
     rows: std::cell::OnceCell<Vec<LogRow>>,
+    indexes: indexes::Indexes,
     version: u64,
     details: u64,
     diff_id: u64,
@@ -85,10 +86,15 @@ impl Vcs {
             cx.notify()
         })
         .detach();
-        for field in [&branch_search, &message] {
-            cx.subscribe(field, |_, _, _: &InputEvent, cx| cx.notify())
-                .detach()
-        }
+        cx.subscribe(&branch_search, |v, _, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::Change) {
+                v.vcs.indexes.branches.take();
+            }
+            cx.notify()
+        })
+        .detach();
+        cx.subscribe(&message, |_, _, _: &InputEvent, cx| cx.notify())
+            .detach();
         Self {
             repo: Default::default(),
             log: vec![],
@@ -122,6 +128,7 @@ impl Vcs {
             log_focus: cx.focus_handle(),
             log_scroll: Default::default(),
             rows: Default::default(),
+            indexes: Default::default(),
             version: 0,
             details: 0,
             diff_id: 0,
@@ -227,5 +234,7 @@ impl Vcs {
 mod actions;
 mod changes;
 mod history;
+mod indexes;
+pub(super) use indexes::ChangeRow;
 mod operations;
 pub(super) use history::LogRow;

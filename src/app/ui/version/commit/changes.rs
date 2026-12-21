@@ -14,38 +14,13 @@ pub(super) fn check(on: bool) -> Div {
 }
 impl Ide {
     pub(super) fn commit_changes(&self, compact: bool, cx: &Cx) -> Div {
-        let g = &self.vcs;
-        enum Row {
-            Group(bool, usize, bool),
-            File(usize),
-        }
-        let mut rows = vec![];
-        for new in [false, true] {
-            let start = rows.len();
-            let mut count = 0;
-            let mut checked = true;
-            for (i, c) in g
-                .repo
-                .changes
-                .iter()
-                .enumerate()
-                .filter(|(_, r)| (r.code == "??") == new)
-            {
-                count += 1;
-                checked &= g.checked.contains(&c.path);
-                if !g.folded[new as usize] {
-                    rows.push(Row::File(i));
-                }
-            }
-            if !new || count > 0 {
-                rows.insert(start, Row::Group(new, count, checked));
-            }
-        }
+        use vcs::ChangeRow;
+        let count = self.vcs.change_rows().len();
         let height = px(if compact { 22. } else { 29. });
-        let list = virtual_rows("changes", rows.len(), cx, move |v, pos, cx| {
+        let list = virtual_rows("changes", count, cx, move |v, pos, cx| {
             let g = &v.vcs;
-            match rows[pos] {
-                Row::Group(new, count, checked) => {
+            match g.change_rows()[pos] {
+                ChangeRow::Group(new, count, checked) => {
                     let label = if new { "Untracked" } else { "Changes" };
                     let folded = g.folded[new as usize];
                     click(label, A::Git(GitAction::Fold(new)), cx)
@@ -77,7 +52,7 @@ impl Ide {
                         .child(heading(label))
                         .when(count > 0, |d| d.child(dim(count.to_string())))
                 }
-                Row::File(i) => {
+                ChangeRow::File(i) => {
                     let c = &g.repo.changes[i];
                     let new = c.code == "??";
                     let p = Path::new(&c.path);

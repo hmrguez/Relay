@@ -9,19 +9,9 @@ impl Ide {
             .border_l_1()
             .border_color(tone(LINE));
         if let Some(r) = g.current() {
-            let mut rows = vec![];
-            let mut folder = Path::new("");
-            for (i, c) in g.files.iter().enumerate() {
-                let dir = Path::new(&c.path).parent().unwrap_or(Path::new(""));
-                if folder != dir {
-                    folder = dir;
-                    rows.push((i, true));
-                }
-                rows.push((i, false));
-            }
             let hash = r.hash.clone();
-            let files = virtual_rows("log-files", rows.len(), cx, move |v, pos, cx| {
-                let (i, header) = rows[pos];
+            let files = virtual_rows("log-files", g.file_rows().len(), cx, move |v, pos, cx| {
+                let (i, header) = v.vcs.file_rows()[pos];
                 let g = &v.vcs;
                 let c = &g.files[i];
                 let p = Path::new(&c.path);

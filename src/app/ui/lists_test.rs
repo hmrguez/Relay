@@ -32,6 +32,7 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
                     )
                 })
                 .collect();
+            v.vcs.output = "test output\n".repeat(2000);
             v.vcs.log = (0..2000)
                 .map(|i| crate::git::Commit {
                     hash: format!("{i:08}"),
@@ -60,13 +61,15 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
         ("Sessions", Panel::Agents, Page::Empty),
         ("SQL", Panel::Hidden, Page::DataSource),
         ("Git", Panel::Hidden, Page::Empty),
+        ("Git console", Panel::Hidden, Page::Empty),
     ] {
         cx.update(|_, cx| {
             ide.update(cx, |v, cx| {
                 v.panel = panel;
                 v.page = page;
                 v.console.visible = name == "SQL";
-                v.vcs.visible = name == "Git";
+                v.vcs.visible = name.starts_with("Git");
+                v.vcs.console = name == "Git console";
                 cx.notify()
             })
         });
@@ -81,6 +84,7 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
             "Project" => ("file-0", "file-999"),
             "Sessions" => ("chat-0", "chat-499"),
             "Git" => ("commit-0", "commit-1999"),
+            "Git console" => ("git-output-0", "git-output-1999"),
             _ => ("result-0", "result-499"),
         };
         assert!(
@@ -104,7 +108,7 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
             let last = cx.debug_bounds("column-199").unwrap();
             assert!(last.left() > px(0.) && last.right() <= px(1004.));
         }
-        if matches!(name, "Sessions" | "SQL") {
+        if matches!(name, "Sessions" | "SQL" | "Git console") {
             let mut position = cx.debug_bounds(first).unwrap().center();
             if name == "SQL" {
                 position.x = px(180.);

@@ -33,6 +33,7 @@ impl IdeAction for GitAction {
                 ide.shells.visible = false;
                 g.filter = f;
                 g.selected = None;
+                g.indexes.files.take();
                 g.files.clear();
                 g.log_scroll = Default::default();
                 w.focus(&g.log_focus);
@@ -66,6 +67,7 @@ impl IdeAction for GitAction {
                     && ide.save_all(w, cx)
                 {
                     ide.panel = Panel::Commit;
+                    ide.vcs.indexes.changes.take();
                     ide.vcs.checked = HashSet::from([p]);
                     ide.git_refresh(false, cx);
                     w.focus(&ide.vcs.message.focus_handle(cx));
@@ -79,12 +81,17 @@ impl IdeAction for GitAction {
                 }
             }
             Check(p) => {
+                g.indexes.changes.take();
                 if !g.checked.remove(&p) {
                     g.checked.insert(p);
                 }
             }
-            Fold(new) => g.folded[new as usize] ^= true,
+            Fold(new) => {
+                g.indexes.changes.take();
+                g.folded[new as usize] ^= true
+            }
             Group(new) => {
+                g.indexes.changes.take();
                 let paths = g
                     .repo
                     .changes
@@ -198,6 +205,7 @@ impl IdeAction for GitAction {
                     let text = task.await.unwrap_or_else(|e| e.to_string());
                     let _ = weak.update(cx, |v, cx| {
                         if id == v.load_id {
+                            v.vcs.indexes.console.take();
                             v.vcs.output = format!(
                                 "Git Blame · lines {}–{}\n{text}\n{}",
                                 range.0, range.1, v.vcs.output

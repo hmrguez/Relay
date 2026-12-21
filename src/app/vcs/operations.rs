@@ -36,8 +36,10 @@ impl Ide {
                 if ok && commit {
                     g.amend = false;
                     g.message.update(cx, |s, cx| s.set_value("", w, cx));
+                    g.indexes.changes.take();
                     g.checked.clear()
                 }
+                g.indexes.console.take();
                 g.output = format!("> {title}\n{}\n\n{}", output.trim(), g.output)
                     .chars()
                     .take(50000)
