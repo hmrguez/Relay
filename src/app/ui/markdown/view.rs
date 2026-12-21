@@ -73,8 +73,13 @@ impl Markdown {
             Kind::Heading(1) => (29., 38., 20.),
             Kind::Heading(2) => (24., 33., 16.),
             Kind::Heading(_) => (20., 29., 12.),
-            Kind::Code => (14., 22., 6.),
+            Kind::Code => (14., 22., 0.),
             _ => (16., 25., 0.),
+        };
+        // Borders and backgrounds reach the line edges, unlike paragraph text.
+        let padding_y = match block.kind {
+            Kind::Code | Kind::Quote | Kind::Other => 9.,
+            _ => 3.,
         };
         let heading = matches!(block.kind, Kind::Heading(_));
         let mut content = row()
@@ -213,7 +218,7 @@ impl Markdown {
             .id(("block", i))
             .debug_selector(|| format!("block-{i}"))
             .group(group)
-            .py(px(3.))
+            .py(px(padding_y))
             .mt(px(margin))
             .drag_over::<DragBlock>(|s, _, _, _| s.bg(tone(SELECTION)))
             .on_drop(cx.listener(move |v, drag: &DragBlock, w, cx| {

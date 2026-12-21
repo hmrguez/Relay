@@ -87,6 +87,30 @@ fn edits_update_the_markdown_buffer(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn preview_leaves_room_above_and_below_framed_blocks(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    for block in [
+        "| A | B |\n|---|---|\n| 1 | 2 |",
+        "> Quote",
+        "```\ncode\n```",
+    ] {
+        let (_root, cx) = cx.add_window_view(|w, cx| {
+            let source = format!("One\n\nTwo\n\n{block}\n\nThree");
+            let raw = code_input("markdown", source, w, cx);
+            gpui_component::Root::new(Markdown::new(raw, cx), w, cx)
+        });
+        cx.run_until_parked();
+
+        let [first, before, framed, after] =
+            ["read-0", "read-1", "read-2", "read-3"].map(|id| cx.debug_bounds(id).unwrap());
+        let paragraph_gap = before.top() - first.bottom();
+        let above = framed.top() - before.bottom();
+        assert_eq!(above, paragraph_gap + gpui::px(6.), "{block}");
+        assert_eq!(above, after.top() - framed.bottom(), "{block}");
+    }
+}
+
+#[gpui::test]
 fn partially_visible_heading_remains_clickable_after_scrolling(cx: &mut TestAppContext) {
     use gpui::{ScrollDelta, ScrollWheelEvent, point, px, size};
 
