@@ -1,5 +1,5 @@
 // One source per mark across the explorer, tabs, menus and session list.
-// Cache layered grayscale artwork as images. Tint single-ink masks with the theme.
+// Cache layered artwork as images. Tint single-ink masks with the theme.
 use super::*;
 
 macro_rules! marks {
@@ -98,6 +98,30 @@ impl Mark {
         }
     }
 
+    // A small share of the brand color in the theme's normal icon ink.
+    pub(super) fn ink(self) -> Rgba {
+        let accent = match self {
+            Self::Claude => 0xeb865f,
+            Self::Codex => 0x8195ff,
+            Self::Git => 0xff6040,
+            Self::Gitea => 0x8fc365,
+            Self::Java => 0x77b6ed,
+            Self::Go => 0x31bde6,
+            Self::Gradle => 0x6bb7c8,
+            Self::GraphQL => 0xf459aa,
+            Self::Greptile => 0x30d594,
+            Self::Impeccable => 0xffba22,
+            Self::Node => 0x81c45c,
+            Self::React => 0x47c5ff,
+            Self::Rust => 0xdc865c,
+            Self::Sass => 0xe175aa,
+            Self::Zed => 0x548fff,
+            Self::Docker => 0x7080ff,
+            _ => return tone(ICON),
+        };
+        tone(ICON).blend(rgba((accent << 8) | 0x40))
+    }
+
     pub(super) fn view(self, size: f32) -> AnyElement {
         use Mark::*;
         let dark = Hsla::from(tone(BG)).l < 0.5;
@@ -106,7 +130,7 @@ impl Mark {
             | GraphQL | Greptile | Impeccable | Node | ObjC | ObjCpp | React | Rust | Sass
             | Vercel | Zed | Docker => svg()
                 .path(self.path())
-                .text_color(tone(ICON))
+                .text_color(self.ink())
                 .size(px(size))
                 .flex_none()
                 .into_any_element(),
@@ -142,8 +166,8 @@ mod tests {
                 for pixel in pixels.pixels() {
                     let [r, g, b] = [pixel.red(), pixel.green(), pixel.blue()];
                     assert!(
-                        r.max(g).max(b) - r.min(g).min(b) <= 5,
-                        "color cast in {path}"
+                        r.max(g).max(b) - r.min(g).min(b) <= 86,
+                        "oversaturated accent in {path}"
                     );
                 }
                 let ink: u32 = pixels.pixels().iter().map(|p| u32::from(p.alpha())).sum();

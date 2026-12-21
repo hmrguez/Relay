@@ -22,14 +22,14 @@ impl AssetSource for Assets {
 // path is solid ink for small dots and playback symbols. GPUI tints the mask.
 macro_rules! controls {
     ($($name:literal $line:literal $(, $ink:literal)?;)*) => {
-        pub(super) fn control_path(name: &str) -> &'static str {
+        pub(super) fn control(name: &str) -> (&'static str, Rgba) {
             match name {
-                "claude" => Mark::Claude.path(),
-                "codex" => Mark::Codex.path(),
-                $($name => concat!("icons/", $name, ".svg"),)*
+                "claude" => (Mark::Claude.path(), Mark::Claude.ink()),
+                "codex" => (Mark::Codex.path(), Mark::Codex.ink()),
+                $($name => (concat!("icons/", $name, ".svg"), tone(ICON)),)*
                 _ => {
                     debug_assert!(false, "unregistered Relay control {name}");
-                    "icons/ellipsis.svg"
+                    ("icons/ellipsis.svg", tone(ICON))
                 }
             }
         }
@@ -183,7 +183,7 @@ mod tests {
             let glyph = action_icons::command(&item.action);
             assert!(
                 super::Assets
-                    .load(super::control_path(glyph))
+                    .load(super::control(glyph).0)
                     .unwrap()
                     .is_some(),
                 "{}",
@@ -210,7 +210,7 @@ mod tests {
             (A::Pick(Picker::Text), "find-text"),
         ] {
             assert_eq!(action_icons::command(&command), name);
-            let shape = felt(super::control_path(name)).unwrap();
+            let shape = felt(super::control(name).0).unwrap();
             assert!(images.insert(shape) || name == "git-log", "{name}");
         }
     }

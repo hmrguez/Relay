@@ -71,11 +71,8 @@ pub(super) fn heading(s: &'static str) -> Div {
         .child(s)
 }
 pub(super) fn icon(n: &str) -> Svg {
-    svg()
-        .path(assets::control_path(n))
-        .size(px(15.))
-        .flex_none()
-        .text_color(tone(ICON))
+    let (path, ink) = assets::control(n);
+    svg().path(path).size(px(15.)).flex_none().text_color(ink)
 }
 pub(super) fn down() -> Svg {
     icon("chevron-down").size(px(13.))

@@ -3,8 +3,8 @@
 These marks identify the corresponding tools and file formats. Names and
 trademarks belong to their respective owners. Relay embeds the artwork locally.
 The SVG dimensions target an 11 pt folder badge or a 16 pt file slot. The
-original outlines preserve proportions. Colors use a neutral gray scale to match
-Relay’s controls. Single-color masks follow the
+original outlines preserve proportions. The neutral palette includes a trace of each
+product’s signature colors. Single-color masks follow the
 background. Astro, Turbo and Vite have separate dark theme variants.
 
 ## First-party artwork
