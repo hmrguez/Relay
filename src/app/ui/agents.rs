@@ -48,10 +48,9 @@ impl Ide {
         } else {
             list.child(
                 uniform_list(
-                    ("chats", self.sessions.show_archived as usize),
+                    "chats",
                     indices.len(),
                     cx.processor(move |v, r: std::ops::Range<usize>, _, cx| {
-                        let indices = v.sessions.visible_rows(&v.settings);
                         r.map(|j| v.chat_row(indices[j], cx)).collect::<Vec<_>>()
                     }),
                 )

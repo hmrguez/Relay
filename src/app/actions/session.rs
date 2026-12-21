@@ -35,7 +35,6 @@ impl IdeAction for SessionAction {
                 }
                 let id = uuid::Uuid::new_v4().to_string();
                 let time = utils::now();
-                ide.sessions.invalidate();
                 ide.sessions.chats.insert(
                     0,
                     Chat::new(
@@ -61,7 +60,6 @@ impl IdeAction for SessionAction {
             }
             Archive(id) => {
                 toggle(&mut ide.settings.archived, id);
-                ide.sessions.invalidate();
                 ide.persist()
             }
             Stop(id) => {

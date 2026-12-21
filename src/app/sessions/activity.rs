@@ -41,7 +41,6 @@ impl Ide {
             && self.terminal(id).is_some_and(|t| t.read(cx).at_bottom())
         {
             let id = id.to_owned();
-            self.sessions.unread.take();
             self.settings.results.get_mut(&id).unwrap().unread = false;
             self.persist();
             cx.notify();
@@ -72,7 +71,6 @@ impl Ide {
                 }
             }
             AgentEvent::Status(status) => {
-                self.sessions.unread.take();
                 chat.activity = *status;
                 let id = chat.info.id.clone();
                 let pending = chat.pending;

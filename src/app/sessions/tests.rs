@@ -153,7 +153,6 @@ fn session_rows_follow_archiving_and_keep_original_indices() {
         .into();
     assert_eq!(sessions.visible_rows(&settings), [0, 1, 2]);
     settings.archived.insert("two".into());
-    sessions.invalidate();
     assert_eq!(sessions.visible_rows(&settings), [0, 2]);
     sessions.show_archived = true;
     assert_eq!(sessions.visible_rows(&settings), [1]);
@@ -184,6 +183,5 @@ fn empty_sessions_stay_out_of_recent_archived_and_unread() {
     assert!(sessions.visible_rows(&settings).is_empty());
 
     sessions.chats[2].pending = false;
-    sessions.invalidate();
     assert_eq!(sessions.visible_rows(&settings), [2]);
 }
