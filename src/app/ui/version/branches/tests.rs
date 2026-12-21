@@ -1,4 +1,82 @@
 use super::{Kind, actions, entries, git};
+
+#[test]
+fn search_ranks_matches_before_breaking_ties_in_favor_of_local_branches() {
+    let repo = git::Repo {
+        branch: "feature/dev".into(),
+        locals: ["feature/dev", "deploy-preview", "mydev", "develop", "Dev"]
+            .map(String::from)
+            .into(),
+        remotes: ["origin/dev2", "origin/dev1", "origin/Dev"]
+            .map(String::from)
+            .into(),
+        ..Default::default()
+    };
+    let rows = entries(&repo, &Default::default(), "dev");
+    assert_eq!(
+        rows.iter().map(|e| e.label.as_str()).collect::<Vec<_>>(),
+        [
+            "Dev",
+            "develop",
+            "dev1",
+            "dev2",
+            "feature/dev",
+            "mydev",
+            "deploy-preview"
+        ]
+    );
+}
+
+#[test]
+fn exact_remote_branch_beats_partial_local_matches_and_commands() {
+    let repo = git::Repo {
+        locals: vec!["push-fix".into()],
+        remotes: vec!["origin/push".into()],
+        ..Default::default()
+    };
+    let rows = entries(&repo, &Default::default(), "push");
+    assert!(matches!(&rows[0].kind, Kind::Ref(b) if b == "origin/push"));
+    assert_eq!(rows[0].label, "push");
+    assert!(rows.iter().any(|e| e.label == "Push"));
+}
+
+#[test]
+fn search_simplifies_labels_without_changing_refs_or_the_browse_tree() {
+    let repo = git::Repo {
+        branch: "ui/fix".into(),
+        locals: vec!["ui/fix".into()],
+        upstreams: [("ui/fix".into(), "origin/ui/fix".into())].into(),
+        remotes: ["origin/ui/fix", "origin/ui/fix-all", "fork/ui/fix-more"]
+            .map(String::from)
+            .into(),
+        tags: vec!["fix-v1".into()],
+        ..Default::default()
+    };
+    let rows = entries(&repo, &Default::default(), "fix");
+    assert_eq!(
+        rows.iter()
+            .map(|e| (e.label.as_str(), e.icon))
+            .collect::<Vec<_>>(),
+        [
+            ("ui/fix", "branch"),
+            ("ui/fix-all", "globe"),
+            ("fork/ui/fix-more", "globe"),
+            ("fix-v1", "tag"),
+        ]
+    );
+    assert!(rows.iter().all(|e| e.detail.is_empty()));
+    assert!(matches!(&rows[1].kind, Kind::Ref(b) if b == "origin/ui/fix-all"));
+    let tree = entries(&repo, &Default::default(), "");
+    assert!(
+        tree.iter()
+            .any(|e| e.label == "fix" && e.detail == "origin/ui/fix")
+    );
+    assert!(
+        tree.iter()
+            .any(|e| matches!(&e.kind, Kind::Ref(b) if b == "origin/ui/fix"))
+    );
+}
+
 #[test]
 fn room_for_adjacent_actions() {
     for width in [800., 900., 1024., 1280.] {

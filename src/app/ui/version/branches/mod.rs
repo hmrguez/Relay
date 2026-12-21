@@ -84,12 +84,12 @@ struct Entry {
 }
 impl Entry {
     fn action(label: String, icon: &'static str, a: A) -> Self {
-        Self::command(label, icon, Kind::Action(a))
+        Self::new(label, icon, Kind::Action(a))
     }
     fn quick(label: &str, icon: &'static str, action: A) -> Self {
-        Self::command(label.into(), icon, Kind::Quick(action))
+        Self::new(label.into(), icon, Kind::Quick(action))
     }
-    fn command(label: String, icon: &'static str, kind: Kind) -> Self {
+    fn new(label: String, icon: &'static str, kind: Kind) -> Self {
         Self {
             label,
             icon,
