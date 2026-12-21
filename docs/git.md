@@ -37,6 +37,7 @@ Click the branch name in the toolbar. Type to filter branches, tags, and actions
 
 - Use ↑ and ↓ to select a row. Use ← and → to move between **Update**, **Push**, and **Fetch**.
 - Press → or Return on a branch to open its menu. Press ← or Escape to go back.
+- When creating or renaming a branch, enter the name and press Return to apply it immediately. **Checkout** also switches directly to a local branch or starts tracking a remote branch. Detached checkouts still ask for confirmation.
 - **Compare** shows commits unique to either side. **Show Diff with Working Tree** lists tracked files that differ from the selected ref.
 
 Pull uses fast-forward only. Worktrees require an absolute path and open at a detached revision. Local branch deletion uses Git's merged-branch check.

@@ -215,3 +215,27 @@ fn branch_hover_is_immediate_and_allows_diagonal_travel(cx: &mut gpui::TestAppCo
     hover(point(third.x + px(210.), third.y), "dev-a");
     hover(third, "dev-b");
 }
+
+#[test]
+fn routine_branch_actions_skip_confirmation() {
+    use super::{A, GitAction, Op, Prompt, commands::run};
+    for op in [
+        Op::Switch("dev".into(), true),
+        Prompt::Create("main".into()).operation("dev".into()),
+        Prompt::Rename("dev".into()).operation("next".into()),
+        Op::Switch("dev".into(), false),
+        Op::Track("origin/dev".into()),
+    ] {
+        assert!(run(op.clone()) == A::Git(GitAction::Execute(op)));
+    }
+    for op in [
+        Op::Detach("v1".into()),
+        Op::Delete("dev".into()),
+        Op::Merge("dev".into()),
+        Op::SwitchRebase("dev".into(), "main".into()),
+        Op::PushBranch("dev".into()),
+        Op::Worktree("main".into(), "/project".into()),
+    ] {
+        assert!(run(op.clone()) == A::Git(GitAction::Run(op)));
+    }
+}

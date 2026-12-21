@@ -1,6 +1,11 @@
 use super::*;
 pub(super) fn run(op: Op) -> A {
-    A::Git(GitAction::Run(op))
+    A::Git(match op {
+        Op::Switch(..) | Op::CreateFrom(..) | Op::Rename(..) | Op::Track(_) => {
+            GitAction::Execute(op)
+        }
+        _ => GitAction::Run(op),
+    })
 }
 pub(super) fn prompt(p: Prompt) -> A {
     A::Pick(Picker::BranchPrompt(p))
