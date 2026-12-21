@@ -40,7 +40,12 @@ impl IdeCommand {
 }
 impl Ide {
     pub(crate) fn act(&mut self, a: IdeCommand, w: &mut Window, cx: &mut Cx) {
-        if !self.ready && !matches!(a, IdeCommand::Project | IdeCommand::Quit) {
+        if !self.ready
+            && !matches!(
+                a,
+                IdeCommand::Project | IdeCommand::Quit | IdeCommand::CheckUpdates
+            )
+        {
             return;
         }
         self.status.clear();
@@ -56,6 +61,12 @@ impl Ide {
         }
         match a {
             Maximize => self.toggle_maximized(w, cx),
+            CheckUpdates => {
+                #[cfg(target_os = "macos")]
+                unsafe {
+                    crate::app::startup::relay_check_updates()
+                }
+            }
             Preferences => self.options_open(w, cx),
             CycleFocus(reverse) => self.cycle_focus(reverse, w, cx),
 

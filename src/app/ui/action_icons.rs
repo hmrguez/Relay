@@ -18,7 +18,8 @@ pub(super) fn command(action: &A) -> &'static str {
         A::Back => "arrow-left",
         A::Forward => "arrow-right",
         A::Quit => "power",
-        A::Refresh
+        A::CheckUpdates
+        | A::Refresh
         | A::Data(SourceAction::Refresh)
         | A::Sql(DatabaseAction::RefreshTable)
         | A::Editor(EditorAction::Reload(_)) => "refresh",

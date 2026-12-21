@@ -17,6 +17,8 @@ pub fn install(cx: &mut App) {
         menu(
             "Relay",
             vec![
+                item("Check for Updates…", ActionId::CheckUpdates),
+                MenuItem::separator(),
                 item("Settings…", ActionId::Preferences),
                 item("Find Action…", ActionId::Actions),
                 MenuItem::separator(),
@@ -124,7 +126,9 @@ impl Ide {
     pub fn menu(&mut self, run: &Run, w: &mut Window, cx: &mut Cx) {
         use IdeCommand::*;
         let a = run.0.command();
-        if self.dialog.is_some() {
+        if a == CheckUpdates {
+            self.act(a, w, cx)
+        } else if self.dialog.is_some() {
             if a == Editor(EditorAction::Close) {
                 self.close_dialog(false, w, cx)
             }

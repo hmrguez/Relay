@@ -14,6 +14,12 @@
 
 Run **Codex** or **Claude Code** in your project, keep the relevant file beside the conversation, and review the resulting Git diff before you commit. Relay uses your local CLI tools, sign-in state, and Git configuration. The editor, terminal, and data tools also work without an agent.
 
+## Install and update
+
+On Apple Silicon, download the ZIP from [GitHub Releases](https://github.com/hmrguez/Relay/releases/latest), expand it and move Relay.app to Applications. Starting with **0.4.0**, releases are signed with Developer ID and notarized by Apple. Older copies need this one manual replacement.
+
+Choose **Relay → Check for Updates…** to review and install the latest stable version. Automatic updates are off by default. To check daily and download updates in the background, enable **Settings → General → Automatic updates** and save changes. Relay can install the download when you quit.
+
 ## Build and run
 
 You'll need macOS, Xcode with the Metal toolchain, a recent stable Rust toolchain, Node.js 20 or later, and npm.

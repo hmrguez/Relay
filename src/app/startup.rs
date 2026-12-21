@@ -71,6 +71,10 @@ pub fn run() {
                     },
                 )
                 .unwrap();
+                #[cfg(target_os = "macos")]
+                unsafe {
+                    relay_start_updates(cx.global::<Preferences>().behavior.automatic_updates);
+                }
                 cx.on_window_closed(|cx| cx.quit()).detach();
             });
         })
@@ -81,6 +85,9 @@ pub fn run() {
 #[cfg(target_os = "macos")]
 unsafe extern "C" {
     fn relay_install_reopen();
+    fn relay_start_updates(automatic: bool);
+    pub(super) fn relay_check_updates();
+    pub(super) fn relay_automatic_updates(enabled: bool);
     pub(super) fn relay_refresh_pointer(command: bool);
     #[cfg(test)]
     fn relay_test_reopen() -> i32;

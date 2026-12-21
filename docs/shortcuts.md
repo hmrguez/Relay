@@ -69,7 +69,7 @@ Open the gear menu or press **⌘,**. Press **⌘F** to search by setting, descr
 
 A dot in the sidebar marks sections with customized switches or numbers. Use the undo icon beside a number to restore its default, or **Reset section** to restore the switches and numbers on that page. Changes stay in the dialog until you choose **Save changes** or press **⌘Return**. Cancel, Escape, or **⌘W** discards the draft, including resets and color previews.
 
-- **General** controls the startup shell, reopening the last file, expanding `src`, Double Shift, motion, status message duration, and shortcut hints on the welcome screen.
+- **General** includes **Automatic updates**, which starts off. Signed releases can check daily and install updates when you quit. Use **Relay → Check for Updates…** at any time. General also controls the startup shell, reopening the last file, expanding `src`, Double Shift, motion, status message duration, and shortcut hints on the welcome screen.
 - **Layout** sets default panel sizes. Saved dimensions take priority for each project. Double-click a divider to use the current default.
 - **Editor** sets text size, line spacing, line numbers, and soft wrap for source files and SQL. You can also adjust hover documentation and the diagnostic count.
 - **Saving** controls idle, editor blur, and app switch saves independently. The default idle delay is one second. Save All, closing a file or window, and operations that require saved files still save pending edits. External changes only reload into clean buffers.

@@ -16,6 +16,10 @@ impl Ide {
         if old == new {
             return;
         }
+        #[cfg(target_os = "macos")]
+        if old.automatic_updates != new.automatic_updates {
+            unsafe { startup::relay_automatic_updates(new.automatic_updates) }
+        }
         if old.soft_wrap != new.soft_wrap || old.line_numbers != new.line_numbers {
             for field in self
                 .editor

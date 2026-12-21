@@ -134,6 +134,9 @@ catalog! {
         status_seconds: u16 = 6, " s" [2, 4, 6, 8, 10, 15, 30] => "Status messages", "How long temporary messages stay visible.";
         home_keys: bool = true => "Welcome shortcuts", "Show key combinations beside actions on the welcome screen.";
     }
+    General "Updates" {
+        automatic_updates: bool = false => "Automatic updates", "Check daily and install new GitHub releases when Relay quits. Requires a signed release.";
+    }
     Layout "Side panels" {
         sidebar_width: u16 = 268, " pt" [230, 250, 268, 300, 340, 380, 420] => "Left sidebar", "Default width for Project, Sessions and Commit.";
         data_width: u16 = 295, " pt" [230, 260, 295, 340, 380, 420] => "Data sidebar", "Default width for connections and tables.";

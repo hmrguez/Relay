@@ -41,6 +41,7 @@ fn invalid_options_do_not_discard_other_preferences() {
         "open_shell":true, "disable_double_shift":true, "font":"Menlo",
         "behavior":{"grid_size":0,"page_size":25,"refresh_seconds":0,"soft_wrap":true,"font_size":"big"}
     }"#).unwrap();
+    assert!(!prefs.behavior.automatic_updates);
     assert!(prefs.disable_double_shift && prefs.open_shell);
     assert_eq!(prefs.font.family(), "Menlo");
     assert_eq!(prefs.behavior.grid_size, 16);
@@ -117,6 +118,7 @@ fn settings_search_reveals_rows_reset_and_cancel_are_local(cx: &mut TestAppConte
     cx.simulate_keystrokes("cmd-,");
     cx.run_until_parked();
     for query in [
+        "automatic updates",
         "rows per page",
         "terminal font size",
         "show unchanged lines",
@@ -145,6 +147,7 @@ fn settings_search_reveals_rows_reset_and_cancel_are_local(cx: &mut TestAppConte
     }
     click(cx, "save-settings");
     let prefs: Preferences = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+    assert!(prefs.behavior.automatic_updates);
     assert_eq!(prefs.behavior.page_size, 200);
     assert_eq!(prefs.behavior.terminal_size, 14);
     assert!(prefs.behavior.soft_wrap);

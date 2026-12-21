@@ -61,6 +61,7 @@ shortcuts! {
     ]
     "Workspace" => [
         Actions "actions" => "Find action", A::Pick(Picker::Actions), "cmd-shift-a";
+        CheckUpdates "check_updates" => "Check for Updates…", A::CheckUpdates, "";
         Preferences "preferences" => "Settings", A::Preferences, "cmd-,";
         Maximize "maximize" => "Maximize or restore focused pane", A::Maximize, "cmd-shift-m";
         Cycle "cycle" => "Focus next pane", A::CycleFocus(false), "f6";

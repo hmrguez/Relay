@@ -2,6 +2,7 @@
 // temporary files, command arguments, or stdout.
 import Foundation
 import Security
+import CryptoKit
 
 func stop(_ message: String) -> Never {
     FileHandle.standardError.write(Data("\(message)\n".utf8))
@@ -51,10 +52,36 @@ func exportIdentity(_ identity: SecIdentity, password: String) -> Data {
     return data as Data
 }
 
+// Sparkle accepts a base64-encoded 32-byte Ed25519 seed. Reuse it across
+// certificate renewals so installed copies can verify the next signed feed.
+func updateKey() throws -> Curve25519.Signing.PrivateKey {
+    let item: [CFString: Any] = [
+        kSecClass: kSecClassGenericPassword,
+        kSecAttrService: "dev.relay.ide.sparkle",
+        kSecAttrAccount: "hmrguez/Relay"
+    ]
+    var query = item
+    query[kSecReturnData] = true
+    var result: CFTypeRef?
+    let status = SecItemCopyMatching(query as CFDictionary, &result)
+    if status == errSecItemNotFound {
+        let key = Curve25519.Signing.PrivateKey()
+        var newItem = item
+        newItem[kSecValueData] = Data(key.rawRepresentation.base64EncodedString().utf8)
+        check(SecItemAdd(newItem as CFDictionary, nil), "Saving the Sparkle signing key")
+        return key
+    }
+    check(status, "Reading the Sparkle signing key")
+    guard let encoded = result as? Data, let seed = Data(base64Encoded: encoded) else {
+        stop("Invalid Sparkle key in Keychain.")
+    }
+    return try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
+}
+
 let (identity, name) = signingIdentity()
 let team = String(name.suffix(11).prefix(10))
 guard name.hasSuffix("(\(team))") else { stop("Cannot determine the Apple team.") }
-print("This will send the selected signing identity and notarization credentials to hmrguez/Relay as RELAY_RELEASE.")
+print("This will send the selected signing identity, Sparkle key and notarization credentials to hmrguez/Relay as RELAY_RELEASE.")
 print("Apple Account email for team \(team) (Return to cancel)")
 guard let email = readLine(), email.contains("@") else { stop("Cancelled.") }
 var buffer = [CChar](repeating: 0, count: 256)
@@ -62,7 +89,10 @@ guard readpassphrase("Apple app-specific password: ", &buffer, buffer.count, RPP
       buffer[0] != 0 else { stop("An app-specific password is required.") }
 let password = buffer.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
 let phrase = UUID().uuidString
+let key = try updateKey()
 let payload = [
+    "updateKey": key.rawRepresentation.base64EncodedString(),
+    "updatePublicKey": key.publicKey.rawRepresentation.base64EncodedString(),
     "appleID": email, "password": password, "team": team, "p12Password": phrase,
     "p12": exportIdentity(identity, password: phrase).base64EncodedString()
 ]

@@ -35,6 +35,8 @@ jobs:
         run: |
           swiftc -typecheck scripts/setup-release.swift
           bash -n .github/scripts/notarize.sh
+          bash .github/scripts/sparkle.sh
+          clang -fobjc-arc -fsyntax-only -Werror -Ftarget/sparkle src/updates.m
       - name: Test release version checks
         run: node --test .github/scripts/release.test.cjs
       - name: Check formatting and file length
@@ -68,6 +70,8 @@ jobs:
           ditto -c -k --keepParent dist/Relay.app "dist/$archive"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      - name: Test update packaging with an ephemeral key
+        run: bash .github/scripts/updates.test.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: dist/${{ steps.package.outputs.archive }}
@@ -103,9 +107,22 @@ jobs:
           name: ${{ needs.build.outputs.archive }}
           path: dist
           skip-decompress: true
+      - name: Prepare Sparkle and check for a previous signed feed
+        if: steps.gate.outputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/scripts/sparkle.sh
+          set -o pipefail
+          feed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .assets[] | select(.name == "appcast.xml") | .browser_download_url' | sed -n '1p')
+          if [[ -n "$feed" ]]; then
+            curl -fsSL --retry 3 "$feed" -o dist/appcast.xml
+          fi
       - name: Sign, notarize and staple Relay
         if: steps.gate.outputs.tag
         env:
+          TAG: ${{ steps.gate.outputs.tag }}
           RELAY_RELEASE: ${{ secrets.RELAY_RELEASE }}
           ARCHIVE: ${{ needs.build.outputs.archive }}
         run: bash .github/scripts/notarize.sh
@@ -117,5 +134,7 @@ jobs:
           PRERELEASE: ${{ steps.gate.outputs.prerelease }}
           ARCHIVE: ${{ needs.build.outputs.archive }}
         run: |
-          gh release create "$TAG" "release/$ARCHIVE" --repo "$GITHUB_REPOSITORY" \
+          latest=true
+          if [[ "$PRERELEASE" == true ]]; then latest=false; fi
+          gh release create "$TAG" "release/$ARCHIVE" release/appcast.xml --latest="$latest" --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "Relay $TAG" --generate-notes --prerelease="$PRERELEASE"
