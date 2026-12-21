@@ -23,7 +23,7 @@ impl Ide {
                     self.picker.branches.folded.insert(group);
                 }
             }
-            Kind::Ref(b) => self.picker.branches.open(b),
+            Kind::Ref(b) => self.picker.branches.set_submenu(Some(b)),
         }
         cx.notify();
     }

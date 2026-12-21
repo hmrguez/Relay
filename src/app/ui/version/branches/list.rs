@@ -1,56 +1,83 @@
 use super::*;
+
+// Only defer a row change when the pointer's path intersects the open flyout.
+fn toward_flyout(from: Point<Pixels>, to: Point<Pixels>, bounds: Bounds<Pixels>) -> bool {
+    let edge = if from.x < bounds.left() {
+        bounds.left()
+    } else {
+        bounds.right()
+    };
+    let dx = to.x - from.x;
+    if dx == px(0.) {
+        return false;
+    }
+    let scale = (edge - from.x) / dx;
+    let y = from.y + (to.y - from.y) * scale;
+    scale >= 1. && y >= bounds.top() - px(8.) && y <= bounds.bottom() + px(8.)
+}
+
 impl Ide {
-    fn hover_branch(&mut self, i: usize, child: bool, reference: Option<&String>, cx: &mut Cx) {
-        if self.picker.branches.hovered.replace((i, child)) == Some((i, child)) {
+    fn hover_branch(
+        &mut self,
+        i: usize,
+        child: bool,
+        reference: Option<&String>,
+        position: Point<Pixels>,
+        flyout: Option<Bounds<Pixels>>,
+        cx: &mut Cx,
+    ) {
+        let menu = &mut self.picker.branches;
+        let previous = menu.hovered.replace((i, child, position));
+        if matches!(previous, Some((row, sub, _)) if (row, sub) == (i, child)) {
             return;
         }
+        menu.hover += 1;
         if child {
-            if let Some((_, index)) = &mut self.picker.branches.submenu {
-                self.picker.branches.hover += 1;
-                if *index != i {
-                    *index = i;
-                    cx.notify()
-                }
+            if let Some((_, index)) = &mut menu.submenu
+                && *index != i
+            {
+                *index = i;
+                cx.notify()
             }
             return;
         }
-        if self.picker.selected == i && self.picker.branches.submenu.is_some() {
-            self.picker.branches.hover += 1;
+        if self.picker.selected == i && menu.submenu.is_some() {
             return;
         }
-        if self.picker.branches.submenu.is_none() {
-            self.picker.selected = i;
-            cx.notify();
-        }
-        self.picker.branches.hover += 1;
-        let version = self.picker.branches.hover;
         let branch = reference.cloned();
-        if branch.is_none() && self.picker.branches.submenu.is_none() {
-            return;
+        if let (Some((_, false, from)), Some(bounds)) = (previous, flyout)
+            && toward_flyout(from, position, bounds)
+        {
+            let version = menu.hover;
+            cx.spawn(async move |weak, cx| {
+                Timer::after(Duration::from_millis(155)).await;
+                let _ = weak.update(cx, |v, cx| {
+                    if v.picker.branches.hover == version && v.picker.mode == Some(Picker::Branches)
+                    {
+                        v.select_hovered_branch(i, branch, cx);
+                    }
+                });
+            })
+            .detach();
+        } else {
+            self.select_hovered_branch(i, branch, cx);
         }
-        // Allow diagonal pointer travel into the flyout across neighboring rows.
-        cx.spawn(async move |weak, cx| {
-            Timer::after(Duration::from_millis(155)).await;
-            let _ = weak.update(cx, |v, cx| {
-                if v.picker.branches.hover != version || v.picker.mode != Some(Picker::Branches) {
-                    return;
-                }
-                v.picker.selected = i;
-                if let Some(b) = branch {
-                    v.picker.branches.open(b)
-                } else {
-                    v.picker.branches.reset()
-                }
-                cx.notify();
-            });
-        })
-        .detach()
     }
+
+    fn select_hovered_branch(&mut self, i: usize, branch: Option<String>, cx: &mut Cx) {
+        self.picker.selected = i;
+        if branch.is_some() || self.picker.branches.submenu.is_some() {
+            self.picker.branches.set_submenu(branch);
+        }
+        cx.notify();
+    }
+
     pub(super) fn branch_list(
         &self,
         rows: Rc<Vec<Entry>>,
         child: bool,
         limit: f32,
+        flyout: Option<Bounds<Pixels>>,
         cx: &Cx,
     ) -> Stateful<Div> {
         let (scroll, selected) = if child {
@@ -123,8 +150,8 @@ impl Ide {
                                         Tooltip::new(format!("{label}   {shortcut}")).build(w, cx)
                                     })
                                 })
-                                .on_mouse_move(cx.listener(move |v, _, _, cx| {
-                                    v.hover_branch(i, false, None, cx)
+                                .on_mouse_move(cx.listener(move |v, e: &MouseMoveEvent, _, cx| {
+                                    v.hover_branch(i, false, None, e.position, flyout, cx)
                                 }))
                                 .on_click(cx.listener(move |v, _, w, cx| {
                                     cx.stop_propagation();
@@ -186,8 +213,8 @@ impl Ide {
                         d.child(dim(detail).text_size(px(12.)).max_w(relative(0.35)))
                     })
                     .when(branch, |d| d.child(icon("chevron-right").size(px(12.))))
-                    .on_mouse_move(cx.listener(move |v, _, _, cx| {
-                        v.hover_branch(i, child, reference.as_ref(), cx)
+                    .on_mouse_move(cx.listener(move |v, e: &MouseMoveEvent, _, cx| {
+                        v.hover_branch(i, child, reference.as_ref(), e.position, flyout, cx)
                     }))
                     .on_click(cx.listener(move |v, _, w, cx| {
                         cx.stop_propagation();

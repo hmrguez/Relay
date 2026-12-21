@@ -49,6 +49,24 @@ impl Ide {
                 .occlude()
                 .p(px(5.))
         };
+        let flyout = self.picker.branches.submenu.as_ref().map(|(b, _)| {
+            let items = actions(&self.vcs.repo, b);
+            let h = (items.len() as f32 * ROW + 12.).min(height - 16.);
+            let x = if left + WIDTH + SUB + 8. <= width {
+                left + WIDTH - 2.
+            } else {
+                (left - SUB + 2.).max(8.)
+            };
+            let row_y = top
+                + head
+                + ROW * visual_row(self.picker.selected, quick) as f32
+                + f32::from(self.picker.results_scroll.0.borrow().base_handle.offset().y);
+            let y = row_y.clamp(8., height - h - 8.);
+            (
+                items,
+                Bounds::new(point(px(x), px(y)), gpui::size(px(SUB), px(h))),
+            )
+        });
         let mut main = menu()
             .w(px(WIDTH))
             .when_some(title, |d, title| {
@@ -82,7 +100,13 @@ impl Ide {
                     .when(prompt, |d| d.child(keycap("↵"))),
             );
         if !prompt {
-            main = main.child(self.branch_list(rows, false, limit, cx));
+            main = main.child(self.branch_list(
+                rows,
+                false,
+                limit,
+                flyout.as_ref().map(|(_, bounds)| *bounds),
+                cx,
+            ));
         }
         let mut overlay = div()
             .absolute()
@@ -112,28 +136,20 @@ impl Ide {
                 "branch-menu",
                 main,
             )));
-        if let Some((b, _)) = &self.picker.branches.submenu {
-            let items = actions(&self.vcs.repo, b);
-            let h = (items.len() as f32 * ROW + 12.).min(height - 16.);
-            let x = if left + WIDTH + SUB + 8. <= width {
-                left + WIDTH - 2.
-            } else {
-                (left - SUB + 2.).max(8.)
-            };
-            let row_y = top
-                + head
-                + ROW * visual_row(self.picker.selected, quick) as f32
-                + f32::from(self.picker.results_scroll.0.borrow().base_handle.offset().y);
-            let flyout =
-                menu()
-                    .w(px(SUB))
-                    .child(self.branch_list(Rc::new(items), true, h - 12., cx));
+        if let Some((items, bounds)) = flyout {
+            let actions = menu().w(px(SUB)).child(self.branch_list(
+                Rc::new(items),
+                true,
+                f32::from(bounds.size.height) - 12.,
+                None,
+                cx,
+            ));
             overlay = overlay.child(
                 div()
                     .absolute()
-                    .left(px(x))
-                    .top(px(row_y.clamp(8., height - h - 8.)))
-                    .child(appear(cx, "branch-actions", flyout)),
+                    .left(bounds.left())
+                    .top(bounds.top())
+                    .child(actions),
             );
         }
         overlay

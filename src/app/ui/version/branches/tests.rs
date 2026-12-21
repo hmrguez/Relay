@@ -167,3 +167,51 @@ fn search_reveals_nested_branches_and_keeps_actions_scoped() {
             .any(|e| e.label == "Delete…")
     );
 }
+
+#[gpui::test]
+fn branch_hover_is_immediate_and_allows_diagonal_travel(cx: &mut gpui::TestAppContext) {
+    use super::{Ide, Picker, Preferences};
+    use gpui::{AppContext, point, px, size};
+    cx.update(|cx| {
+        gpui_component::init(cx);
+        let mut prefs = Preferences::default();
+        prefs.reduce_motion = true;
+        cx.set_global(prefs);
+    });
+    let root = tempfile::tempdir().unwrap();
+    let mut entity = None;
+    let (_, cx) = cx.add_window_view(|w, cx| {
+        let ide = cx.new(|cx| {
+            let mut v = Ide::new(root.path().to_owned(), w, cx);
+            v.load_id += 1;
+            v.picker.mode = Some(Picker::Branches);
+            v.vcs.repo.locals = vec!["dev".into(), "dev-a".into(), "dev-b".into()];
+            v
+        });
+        entity = Some(ide.clone());
+        gpui_component::Root::new(ide, w, cx)
+    });
+    let ide = entity.unwrap();
+    cx.simulate_resize(size(px(1000.), px(600.)));
+    cx.update(|w, cx| {
+        let filter = ide.read(cx).picker.filter.clone();
+        filter.update(cx, |s, cx| s.set_value("dev", w, cx));
+    });
+    cx.run_until_parked();
+    let first = cx.debug_bounds("ref-0").unwrap().center();
+    let second = cx.debug_bounds("ref-1").unwrap().center();
+    let third = cx.debug_bounds("ref-2").unwrap().center();
+    let mut hover = |position, expected: &str| {
+        cx.simulate_mouse_move(position, None, Default::default());
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let submenu = &ide.read(cx).picker.branches.submenu;
+            assert_eq!(submenu.as_ref().map(|(b, _)| b.as_str()), Some(expected));
+        });
+    };
+    hover(first, "dev");
+    hover(second, "dev-a");
+    hover(point(third.x + px(100.), third.y), "dev-a");
+    hover(point(third.x + px(210.), third.y), "dev-a");
+    hover(third, "dev-b");
+}

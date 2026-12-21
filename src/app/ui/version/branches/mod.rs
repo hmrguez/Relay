@@ -60,7 +60,7 @@ pub(crate) struct BranchMenu {
     folded: HashSet<String>,
     submenu: Option<(String, usize)>,
     hover: u64,
-    hovered: Option<(usize, bool)>,
+    hovered: Option<(usize, bool, Point<Pixels>)>,
     files: Vec<String>,
     rows: std::cell::OnceCell<Rc<Vec<Entry>>>,
     loading: bool,
@@ -149,14 +149,13 @@ impl BranchMenu {
         self.folded.insert("Local".into());
     }
     pub(crate) fn reset(&mut self) {
-        self.submenu = None;
-        self.hover += 1;
         self.hovered = None;
-        self.sub_scroll = Default::default();
+        self.set_submenu(None);
     }
-    fn open(&mut self, b: String) {
-        self.reset();
-        self.submenu = Some((b, 0));
+    fn set_submenu(&mut self, branch: Option<String>) {
+        self.hover += 1;
+        self.sub_scroll = Default::default();
+        self.submenu = branch.map(|b| (b, 0));
     }
 }
 impl Ide {
