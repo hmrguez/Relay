@@ -1,24 +1,13 @@
 use super::super::*;
 
-// GPUI renders each SVG as one alpha mask. Share the outline between
-// folders and tint the badge independently, including on selected rows.
+// Leave more clearance for full-color badges, especially square IDE marks.
 glyphs! {
     "folders/", 2;
     Plain, ICON, "M2 7.5q0-4 4-4h2.1c2.8 0 2.6 3 5.6 3H18q4 0 4 4V16q0 4-4 4H6q-4 0-4-4Z";
     Shell, ICON, "M7.5 20H6q-4 0-4-4V7.5q0-4 4-4h2.1c2.8 0 2.6 3 5.6 3H18q3.4 0 3.9 2.2";
+    MarkShell, ICON, "M5 20q-3 0-3-4V7q0-4 4-4h2.1c2.8 0 2.6 2 5.6 2H21";
+    Agents, PYTHON, "M11 16q0-4.5 5.2-4.5t5.2 4.5q0 4-5.2 4L13 22v-2.6q-2-.9-2-3.4Zm3.2-.3v.6m4-.6v.6";
     Hidden, CONFIG_ICON, "M11 16.5h.2m5.1 0h.2m5.1 0h.2";
-    Git, RUST, "M11.5 14.5 15 11q1.2-1.1 2.4 0l4.3 4.3q1.1 1.1 0 2.2l-4.3 4.3q-1.2 1.1-2.4 0l-4.3-4.3q-1-1 0-2.1l.8-.9Zm2.6-2.3 4.2 4.2m-2.5-2.5v4";
-    GitHub, JSON, "M16 14h.1" fill "M11 15.4c-.5-1.3-.2-3.2.1-4.1 1.3.1 2.5.9 3.5 1.7q1.6-.3 3.4 0c.9-.8 2.2-1.6 3.5-1.7.4 1.2.6 2.8.1 4.1 1.9 4.5-1.2 6.3-5.3 6.3s-7.2-1.8-5.3-6.3ZM13.2 17.4a1.05 1.45 0 1 0 2.1 0 1.05 1.45 0 1 0-2.1 0m4.2 0a1.05 1.45 0 1 0 2.1 0 1.05 1.45 0 1 0-2.1 0";
-    Cargo, RUST, "M11 13.5 16 11l5 2.5v5.6l-5 2.4-5-2.4Zm0 0 5 2.6 5-2.6m-5 2.6v5.4";
-    Greptile, WEB, "M12 19.3c-2.2-3.6.1-8 4.5-8h4.9v5q0 5-5.3 5H11", 17.6,15.9,1.8;
-    Impeccable, JS, "M16 10.8q1.1 4.8 5.7 5.4-4.6 1-5.7 5.7-1-4.7-5.6-5.7 4.6-.6 5.6-5.4Z";
-    Claude, MARKUP, "M15.5 11 17 21.6M11 17.2l10.7-2M12.1 12.9l8.4 6.9m-.8-7.6-6.9 8.5";
-    Codex, GO_LANG, "M11 16.5q-1-2.4 1.4-3.4.7-2.4 3.8-1.5 3.1-.9 3.8 1.5 2.4 1 1.4 3.4 1 2.4-1.4 3.4-.7 2.4-3.8 1.5-3.1.9-3.8-1.5-2.4-1-1.4-3.4Zm3.3-.3h.1m3.6 0h.1";
-    Husky, DOC_ICON, "M10.8 11.6l5.4 4.2 5.4-4.2-1.2 7.1-4.2 3.1-4.2-3.1Z", 16.2,18.3,1.35;
-    Idea, MEDIA_ICON, "M11.1 12h3.8m-1.9 0v5.6m4.7-5.6h3v3.8q0 2.6-2.9 1.8M11 21h6";
-    VSCode, TS, "m11.2 13.5 9.5 7.1V11l-9.5 7.4M18 13.3v5.2";
-    Yarn, GO_LANG, "M11 12q2.4 0 5 5 2-4.8 5-5m-5 5v4.3m-2.2 0h4.5";
-    Turbo, MARKUP, "M11 16.5a5 5 0 1 1 5 5m-4.2-1.8.2.2", 16,16.5,2;
     Cache, CONFIG_ICON, "M11.5 15a4.9 4.9 0 1 1 .8 4.4m-.9-7.7V15h3.1";
     Cloud, GO_LANG, "M13 20.2a2.9 2.9 0 0 1-.2-5.8c.5-4.6 7.4-4.5 7.1.6a2.6 2.6 0 0 1-.4 5.2Z";
     Environment, SHELL_ICON, "M11.4 16.5 16 11l4.7 5.5L16 22ZM11.4 16.5h9.3";
@@ -59,33 +48,48 @@ glyphs! {
     Audio, MEDIA_ICON, "M11 15v4m3.5-7.5v10M18 13v7m3.5-5v3";
     Video, MEDIA_ICON, "M11 13h6.6v7H11Zm6.6 3 4-2v5l-4-2";
     Icons, JS, "M16 11l1.5 3.5 3.9.4-3 2.6.9 4-3.3-2.2-3.3 2.2.7-4-2.7-2.6 3.8-.4Z";
-    Android, WEB, "M11 19a5 5 0 0 1 10 0Zm1-7.5 2 3m6-3-2 3";
-    Apple, DOC_ICON, "M16 14c-6-4-7.1 4.5-2.3 7l2.4-.5 2.5.5 2.5-3.2q-3-2.1-.7-4.6-2-1-4.4.8Zm0-2 1.7-1.5";
 }
 
 fn classify(path: &Path) -> Glyph {
     use Glyph::*;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     match name.to_ascii_lowercase().as_str() {
-        ".git" | ".gitlab" | ".gitea" => Git,
-        ".github" => GitHub,
-        ".cargo" | "crates" => Cargo,
-        ".greptile" => Greptile,
-        ".impeccable" => Impeccable,
-        ".claude" => Claude,
-        ".codex" | ".agents" | "agents" => Codex,
-        ".husky" => Husky,
-        ".idea" | ".fleet" => Idea,
-        ".vscode" | ".cursor" | ".zed" => VSCode,
-        ".yarn" => Yarn,
-        ".turbo" => Turbo,
-        ".cache" | "__pycache__" | ".gradle" | ".parcel-cache" | ".pytest_cache" => Cache,
-        ".aws" | ".cloudflare" | ".wrangler" | ".docker" | "docker" => Cloud,
+        ".git" => Brand(Mark::Git),
+        ".gitlab" => Brand(Mark::GitLab),
+        ".gitea" => Brand(Mark::Gitea),
+        ".github" => Brand(Mark::GitHub),
+        ".cargo" | "crates" => Brand(Mark::Cargo),
+        ".greptile" => Brand(Mark::Greptile),
+        ".impeccable" => Brand(Mark::Impeccable),
+        ".claude" => Brand(Mark::Claude),
+        ".codex" => Brand(Mark::Codex),
+        ".agents" | "agents" => Agents,
+        ".husky" => Brand(Mark::Husky),
+        ".idea" => Brand(Mark::Idea),
+        ".fleet" => Brand(Mark::Fleet),
+        ".vscode" => Brand(Mark::VSCode),
+        ".cursor" => Brand(Mark::Cursor),
+        ".zed" => Brand(Mark::Zed),
+        ".yarn" => Brand(Mark::Yarn),
+        ".turbo" => Brand(Mark::Turbo),
+        ".cache" | "__pycache__" | ".parcel-cache" | ".pytest_cache" => Cache,
+        ".aws" => Cloud,
+        ".gradle" => Brand(Mark::Gradle),
+        ".cloudflare" | ".wrangler" => Brand(Mark::Cloudflare),
+        ".docker" | "docker" => Brand(Mark::Docker),
+        ".npm" => Brand(Mark::Npm),
+        ".pnpm" | ".pnpm-store" => Brand(Mark::Pnpm),
+        "node_modules" => Brand(Mark::Node),
+        ".next" => Brand(Mark::Next),
+        ".nuxt" => Brand(Mark::Nuxt),
+        ".svelte-kit" => Brand(Mark::Svelte),
+        ".vite" => Brand(Mark::Vite),
+        ".vercel" => Brand(Mark::Vercel),
         ".env" | ".venv" | "env" | "venv" | "environments" => Environment,
         "src" | "source" | "sources" => Source,
         "app" | "apps" | "applications" => Apps,
         "packages" | "vendor" | "dependencies" | "deps" | "pods" => Packages,
-        "node_modules" | "modules" | ".npm" | ".pnpm" | ".pnpm-store" => Modules,
+        "modules" => Modules,
         "lib" | "libs" | "libraries" => Library,
         "test" | "tests" | "__tests__" | "spec" | "specs" | "e2e" | "cypress" => Tests,
         "fixtures" | "__fixtures__" | "mocks" | "__mocks__" | "examples" => Fixtures,
@@ -96,7 +100,7 @@ fn classify(path: &Path) -> Glyph {
         "components" | "ui" | "widgets" | "views" => Components,
         "config" | "configs" | ".config" | "settings" | "preferences" => Config,
         "scripts" | "script" => Scripts,
-        "build" | ".build" | "target" | ".next" | ".nuxt" | ".svelte-kit" | ".vite" => Build,
+        "build" | ".build" | "target" => Build,
         "dist" | "out" | "output" | "release" | "generated" | ".output" => Output,
         "bin" | ".bin" => Bin,
         "data" | "database" | "databases" | "db" | "sql" | "prisma" => Data,
@@ -115,12 +119,12 @@ fn classify(path: &Path) -> Glyph {
         "coverage" | ".coverage" | "reports" | "bench" | "benches" => Coverage,
         "workflows" | "actions" | "ci" | ".circleci" => Workflows,
         "logs" | "log" => Logs,
-        ".vercel" | ".netlify" | "deploy" | "infra" | "infrastructure" => Deploy,
+        ".netlify" | "deploy" | "infra" | "infrastructure" => Deploy,
         "audio" | "sounds" | "music" => Audio,
         "video" | "videos" | "movies" => Video,
         "icons" | "icon" | "symbols" => Icons,
-        "android" => Android,
-        "ios" | "macos" | "apple" => Apple,
+        "android" => Brand(Mark::Android),
+        "ios" | "macos" | "apple" => Brand(Mark::Apple),
         _ if name.starts_with('.') => Hidden,
         _ => Plain,
     }
@@ -133,21 +137,23 @@ pub(in crate::app::ui) fn folder_icon(path: &Path) -> Div {
 pub(in crate::app::ui) fn folder_state(path: &Path, open: bool) -> Div {
     let glyph = classify(path);
     let slot = row().size(px(16.)).flex_none().relative();
-    let layer = |g: Glyph| {
-        svg()
-            .size(px(16.))
-            .path(g.asset())
-            .text_color(tone(g.color()))
-    };
-    if glyph == Glyph::Plain {
-        return slot.child(if open {
-            icon("folder-open").size(px(16.)).text_color(tone(WARNING))
-        } else {
-            layer(glyph)
-        });
+    match glyph {
+        Glyph::Plain if open => {
+            slot.child(icon("folder-open").size(px(16.)).text_color(tone(WARNING)))
+        }
+        Glyph::Plain => slot.child(glyph.layer(false)),
+        Glyph::Brand(mark) => slot.child(Glyph::MarkShell.layer(open)).child(
+            div()
+                .absolute()
+                .bottom_0()
+                .right_0()
+                .size(px(11.))
+                .child(mark.view(11.)),
+        ),
+        _ => slot
+            .child(Glyph::Shell.layer(open))
+            .child(div().absolute().inset_0().child(glyph.layer(false))),
     }
-    slot.child(layer(Glyph::Shell).when(open, |i| i.text_color(tone(WARNING))))
-        .child(layer(glyph).absolute().inset_0())
 }
 
 #[cfg(test)]
@@ -159,13 +165,22 @@ mod tests {
     fn named_folders_have_distinct_badges_before_the_hidden_fallback() {
         let folders = [
             ".git",
+            ".gitlab",
+            ".gitea",
+            ".idea",
+            ".fleet",
+            ".zed",
+            ".vscode",
+            ".cursor",
+            ".agents",
+            ".codex",
+            ".docker",
             ".github",
             ".cargo",
             ".greptile",
             ".impeccable",
             ".claude",
             ".husky",
-            ".idea",
             ".yarn",
             ".turbo",
             "src",

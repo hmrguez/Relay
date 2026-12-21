@@ -5,6 +5,7 @@ pub struct Assets;
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
         if let Some(svg) = felt(path)
+            .or_else(|| marks::asset(path))
             .or_else(|| file_icons::asset(path))
             .or_else(|| file_icons::folders::asset(path))
         {
@@ -23,6 +24,8 @@ macro_rules! controls {
     ($($name:literal $line:literal $(, $ink:literal)?;)*) => {
         pub(super) fn control_path(name: &str) -> &'static str {
             match name {
+                "claude" => Mark::Claude.path(),
+                "codex" => Mark::Codex.path(),
                 $($name => concat!("icons/", $name, ".svg"),)*
                 _ => {
                     debug_assert!(false, "unregistered Relay control {name}");
@@ -65,8 +68,6 @@ controls! {
     "settings-2" "M2.5 7.3H12m6-.1h3.5M2.5 17H6m6 0h9.5M12 7c0-4 6-4 6 0s-6 4-6 0ZM6 17c0-4 6-4 6 0s-6 4-6 0Z";
     "palette" "M2.6 12.3C2.4 6.8 7 2.2 13.2 2.6c9.9.6 11.3 12.3 3.9 12-4-.3-4.4 1.2-3 3.8 2.7 5.4-11.4 3.8-11.5-6.1Z","M6 11a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0m4-3.4a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0m5.2 1.3a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0";
     "keyboard" "M1.8 12q0-7.1 4.6-7.1h11.2q4.6 0 4.6 7.1t-4.6 7.1H6.4q-4.6 0-4.6-7.1Zm4.4-3h.1m3.7 0h.1m3.8 0h.1m3.6 0h.1M6.2 12h.1m3.7 0h.1m3.8 0h.1m3.6 0h.1m-9 3.5h6.6";
-    "codex" "M3.7 7.2Q4.5 3.5 8 4q3.6-3.7 7.7-.4 4-.1 4.6 3.7 3.8 3.8.2 8.1.1 3.9-4.1 4.5-4.2 3.5-8.4 0-3.8-.5-4.3-4.1-3.7-4.1 0-8.6Zm4 4q1.5-2.1 3.1 0m2.8 0q1.6-2.1 3.1 0";
-    "claude" "M11 2.4 13 21.6M4 6l16 12M2 13l20-2M6 20 18 4M7.5 3.5l9 17M3 16.8l18-9.6m-18 .9 18 7.8M9 21l6-18";
     "user" "M8.2 7.1c0-5.3 7.6-5.3 7.6 0s-7.6 5.1-7.6 0ZM4 20.2c.2-8.5 16-8.5 16 0";
     "star" "M10.7 3.7q1.3-2.7 2.7 0l2 4.3 4.9.6q3 .4.8 2.5l-3.6 3.5.8 5q.4 2.7-2.1 1.3L12 18.5 7.6 21q-2.5 1.3-2-1.4l.8-5-3.5-3.5Q.7 9 3.6 8.6L8.7 8Z";
     "attach" "M8.7 12.4 16 5c4.2-4.3 9 1.2 5.2 5.1l-9.7 9.7C5.7 25.3-2 17.4 3.6 11.7L13 2.3M8.6 12.4c-2.1 2.3.5 4.7 2.7 2.5l6.1-6.2";
@@ -159,6 +160,7 @@ pub(super) fn check_mask(bytes: &[u8], name: &str, size: u32) {
 #[cfg(test)]
 mod tests {
     use super::{A, CONTROLS, GitAction, Picker, action_icons, actions, check_mask, felt};
+    use gpui::AssetSource;
     #[test]
     fn felt_controls_render_at_toolbar_size() {
         for &path in CONTROLS {
@@ -167,7 +169,10 @@ mod tests {
         for item in actions::SHORTCUTS {
             let glyph = action_icons::command(&item.action);
             assert!(
-                felt(&format!("icons/{glyph}.svg")).is_some(),
+                super::Assets
+                    .load(super::control_path(glyph))
+                    .unwrap()
+                    .is_some(),
                 "{}",
                 item.name
             );

@@ -11,6 +11,8 @@ pub(super) mod layout;
 #[cfg(test)]
 mod lists_test;
 pub(super) mod markdown;
+mod marks;
+use marks::Mark;
 pub(super) mod options;
 mod overlay;
 mod preview;
