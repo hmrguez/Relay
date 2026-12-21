@@ -107,11 +107,8 @@ impl Ide {
             && matches!(k, "up" | "down" | "enter")
             && !m.platform
         {
-            let rows = self.vcs.matching(cx);
-            let current = self
-                .vcs
-                .selected
-                .and_then(|i| rows.binary_search_by_key(&i, |r| r.index).ok());
+            let indices = self.vcs.matching(cx);
+            let current = indices.iter().position(|i| Some(*i) == self.vcs.selected);
             if k == "enter" {
                 if let (Some(row), Some(c)) = (self.vcs.current(), self.vcs.files.first()) {
                     GitAction::Diff(c.path.clone(), Some(row.hash.clone())).perform(self, w, cx)
@@ -121,14 +118,12 @@ impl Ide {
                     if k == "up" {
                         i.saturating_sub(1)
                     } else {
-                        (i + 1).min(rows.len() - 1)
+                        (i + 1).min(indices.len() - 1)
                     }
                 });
-                if let Some(row) = rows.get(p) {
-                    self.vcs
-                        .log_scroll
-                        .scroll_to_item(p, gpui::ScrollStrategy::Center);
-                    GitAction::Select(row.index).perform(self, w, cx)
+                if let Some(i) = indices.get(p) {
+                    self.vcs.log_scroll.scroll_to_item(p);
+                    GitAction::Select(*i).perform(self, w, cx)
                 }
             }
             cx.notify()

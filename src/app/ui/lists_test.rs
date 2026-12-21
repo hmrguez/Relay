@@ -32,14 +32,6 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
                     )
                 })
                 .collect();
-            v.vcs.output = "test output\n".repeat(2000);
-            v.vcs.log = (0..2000)
-                .map(|i| crate::git::Commit {
-                    hash: format!("{i:08}"),
-                    subject: format!("Commit {i}"),
-                    ..Default::default()
-                })
-                .collect();
             let db = root.path().join("sample.db");
             v.settings.databases.push(db.clone());
             v.console.db = Some(db);
@@ -60,16 +52,12 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
         ("Project", Panel::Files, Page::Empty),
         ("Sessions", Panel::Agents, Page::Empty),
         ("SQL", Panel::Hidden, Page::DataSource),
-        ("Git", Panel::Hidden, Page::Empty),
-        ("Git console", Panel::Hidden, Page::Empty),
     ] {
         cx.update(|_, cx| {
             ide.update(cx, |v, cx| {
                 v.panel = panel;
                 v.page = page;
                 v.console.visible = name == "SQL";
-                v.vcs.visible = name.starts_with("Git");
-                v.vcs.console = name == "Git console";
                 cx.notify()
             })
         });
@@ -83,8 +71,6 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
         let (first, last) = match name {
             "Project" => ("file-0", "file-999"),
             "Sessions" => ("chat-0", "chat-499"),
-            "Git" => ("commit-0", "commit-1999"),
-            "Git console" => ("git-output-0", "git-output-1999"),
             _ => ("result-0", "result-499"),
         };
         let bounds = cx.debug_bounds(first).expect(name);
@@ -119,19 +105,16 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
             assert!(cx.debug_bounds(last).is_some());
             wheel(cx, 3., -120.);
             assert_eq!(cx.debug_bounds("column-19"), Some(header));
-        } else if matches!(name, "Sessions" | "Git console") {
+        } else if name == "Sessions" {
             wheel(cx, 0., -50000.);
             assert!(cx.debug_bounds(last).is_some(), "{name}");
         }
-        if matches!(name, "Project" | "Git") {
+        if name == "Project" {
             cx.update(|_, cx| {
                 ide.update(cx, |v, cx| {
-                    let (scroll, index) = if name == "Git" {
-                        (&v.vcs.log_scroll, 1999)
-                    } else {
-                        (&v.files.scroll, 999)
-                    };
-                    scroll.scroll_to_item(index, gpui::ScrollStrategy::Center);
+                    v.files
+                        .scroll
+                        .scroll_to_item(999, gpui::ScrollStrategy::Center);
                     cx.notify()
                 })
             });

@@ -226,22 +226,3 @@ impl Ide {
         })
     }
 }
-
-/// Render only the viewport. All entries, including headers and footers, must
-/// have the same height because GPUI measures a single representative row.
-pub(super) fn virtual_rows<R: IntoElement>(
-    id: impl Into<ElementId>,
-    count: usize,
-    cx: &Cx,
-    render: impl Fn(&Ide, usize, &Cx) -> R + 'static,
-) -> UniformList {
-    uniform_list(
-        id,
-        count,
-        cx.processor(move |v, range: std::ops::Range<usize>, _, cx| {
-            range.map(|i| render(v, i, cx)).collect::<Vec<_>>()
-        }),
-    )
-    .w_full()
-    .flex_1()
-}

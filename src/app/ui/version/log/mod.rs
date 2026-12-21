@@ -100,23 +100,18 @@ impl Ide {
             .track_focus(&g.log_focus)
             .child(head);
         if g.console {
-            let output = g.console_lines();
-            let lines = virtual_rows("git-console", output.lines.len(), cx, |v, i, _| {
-                let g = &v.vcs;
-                let range = g.console_lines().lines[i].clone();
-                div()
-                    .h(px(18.))
-                    .debug_selector(|| format!("git-output-{i}"))
-                    .child(g.output[range].to_owned())
-            })
-            .with_width_from_item(output.longest)
-            .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained);
             return panel.child(
                 col()
+                    .id("git-console")
+                    .overflow_scroll()
                     .flex_1()
                     .p(px(9.))
                     .font_family(Theme::global(cx).mono_font_family.clone())
-                    .child(lines),
+                    .children(
+                        g.output
+                            .lines()
+                            .map(|l| div().flex_none().child(l.to_owned())),
+                    ),
             );
         }
         let mut rail = col()

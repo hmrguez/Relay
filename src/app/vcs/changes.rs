@@ -29,12 +29,8 @@ impl Ide {
                 g.error.clear();
                 match repo {
                     Ok(repo) => {
-                        if !g.checked.is_empty() {
-                            let paths: HashSet<_> = repo.changes.iter().map(|c| &c.path).collect();
-                            g.checked.retain(|p| paths.contains(p));
-                        }
-                        g.indexes.changes.take();
-                        g.indexes.branches.take();
+                        g.checked
+                            .retain(|p| repo.changes.iter().any(|c| &c.path == p));
                         v.branch = repo.branch.clone();
                         g.repo = repo;
                     }
@@ -42,14 +38,12 @@ impl Ide {
                 }
                 if let Some(log) = log {
                     let selected = g.current().map(|r| r.hash.clone());
-                    g.rows.take();
                     g.log = log.unwrap_or_else(|e| {
                         g.error = e.to_string();
                         vec![]
                     });
                     g.selected = selected.and_then(|h| g.log.iter().position(|r| r.hash == h));
                     if g.selected.is_none() {
-                        g.indexes.files.take();
                         g.files.clear();
                         g.details += 1;
                     }
@@ -145,7 +139,6 @@ impl Ide {
         let h = row.hash.clone();
         let root = self.root.clone();
         self.vcs.selected = Some(i);
-        self.vcs.indexes.files.take();
         self.vcs.files.clear();
         self.vcs.details += 1;
         let id = (self.load_id, self.vcs.details);
@@ -156,7 +149,6 @@ impl Ide {
             let result = task.await;
             let _ = weak.update(cx, |v, cx| {
                 if id == (v.load_id, v.vcs.details) {
-                    v.vcs.indexes.files.take();
                     v.vcs.files = result.unwrap_or_else(|e| {
                         v.status = e.to_string();
                         vec![]

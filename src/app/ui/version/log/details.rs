@@ -9,46 +9,42 @@ impl Ide {
             .border_l_1()
             .border_color(tone(LINE));
         if let Some(r) = g.current() {
-            let hash = r.hash.clone();
-            let files = virtual_rows("log-files", g.file_rows().len(), cx, move |v, pos, cx| {
-                let (i, header) = v.vcs.file_rows()[pos];
-                let g = &v.vcs;
-                let c = &g.files[i];
+            let mut files = col().id("log-files").overflow_y_scroll().flex_1().p(px(6.));
+            let mut folder = String::new();
+            for (i, c) in g.files.iter().enumerate() {
                 let p = Path::new(&c.path);
-                let folder = p.parent().unwrap_or(Path::new(""));
-                if header {
-                    return row()
-                        .w_full()
-                        .h(px(22.))
-                        .gap(px(4.))
-                        .text_color(tone(MUTED))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(folder_icon(folder))
-                        .child(fitted(folder.display().to_string(), true))
-                        .into_any_element();
+                let dir = p.parent().unwrap_or(Path::new("")).display().to_string();
+                if folder != dir {
+                    folder = dir;
+                    files = files.child(
+                        row()
+                            .h(px(22.))
+                            .flex_none()
+                            .gap(px(4.))
+                            .text_color(tone(MUTED))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(folder_icon(Path::new(&folder)))
+                            .child(fitted(folder.clone(), true)),
+                    )
                 }
-                click(
-                    ("logfile", i),
-                    A::Git(GitAction::Diff(c.path.clone(), Some(hash.clone()))),
-                    cx,
-                )
-                .w_full()
-                .h(px(22.))
-                .pl(px(if folder.as_os_str().is_empty() {
-                    0.
-                } else {
-                    19.
-                }))
-                .flex_none()
-                .gap(px(5.))
-                .when(v.page == Page::Review && g.diff.path == c.path, |d| {
-                    d.bg(tone(HOVER))
-                })
-                .child(file_icon(p))
-                .child(fitted(name(p), true).text_color(tone(color(&c.code))))
-                .map(|d| v.full_label(d, c.path.clone()))
-                .into_any_element()
-            });
+                files = files.child(
+                    click(
+                        ("logfile", i),
+                        A::Git(GitAction::Diff(c.path.clone(), Some(r.hash.clone()))),
+                        cx,
+                    )
+                    .h(px(22.))
+                    .pl(px(if folder.is_empty() { 0. } else { 19. }))
+                    .flex_none()
+                    .gap(px(5.))
+                    .when(self.page == Page::Review && g.diff.path == c.path, |d| {
+                        d.bg(tone(HOVER))
+                    })
+                    .child(file_icon(p))
+                    .child(fitted(name(p), true).text_color(tone(color(&c.code))))
+                    .map(|d| self.full_label(d, c.path.clone())),
+                );
+            }
             details = details
                 .child(
                     strip()
@@ -77,7 +73,7 @@ impl Ide {
                             cx,
                         )),
                 )
-                .child(col().flex_1().p(px(6.)).child(files))
+                .child(files)
                 .child(
                     col()
                         .id("log-detail")

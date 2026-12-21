@@ -2,72 +2,79 @@ use super::*;
 impl Ide {
     pub(super) fn log_branches(&self, branch_width: f32, cx: &Cx) -> Div {
         let g = &self.vcs;
-        let list = virtual_rows(
-            "branches-list",
-            g.branch_rows(cx).len() + 1,
-            cx,
-            move |v, pos, cx| {
-                if pos == 0 {
-                    return click("head-branch", branch_history("HEAD"), cx)
-                        .pl(px(4.))
-                        .w_full()
-                        .h(px(22.))
-                        .flex_none()
-                        .when(v.vcs.filter.branch == "HEAD", |d| d.bg(tone(SELECTED)))
-                        .child(if branch_width < 202. {
-                            "HEAD"
-                        } else {
-                            "HEAD (Current Branch)"
-                        })
-                        .into_any_element();
-                }
-                let (group, index) = v.vcs.branch_rows(cx)[pos - 1];
-                let Some(index) = index else {
-                    return row()
-                        .w_full()
-                        .h(px(22.))
-                        .pl(px(4.))
-                        .text_color(tone(MUTED))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(group)
-                        .into_any_element();
-                };
-                let repo = &v.vcs.repo;
-                let (refs, glyph) = match group {
-                    "Local" => (&repo.locals, "branch"),
-                    "Remote" => (&repo.remotes, "globe"),
-                    _ => (&repo.tags, "tag"),
-                };
-                let b = &refs[index];
-                let branch = b.clone();
-                click(
-                    SharedString::from(format!("{group}-{b}")),
-                    branch_history(b),
-                    cx,
-                )
-                .flex_none()
-                .w_full()
-                .h(px(22.))
-                .pl(px(18.))
-                .pr(px(6.))
-                .gap(px(4.))
-                .when(v.vcs.filter.branch == *b, |d| d.bg(tone(SELECTED)))
-                .child(
-                    icon(glyph)
-                        .size(px(14.))
-                        .text_color(tone(if v.branch == *b { WARNING } else { LINK })),
-                )
-                .child(fitted(b.clone(), true))
-                .map(|d| v.full_label(d, b.clone()))
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |v, _, w, cx| {
-                        v.pointer_action(A::Pick(Picker::BranchActions(branch.clone())), w, cx)
+        let f = &g.filter;
+        let q = g.branch_search.read(cx).value().to_lowercase();
+        let mut list = col()
+            .id("branches-list")
+            .flex_1()
+            .overflow_y_scroll()
+            .py(px(6.))
+            .px(px(8.))
+            .child(
+                click("head-branch", branch_history("HEAD"), cx)
+                    .pl(px(4.))
+                    .h(px(29.))
+                    .flex_none()
+                    .when(f.branch == "HEAD", |d| d.bg(tone(SELECTED)))
+                    .child(if branch_width < 202. {
+                        "HEAD"
+                    } else {
+                        "HEAD (Current Branch)"
                     }),
-                )
-                .into_any_element()
-            },
-        );
+            );
+        let mut branches = g.repo.branches.clone();
+        branches.sort_by_key(|b| *b != g.repo.branch);
+        for (group, items, glyph) in [
+            ("Local", &g.repo.locals, "branch"),
+            ("Remote", &g.repo.remotes, "globe"),
+            ("Tags", &g.repo.tags, "tag"),
+        ] {
+            if items.is_empty() {
+                continue;
+            }
+            list = list.child(
+                row()
+                    .h(px(22.))
+                    .gap(px(6.))
+                    .flex_none()
+                    .pl(px(4.))
+                    .text_color(tone(MUTED))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(group),
+            );
+            for b in branches
+                .iter()
+                .filter(|b| items.contains(*b) && b.to_lowercase().contains(&q))
+            {
+                let branch = b.clone();
+                list = list.child(
+                    click(
+                        SharedString::from(format!("{group}-{b}")),
+                        branch_history(b),
+                        cx,
+                    )
+                    .flex_none()
+                    .h(px(22.))
+                    .pl(px(18.))
+                    .pr(px(6.))
+                    .gap(px(4.))
+                    .when(f.branch == *b, |d| d.bg(tone(SELECTED)))
+                    .child(
+                        icon(glyph)
+                            .size(px(14.))
+                            .text_color(tone(if self.branch == *b { WARNING } else { LINK })),
+                    )
+                    .child(fitted(b.clone(), true))
+                    .map(|d| self.full_label(d, b.clone()))
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |v, _, w, cx| {
+                            v.pointer_action(A::Pick(Picker::BranchActions(branch.clone())), w, cx)
+                        }),
+                    ),
+                );
+            }
+        }
         col()
             .h_full()
             .flex_none()
@@ -79,6 +86,6 @@ impl Ide {
                     .px(px(3.))
                     .child(text_field(&g.branch_search).flex_1()),
             )
-            .child(col().flex_1().py(px(6.)).px(px(8.)).child(list))
+            .child(list)
     }
 }
