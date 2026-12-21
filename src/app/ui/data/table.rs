@@ -1,7 +1,7 @@
 use super::*;
 
 impl Ide {
-    pub(super) fn table_view(&self, table: &Table, source: String, cx: &Cx) -> Div {
+    pub(super) fn table_view(&self, table: &Table, source: String, width: f32, cx: &Cx) -> Div {
         let t = &table.request.relation;
         let location = t
             .schema
@@ -22,6 +22,9 @@ impl Ide {
                     )
                     .when(t.kind == RelationKind::Columns, |d| d.child(dim("Columns")))
                     .child(spacer())
+                    .when(width >= 560., |d| {
+                        d.child(filter_bar(table, cx).w(px(288.)).flex_none())
+                    })
                     .child(tool(
                         "refresh",
                         "Refresh Table",
@@ -29,9 +32,60 @@ impl Ide {
                         cx,
                     )),
             )
+            .when(width < 560., |d| {
+                d.child(strip().child(filter_bar(table, cx).flex_1()))
+            })
             .child(self.results(cx))
             .child(pager(table, cx))
     }
+}
+
+fn filter_bar(table: &Table, cx: &Cx) -> Div {
+    row()
+        .h(px(29.))
+        .px(px(6.))
+        .gap(px(5.))
+        .border_1()
+        .border_color(tone(EDGE))
+        .rounded(px(7.))
+        .in_focus(|s| s.border_color(tone(LINK)))
+        .child(icon("search").size(px(14.)))
+        .child(
+            div().min_w_0().flex_1().child(
+                Input::new(&table.filter)
+                    .appearance(false)
+                    .bordered(false)
+                    .focus_bordered(false)
+                    .cleanable(true)
+                    .p_0()
+                    .text_size(px(13.)),
+            ),
+        )
+        .child(div().h(px(15.)).w(px(1.)).bg(tone(EDGE)))
+        .child(
+            click("filter-column", A::Pick(Picker::FilterColumn), cx)
+                .debug_selector(|| "filter-column".into())
+                .max_w(relative(0.45))
+                .gap(px(4.))
+                .h(px(23.))
+                .px(px(4.))
+                .text_size(px(12.))
+                .text_color(tone(if table.request.column.is_some() {
+                    LINK
+                } else {
+                    MUTED
+                }))
+                .child(
+                    div().truncate().child(
+                        table
+                            .request
+                            .column
+                            .clone()
+                            .unwrap_or_else(|| "All columns".into()),
+                    ),
+                )
+                .child(down()),
+        )
 }
 
 fn pager(table: &Table, cx: &Cx) -> Div {

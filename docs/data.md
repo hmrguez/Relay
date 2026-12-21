@@ -14,6 +14,8 @@ Press **⌘8** to open Data, then click **+** or press **⌃Return** to add a so
 
 Click a SQLite or PostgreSQL table or view to open a read-only grid. To write SQL, right-click the database in Data and choose **Open Query Console**. The terminal icon in Data opens the active database’s console. Browsing tables on the same connection keeps your SQL draft and last results.
 
+Press **⌘F** in the grid or click **Filter rows** to search the whole table. Click **All columns** to narrow the search to one column. Relay treats the text literally, including `%` and `_`. Filtering starts at the first page. Clear the field to see all rows.
+
 Use the arrows below the grid to move between pages or return to the first row. The page size menu offers 25, 50, 100 or 200 rows. Refresh reloads the current page. Rows can move between pages if the database changes.
 
 ## SQLite
@@ -29,7 +31,7 @@ ORDER BY name;
 
 Press **⌘Return** to run one statement at a time. Connections start read-only. Click **Read-only** to enable writes. Successful writes commit immediately.
 
-![Relay displaying eight fictional stations from a local SQLite database in read-only mode](screenshots/sqlite.png)
+![Relay showing the departures table, row filter and page controls in a sample SQLite database](screenshots/sqlite.png)
 
 ## PostgreSQL
 
@@ -37,7 +39,7 @@ Enter the host, port, user, database, and SSL mode. Test the connection before s
 
 Expand a schema and click a table to browse its rows. The **Columns** icon at the end of the row shows the definition. Refresh the tree after changing the schema.
 
-Each run starts a new `psql` process with a 30-second statement timeout. Use a database role with read-only privileges when access must be restricted. SQL can override the read-only transaction default. Keep secrets out of queries because Relay passes SQL as a command argument.
+Each run starts a new `psql` process with a 30-second statement timeout. Use a database role with read-only privileges when access must be restricted. SQL can override the read-only transaction default. Keep secrets out of queries and filters because Relay passes SQL to `psql` as a command argument.
 
 ## Query console results
 

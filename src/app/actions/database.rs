@@ -14,6 +14,7 @@ pub enum DatabaseAction {
     OpenConsole(DatabaseTarget),
     PageOffset(usize),
     PageSize(usize),
+    FilterColumn(Option<String>),
     RefreshTable,
     Query,
     ToggleWrites,
@@ -71,7 +72,7 @@ impl IdeAction for DatabaseAction {
                 ide.focus_page(w, cx)
             }
             Preview(t) => {
-                ide.open_table(t, cx);
+                ide.open_table(t, w, cx);
                 ide.focus_page(w, cx)
             }
             OpenConsole(target) => ide.open_console(target, w, cx),
@@ -89,6 +90,16 @@ impl IdeAction for DatabaseAction {
                     t.request.limit = limit;
                     t.request.offset = 0;
                     ide.load_page(cx)
+                }
+            }
+            FilterColumn(column) => {
+                if let DataView::Table(t) = &mut ide.console.view {
+                    t.request.column = column;
+                    t.filter.update(cx, |s, cx| s.focus(w, cx));
+                    if !t.request.filter.is_empty() {
+                        t.request.offset = 0;
+                        ide.load_page(cx);
+                    }
                 }
             }
             RefreshTable => ide.load_page(cx),

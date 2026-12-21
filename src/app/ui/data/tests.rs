@@ -73,6 +73,46 @@ fn table_and_query_console_are_independent(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     cx.update(|_, cx| assert_eq!(ide.read(cx).console.grid().rows.len(), 25));
+    cx.simulate_resize(size(px(800.), px(540.)));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("cmd-f");
+    cx.run_until_parked();
+    cx.update(|w, cx| {
+        let DataView::Table(t) = &ide.read(cx).console.view else {
+            panic!()
+        };
+        assert!(t.filter.focus_handle(cx).is_focused(w));
+    });
+    cx.simulate_keystrokes("f r u i t space 1 0 1");
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let DataView::Table(t) = &ide.read(cx).console.view else {
+            panic!()
+        };
+        assert_eq!(t.filter.read(cx).value().as_str(), "fruit 101");
+        assert_eq!(t.request.filter, "fruit 101");
+    });
+    cx.background_executor
+        .advance_clock(std::time::Duration::from_millis(250));
+    cx.run_until_parked();
+    cx.update(|_, cx| assert_eq!(ide.read(cx).console.grid().rows, [["fruit 101"]]));
+    cx.simulate_keystrokes("0 enter");
+    cx.run_until_parked();
+    cx.update(|_, cx| assert!(ide.read(cx).console.grid().rows.is_empty()));
+    let scope = cx.debug_bounds("filter-column").unwrap().center();
+    cx.simulate_click(scope, Modifiers::default());
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    cx.update(|w, cx| {
+        let DataView::Table(t) = &ide.read(cx).console.view else {
+            panic!()
+        };
+        assert_eq!(t.request.column.as_deref(), Some("name"));
+        assert!(t.filter.focus_handle(cx).is_focused(w));
+    });
+    cx.simulate_keystrokes("cmd-a backspace");
+    cx.run_until_parked();
+    cx.update(|_, cx| assert_eq!(ide.read(cx).console.grid().rows.len(), 25));
     for (i, db) in [path, other].into_iter().enumerate() {
         let pos = cx
             .debug_bounds(["database-0", "database-1"][i])

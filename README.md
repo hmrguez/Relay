@@ -40,7 +40,7 @@ The first build installs the pinned TypeScript tools, compiles the Rust app, and
 
 | [Review changes](docs/git.md) | [Explore data](docs/data.md) |
 | --- | --- |
-| [![Split diff showing new handling for delays and cancellations](docs/screenshots/review.png)](docs/screenshots/review.png) | [![Read-only SQLite query showing stations in the sample project](docs/screenshots/sqlite.png)](docs/screenshots/sqlite.png) |
+| [![Split diff showing new handling for delays and cancellations](docs/screenshots/review.png)](docs/screenshots/review.png) | [![SQLite table browser showing departures in the sample project](docs/screenshots/sqlite.png)](docs/screenshots/sqlite.png) |
 | Compare revisions, stage files, and browse branch history. | Query SQLite or PostgreSQL and browse S3-compatible storage. |
 
 The screenshots use Waypoint, a sample transit project with fictional sessions and data.

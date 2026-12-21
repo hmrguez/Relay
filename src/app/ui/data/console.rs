@@ -1,6 +1,6 @@
 use super::*;
 impl Ide {
-    pub(in crate::app::ui) fn console(&self, top: f32, cx: &Cx) -> Div {
+    pub(in crate::app::ui) fn console(&self, top: f32, width: f32, cx: &Cx) -> Div {
         let h = extent(self.settings.query_height, top * 0.35, 72., top - 168.);
         let source = self
             .source()
@@ -38,7 +38,7 @@ impl Ide {
                         .mt(px(6.)),
                     );
             }
-            DataView::Table(table) => return self.table_view(table, source, cx),
+            DataView::Table(table) => return self.table_view(table, source, width, cx),
             DataView::Console => {}
         }
         panel()
@@ -187,7 +187,16 @@ impl Ide {
             );
         }
         if width > 0. && grid.rows.is_empty() {
-            return table.child(dim("No rows").p(px(12.)));
+            let filtered =
+                matches!(&self.console.view, DataView::Table(t) if !t.request.filter.is_empty());
+            return table.child(
+                dim(if filtered {
+                    "No matching rows"
+                } else {
+                    "No rows"
+                })
+                .p(px(12.)),
+            );
         }
         if width > 0. {
             table = table.child(

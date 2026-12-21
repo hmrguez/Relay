@@ -34,9 +34,14 @@ pub fn query(path: &Path, sql: &str, write: bool) -> Result<Grid> {
     if !write {
         conn.pragma_update(None, "query_only", true)?
     }
-    read_grid(&conn, sql, write)
+    read_grid(&conn, sql, write, [])
 }
-fn read_grid(conn: &Connection, sql: &str, write: bool) -> Result<Grid> {
+fn read_grid(
+    conn: &Connection,
+    sql: &str,
+    write: bool,
+    params: impl rusqlite::Params,
+) -> Result<Grid> {
     let mut stmt = conn.prepare(sql)?;
     if !write && !stmt.readonly() {
         bail!("Enable writes to modify this database")
@@ -53,7 +58,7 @@ fn read_grid(conn: &Connection, sql: &str, write: bool) -> Result<Grid> {
             ..Default::default()
         });
     }
-    let mut result = stmt.query([])?;
+    let mut result = stmt.query(params)?;
     let mut rows = vec![];
     while let Some(row) = result.next()? {
         if rows.len() == 500 {

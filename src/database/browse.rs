@@ -20,6 +20,8 @@ pub struct PageRequest {
     pub relation: Relation,
     pub offset: usize,
     pub limit: usize,
+    pub filter: String,
+    pub column: Option<String>,
 }
 
 impl PageRequest {
@@ -58,7 +60,16 @@ impl PageRequest {
                 .collect::<Vec<_>>()
                 .join(", ")
         });
-        read_grid(&conn, &self.sql(&from, &order), false)
+        if self.filter.is_empty() {
+            return read_grid(&conn, &self.sql(&from, &order), false, []);
+        }
+        let columns = match self.column.as_deref() {
+            Some(column) if columns.contains(&column) => vec![column],
+            Some(_) => bail!("Column no longer exists. Choose All columns to search again."),
+            None => columns,
+        };
+        let from = format!("{from} WHERE {}", sqlite_matches(&columns));
+        read_grid(&conn, &self.sql(&from, &order), false, [&self.filter])
     }
 
     pub fn postgres(&self, source: &Source) -> Result<Grid> {
@@ -71,7 +82,7 @@ impl PageRequest {
         let (from, order) = match self.relation.kind {
             RelationKind::Columns => (
                 format!(
-                    "(SELECT column_name, data_type, is_nullable, column_default, ordinal_position FROM information_schema.columns WHERE table_schema = {} AND table_name = {}) AS cols",
+                    "(SELECT column_name, data_type, is_nullable, column_default, ordinal_position FROM information_schema.columns WHERE table_schema = {} AND table_name = {}) AS relay_row",
                     pg_literal(schema),
                     pg_literal(name)
                 ),
@@ -86,7 +97,41 @@ impl PageRequest {
                 },
             ),
         };
+        let from = if self.filter.is_empty() {
+            from
+        } else {
+            let needle = pg_literal(&self.filter);
+            let predicate = match &self.column {
+                Some(name) => format!(
+                    "strpos(lower(relay_row.{}::text), lower({needle})) > 0",
+                    quote(name)
+                ),
+                None => {
+                    let row = if self.relation.kind == RelationKind::Columns {
+                        "ROW(column_name, data_type, is_nullable, column_default)"
+                    } else {
+                        "ROW(relay_row.*)"
+                    };
+                    format!(
+                        "EXISTS (SELECT FROM json_each_text(row_to_json({row})) AS field WHERE strpos(lower(field.value), lower({needle})) > 0)"
+                    )
+                }
+            };
+            format!("{from} WHERE {predicate}")
+        };
         source.sql(&self.sql(&from, order), false)
+    }
+}
+
+// Keep wide tables below SQLite's expression depth limit.
+fn sqlite_matches(columns: &[&str]) -> String {
+    match columns {
+        [] => "0".into(),
+        [name] => format!("instr(lower(CAST({} AS TEXT)), lower(?1)) > 0", quote(name)),
+        _ => {
+            let (left, right) = columns.split_at(columns.len() / 2);
+            format!("({} OR {})", sqlite_matches(left), sqlite_matches(right))
+        }
     }
 }
 
@@ -117,6 +162,8 @@ mod tests {
             },
             offset: 0,
             limit: 100,
+            filter: String::new(),
+            column: None,
         };
         assert_eq!(request.sqlite(&path)?.rows.len(), 101);
         request.offset = 500;
@@ -126,6 +173,26 @@ mod tests {
         let grid = request.sqlite(&path)?;
         assert_eq!(grid.rows.len(), 50);
         assert_eq!(grid.rows[49][0], "650");
+        request.offset = 0;
+        request.filter = "ROW 650".into();
+        assert_eq!(request.sqlite(&path)?.rows[0][0], "650");
+        request.column = Some("id".into());
+        assert!(request.sqlite(&path)?.rows.is_empty());
+        request.filter = "650".into();
+        assert_eq!(request.sqlite(&path)?.rows.len(), 1);
+        request.column = None;
+        request.filter = "row".into();
+        request.offset = 100;
+        assert_eq!(request.sqlite(&path)?.rows[0][0], "101");
+        request.offset = 0;
+        request.filter = "O'Brien%_".into();
+        Connection::open(&path)?.execute(
+            r#"INSERT INTO "quo""ted" VALUES(651, ?)"#,
+            [&request.filter],
+        )?;
+        assert_eq!(request.sqlite(&path)?.rows, [["651", "O'Brien%_"]]);
+        request.filter = "' OR 1=1 --".into();
+        assert!(request.sqlite(&path)?.rows.is_empty());
         Ok(())
     }
 }

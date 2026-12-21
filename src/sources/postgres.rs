@@ -113,6 +113,8 @@ mod tests {
             },
             limit: 100,
             offset: 100,
+            filter: String::new(),
+            column: None,
         };
         let rows = page.postgres(&s)?.rows;
         assert_eq!(rows.len(), 101);
@@ -126,6 +128,21 @@ mod tests {
         page.relation.name = "sample_view".into();
         page.relation.kind = RelationKind::View;
         assert_eq!(page.postgres(&s)?.rows.len(), 101);
+        page.filter = "202".into();
+        assert_eq!(page.postgres(&s)?.rows, [["202"]]);
+        s.sql(
+            r#"create view names as select 1 as id, E'O''Brien%_\\x' as "a""b" "#,
+            true,
+        )?;
+        page.relation.name = "names".into();
+        page.filter = "o'brien%_\\x".into();
+        assert_eq!(page.postgres(&s)?.rows.len(), 1);
+        page.column = Some("id".into());
+        assert!(page.postgres(&s)?.rows.is_empty());
+        page.column = Some("a\"b".into());
+        assert_eq!(page.postgres(&s)?.rows.len(), 1);
+        page.filter = "' OR 1=1 --".into();
+        assert!(page.postgres(&s)?.rows.is_empty());
         let grid = s.sql("select 'a,b' as value, 2", false)?;
         assert_eq!(grid.rows[0][0], "a,b");
         Ok(())

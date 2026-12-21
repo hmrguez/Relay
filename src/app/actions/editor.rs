@@ -24,7 +24,11 @@ impl IdeAction for EditorAction {
         match self {
             TogglePreview => ide.toggle_preview(w, cx),
             Find => {
-                if ide.editor.preview.is_some() {
+                if ide.page == Page::DataSource
+                    && let crate::app::DataView::Table(t) = &ide.console.view
+                {
+                    t.filter.update(cx, |s, cx| s.focus(w, cx));
+                } else if ide.editor.preview.is_some() {
                     ide.show_raw(w, cx);
                     if ide.editor.preview.is_none() {
                         w.on_next_frame(|w, cx| {

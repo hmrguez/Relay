@@ -4,7 +4,7 @@ use super::*;
 pub(in crate::app) enum DataView {
     #[default]
     Overview,
-    Table(Table),
+    Table(Box<Table>),
     Console,
 }
 

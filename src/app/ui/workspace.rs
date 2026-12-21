@@ -170,7 +170,7 @@ impl Ide {
                 if let Some(bucket) = self.bucket() {
                     self.objects(bucket, cx)
                 } else {
-                    self.console(top, cx)
+                    self.console(top, width, cx)
                 }
             }
             Page::Agent(id) => self.session_page(id, cx).flex_1(),

@@ -21,6 +21,7 @@ impl Ide {
             | Picker::WorkingFiles(_)
             | Picker::BranchPrompt(_) => return self.branch_overlay(mode, w, cx),
             Picker::GitRevision(_) => "Commit Actions",
+            Picker::FilterColumn => "Filter by Column",
             Picker::PageSize => "Rows per page",
             Picker::Database(_) => "Data Source Actions",
             Picker::Sources => "Create Data Source",
@@ -35,6 +36,7 @@ impl Ide {
             Picker::FileActions
                 | Picker::Agents
                 | Picker::Session(_)
+                | Picker::FilterColumn
                 | Picker::PageSize
                 | Picker::Database(_)
                 | Picker::Sources
@@ -150,7 +152,9 @@ impl Ide {
                         }
                         A::Review => d.child(icon("review")),
                         A::Sessions(SessionAction::Split) => d.child(icon("split")),
-                        A::Sql(DatabaseAction::PageSize(_)) => d.child(icon("frame")),
+                        A::Sql(DatabaseAction::FilterColumn(_) | DatabaseAction::PageSize(_)) => {
+                            d.child(icon("frame"))
+                        }
                         A::Sql(DatabaseAction::OpenConsole(_))
                         | A::Terminal(ShellAction::Toggle)
                         | A::Terminal(ShellAction::New) => d.child(icon("square-terminal")),

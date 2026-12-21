@@ -3,23 +3,72 @@ use database::{Grid, PageRequest};
 
 pub(in crate::app) struct Table {
     pub request: PageRequest,
+    pub filter: Field,
+    pub columns: Vec<String>,
     pub grid: Grid,
     pub more: bool,
     pub loading: bool,
 }
 
 impl Ide {
-    pub(in crate::app) fn open_table(&mut self, relation: Relation, cx: &mut Cx) {
-        self.console.view = DataView::Table(Table {
+    pub(in crate::app) fn open_table(&mut self, relation: Relation, w: &mut Window, cx: &mut Cx) {
+        let filter = cx.new(|cx| {
+            InputState::new(w, cx)
+                .placeholder("Filter rows…")
+                .validate(|text, _| !text.contains(['\n', '\r', '\0']))
+        });
+        cx.subscribe(&filter, |v, field, event: &InputEvent, cx| {
+            let DataView::Table(table) = &mut v.console.view else {
+                return;
+            };
+            if field != table.filter {
+                return;
+            }
+            match event {
+                InputEvent::Change => {
+                    table.request.offset = 0;
+                    table.request.filter = field.read(cx).value().to_string();
+                    if table.request.filter.is_empty() {
+                        v.load_page(cx);
+                    } else {
+                        // Ignore both late responses and superseded keystrokes.
+                        table.loading = true;
+                        table.more = false;
+                        v.console.table_id += 1;
+                        let id = v.console.table_id;
+                        let delay = cx.background_executor().timer(Duration::from_millis(240));
+                        cx.spawn(async move |weak, cx| {
+                            delay.await;
+                            let _ = weak.update(cx, |v, cx| {
+                                if id == v.console.table_id {
+                                    v.load_page(cx);
+                                    cx.notify();
+                                }
+                            });
+                        })
+                        .detach();
+                    }
+                }
+                InputEvent::PressEnter { .. } => v.load_page(cx),
+                _ => return,
+            }
+            cx.notify();
+        })
+        .detach();
+        self.console.view = DataView::Table(Box::new(Table {
+            filter,
+            columns: vec![],
             request: PageRequest {
                 relation,
                 offset: 0,
                 limit: self.console.page_size,
+                filter: String::new(),
+                column: None,
             },
             grid: Grid::default(),
             more: false,
             loading: false,
-        });
+        }));
         self.visit(Page::DataSource, cx);
         self.load_page(cx);
     }
@@ -62,6 +111,9 @@ impl Ide {
                     message: e.to_string(),
                     ..Default::default()
                 });
+                if !table.grid.columns.is_empty() {
+                    table.columns.clone_from(&table.grid.columns);
+                }
                 table.more = table.grid.rows.len() > table.request.limit;
                 table.grid.rows.truncate(table.request.limit);
                 cx.notify()
