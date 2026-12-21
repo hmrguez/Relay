@@ -88,45 +88,27 @@ impl Ide {
                     .child(self.data.feedback.clone()),
             )
         }
-        // Only the active connection can expand. Insert its child range between
-        // the connection headers without allocating a row per table.
-        let sources = self.settings.sources.len();
-        let count = sources + self.settings.databases.len();
-        let (start, children) = if self.data.children_collapsed {
-            (count, 0)
-        } else if let Some(source) = self.source() {
-            let count = match source.kind {
-                Kind::Postgres => self.data.schema_rows.len(),
-                Kind::S3 => 1 + self.data.folders.len(),
-            };
-            (self.data.active.unwrap() + 1, count)
-        } else if let Some(i) = self
-            .settings
-            .databases
-            .iter()
-            .position(|p| Some(p) == self.console.db.as_ref())
-        {
-            (sources + i + 1, self.console.tables.len())
-        } else {
-            (count, 0)
-        };
-        let list = virtual_rows("connections", count + children, cx, move |v, pos, cx| {
-            if (start..start + children).contains(&pos) {
-                let j = pos - start;
-                return match v.source() {
-                    Some(s) if s.kind == Kind::S3 => v.bucket_row(j, s, cx),
-                    Some(_) => v.schema_row(j, cx),
-                    None => v.table_row(j, cx),
+        let mut list = col()
+            .id("connections")
+            .flex_1()
+            .overflow_y_scroll()
+            .p(px(8.));
+        for (i, s) in self.settings.sources.iter().enumerate() {
+            list = list.child(self.source_row(i, cx));
+            if self.data.active == Some(i) && !self.data.children_collapsed {
+                list = match s.kind {
+                    Kind::Postgres => self.schema_rows(list, cx),
+                    Kind::S3 => self.bucket_rows(list, s, cx),
                 };
             }
-            let i = if pos < start { pos } else { pos - children };
-            if i < sources {
-                v.source_row(i, cx)
-            } else {
-                v.database_row(i - sources, cx)
+        }
+        for (i, p) in self.settings.databases.iter().enumerate() {
+            list = list.child(self.database_row(i, cx));
+            if self.console.db.as_ref() == Some(p) && !self.data.children_collapsed {
+                list = list.children((0..self.console.tables.len()).map(|j| self.table_row(j, cx)));
             }
-        });
-        panel.child(col().p(px(8.)).flex_1().child(list))
+        }
+        panel.child(list)
     }
 
     fn connection_chevron(&self, active: bool, cx: &Cx) -> AnyElement {

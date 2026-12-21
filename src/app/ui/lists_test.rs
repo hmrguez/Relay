@@ -43,7 +43,7 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
             let db = root.path().join("sample.db");
             v.settings.databases.push(db.clone());
             v.console.db = Some(db);
-            v.console.tables = (0..1000).map(|i| format!("table {i}")).collect();
+            v.console.tables = vec!["table".into()];
             v.console.view = super::DataView::Console;
             v.console.grid = database::Grid {
                 columns: (0..200).map(|i| format!("Column {i}")).collect(),
@@ -104,7 +104,6 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
         };
         if name == "SQL" {
             assert!(cx.debug_bounds("table-0").unwrap().size.width > px(140.));
-            assert!(cx.debug_bounds("table-999").is_none());
             assert!(cx.debug_bounds("column-0").is_some());
             assert!(cx.debug_bounds("column-199").is_none());
             wheel(cx, 120., -3.);

@@ -3,7 +3,7 @@ use gpui::{AppContext, Focusable, Modifiers, MouseButton, TestAppContext, px, si
 
 #[gpui::test]
 fn source_chevron_preserves_nested_folds(cx: &mut TestAppContext) {
-    use super::{Kind, connections::SchemaRow, sources::Source};
+    use super::{Kind, sources::Source};
     cx.update(|cx| {
         gpui_component::init(cx);
         let mut prefs = Preferences::default();
@@ -22,7 +22,6 @@ fn source_chevron_preserves_nested_folds(cx: &mut TestAppContext) {
             v.settings.databases = vec![root.path().join("other.db")];
             v.data.active = Some(0);
             v.data.schema = vec![vec!["public".into(), "fruit".into(), "BASE TABLE".into()]];
-            v.data.schema_rows = vec![SchemaRow::Header(0), SchemaRow::Relation(0)];
             v
         });
         gpui_component::Root::new(ide, w, cx)

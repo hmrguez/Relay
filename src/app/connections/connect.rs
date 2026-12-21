@@ -94,7 +94,6 @@ impl Ide {
                 v.data.active = Some(i);
                 v.data.prefix = prefix;
                 v.data.schema = schema;
-                v.data.index_schema();
                 if s.kind == Kind::S3 {
                     v.data.update_folders(&listing, more);
                 }

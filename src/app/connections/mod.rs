@@ -1,8 +1,8 @@
 use super::*;
 mod actions;
 mod columns;
-mod console;
 use columns::Columns;
+mod console;
 pub(super) use console::{Console, DataView};
 #[derive(Clone, PartialEq, Eq)]
 pub enum DatabaseTarget {
@@ -51,39 +51,13 @@ pub struct Data {
     pub form: Option<Form>,
     pub prefix: String,
     pub listing: Listing,
-    pub folders: Vec<String>,
-    pub schema_rows: Vec<SchemaRow>,
+    pub folders: std::collections::BTreeSet<String>,
     pub schema: Vec<Vec<String>>,
     pub collapsed: HashSet<String>,
     pub feedback: String,
     pub id: u64,
 }
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum SchemaRow {
-    Header(usize),
-    Relation(usize),
-}
-
 impl Data {
-    fn index_schema(&mut self) {
-        self.schema_rows.clear();
-        let mut last = None;
-        let mut folded = false;
-        for (i, t) in self.schema.iter().enumerate() {
-            if t.len() < 3 {
-                continue;
-            }
-            if last != Some(&t[0]) {
-                last = Some(&t[0]);
-                folded = self.collapsed.contains(&t[0]);
-                self.schema_rows.push(SchemaRow::Header(i));
-            }
-            if !folded {
-                self.schema_rows.push(SchemaRow::Relation(i));
-            }
-        }
-    }
-
     // Reuse loaded common prefixes for the open branch of the bucket tree.
     // Refresh replaces just the current folder's children, including pagination.
     fn update_folders(&mut self, listing: &Listing, more: bool) {
@@ -104,8 +78,6 @@ impl Data {
                 .filter(|(_, _, folder)| *folder)
                 .map(|(key, _, _)| key.clone()),
         );
-        self.folders.sort_unstable();
-        self.folders.dedup();
     }
 }
 
@@ -129,24 +101,6 @@ impl Ide {
 mod tests {
     use super::{Data, Listing};
     #[test]
-    fn schema_rows_preserve_source_indices_after_folding() {
-        use super::SchemaRow::*;
-        let mut data = Data::default();
-        for name in ["a", "a", "b"] {
-            data.schema
-                .push(vec![name.into(), "test".into(), "VIEW".into()]);
-        }
-        data.index_schema();
-        assert_eq!(
-            data.schema_rows,
-            [Header(0), Relation(0), Relation(1), Header(2), Relation(2)]
-        );
-        data.collapsed.insert("a".into());
-        data.index_schema();
-        assert_eq!(data.schema_rows, [Header(0), Header(2), Relation(2)]);
-    }
-
-    #[test]
     fn bucket_keeps_siblings_and_prunes_closed_branches() {
         let page = |key: &str| Listing {
             items: vec![(key.into(), String::new(), true)],
@@ -164,7 +118,7 @@ mod tests {
         data.prefix = "base/docs/".into();
         data.update_folders(&Listing::default(), false);
         assert_eq!(data.folders.len(), 2);
-        assert!(!data.folders.iter().any(|key| key == "base/src/ui/"));
+        assert!(!data.folders.contains("base/src/ui/"));
         data.prefix = "base/".into();
         data.update_folders(&Listing::default(), false);
         assert!(data.folders.is_empty());
