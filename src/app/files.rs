@@ -23,8 +23,11 @@ impl FileTree {
         }
     }
 
-    pub(super) fn reset(&mut self, root: &Path) {
-        self.dirs = HashSet::from([root.to_owned(), root.join("src")]);
+    pub(super) fn reset(&mut self, root: &Path, expand_src: bool) {
+        self.dirs = HashSet::from([root.to_owned()]);
+        if expand_src {
+            self.dirs.insert(root.join("src"));
+        }
         self.paths = Default::default();
         self.refresh = None;
         self.entries.clear();

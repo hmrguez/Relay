@@ -1,0 +1,44 @@
+use super::*;
+
+impl Behavior {
+    pub fn terminal_style(self) -> terminal::TerminalStyle {
+        terminal::TerminalStyle {
+            font_size: self.terminal_size.into(),
+            line_height: (self.terminal_size + self.terminal_leading).into(),
+            inactive_cursor: self.inactive_cursor,
+        }
+    }
+}
+
+impl Ide {
+    pub(super) fn apply_behavior(&mut self, old: Behavior, w: &mut Window, cx: &mut Cx) {
+        let new = cx.global::<Preferences>().behavior;
+        if old == new {
+            return;
+        }
+        if old.soft_wrap != new.soft_wrap || old.line_numbers != new.line_numbers {
+            for field in self
+                .editor
+                .buffers
+                .values()
+                .map(|b| &b.input)
+                .chain([&self.console.sql, &self.options.color.sample])
+            {
+                field.update(cx, |input, cx| {
+                    if old.line_numbers != new.line_numbers {
+                        input.set_line_number(new.line_numbers, w, cx);
+                    }
+                    if old.soft_wrap != new.soft_wrap {
+                        input.set_soft_wrap(new.soft_wrap, w, cx);
+                    }
+                });
+            }
+        }
+        if old.page_size != new.page_size {
+            self.console.page_size = new.page_size.into();
+        }
+        self.vcs.apply_defaults(old, new);
+        cx.set_global(new.terminal_style());
+        cx.refresh_windows();
+    }
+}

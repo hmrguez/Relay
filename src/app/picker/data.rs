@@ -24,7 +24,7 @@ impl Ide {
                 .map(|limit| {
                     choice(
                         &format!("{limit} rows"),
-                        if self.console.page_size == limit {
+                        if matches!(&self.console.view, DataView::Table(t) if t.request.limit == limit) {
                             "Current"
                         } else {
                             ""

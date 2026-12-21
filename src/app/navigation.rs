@@ -42,12 +42,14 @@ impl Ide {
             self.forward.clear()
         }
         self.visit(Page::File(path.clone()), cx);
-        self.editor.show_file(&path, pos.is_some(), cx);
+        self.editor.open_file(&path, pos.is_some(), cx);
         self.settings.recent.retain(|p| p != &path);
         self.settings.recent.insert(0, path.clone());
         self.settings.recent.truncate(80);
         self.persist();
-        self.reveal(false);
+        if cx.global::<Preferences>().behavior.auto_reveal {
+            self.reveal(false);
+        }
         self.focus_page(w, cx);
         if let Some(pos) = pos {
             self.jump(pos, w, cx)
@@ -112,11 +114,13 @@ impl Ide {
             }
             self.page = page;
             if let Page::File(path) = &self.page {
-                self.editor.show_file(path, pos.is_some(), cx);
+                self.editor.open_file(path, pos.is_some(), cx);
             } else {
                 self.editor.preview = None;
             }
-            self.reveal(false);
+            if cx.global::<Preferences>().behavior.auto_reveal {
+                self.reveal(false);
+            }
             self.focus_page(w, cx);
             if let Some(pos) = pos {
                 self.jump(pos, w, cx);

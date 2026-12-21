@@ -1,6 +1,6 @@
 use super::*;
 
-const IDLE_DELAY: Duration = Duration::from_secs(1);
+use preferences::Behavior;
 
 #[derive(Clone, Copy)]
 pub(super) enum SaveState {
@@ -19,21 +19,23 @@ pub(in crate::app) enum SaveTrigger<'a> {
 impl SaveState {
     pub(super) fn changed(dirty: bool, now: Instant) -> Self {
         if dirty {
-            Self::Pending(now + IDLE_DELAY)
+            Self::Pending(now)
         } else {
             Self::Clean
         }
     }
 
-    fn should_save(self, path: &Path, trigger: &SaveTrigger) -> bool {
+    fn should_save(self, path: &Path, trigger: &SaveTrigger, prefs: &Behavior) -> bool {
         match (self, trigger) {
             (Self::Clean, _) => false,
             (_, SaveTrigger::All) => true,
             // Don't retry a conflict on every tick or when its dialog takes focus.
             (Self::Failed, _) => false,
-            (Self::Pending(deadline), SaveTrigger::Idle(now)) => *now >= deadline,
-            (Self::Pending(_), SaveTrigger::Blur(blurred)) => path == *blurred,
-            (Self::Pending(_), SaveTrigger::WindowInactive) => true,
+            (Self::Pending(edited), SaveTrigger::Idle(now)) => {
+                prefs.idle_save && *now >= edited + Duration::from_millis(prefs.idle_ms.into())
+            }
+            (Self::Pending(_), SaveTrigger::Blur(blurred)) => prefs.blur_save && path == *blurred,
+            (Self::Pending(_), SaveTrigger::WindowInactive) => prefs.inactive_save,
         }
     }
 }
@@ -61,7 +63,10 @@ impl Ide {
         cx: &mut Cx,
     ) -> bool {
         for (path, b) in &mut self.editor.buffers {
-            if !b.state.should_save(path, &trigger) {
+            if !b
+                .state
+                .should_save(path, &trigger, &cx.global::<Preferences>().behavior)
+            {
                 continue;
             }
             let value = b.input.read(cx).value().to_string();
@@ -95,7 +100,8 @@ impl Ide {
 
 #[cfg(test)]
 mod tests {
-    use super::{IDLE_DELAY, SaveState, SaveTrigger::*};
+    use super::{Behavior, SaveState, SaveTrigger::*};
+    const IDLE_DELAY: Duration = Duration::from_secs(1);
     use std::{
         path::Path,
         time::{Duration, Instant},
@@ -108,9 +114,9 @@ mod tests {
         let later = start + Duration::from_millis(500);
         let first = SaveState::changed(true, start);
         let second = SaveState::changed(true, later);
-        assert!(first.should_save(path, &Idle(start + IDLE_DELAY)));
-        assert!(!second.should_save(path, &Idle(start + IDLE_DELAY)));
-        assert!(second.should_save(path, &Idle(later + IDLE_DELAY)));
+        assert!(first.should_save(path, &Idle(start + IDLE_DELAY), &Behavior::default()));
+        assert!(!second.should_save(path, &Idle(start + IDLE_DELAY), &Behavior::default()));
+        assert!(second.should_save(path, &Idle(later + IDLE_DELAY), &Behavior::default()));
     }
 
     #[test]
@@ -118,11 +124,35 @@ mod tests {
         let path = Path::new("one");
         let now = Instant::now();
         let pending = SaveState::changed(true, now);
-        assert!(!pending.should_save(path, &Idle(now)));
-        assert!(!pending.should_save(path, &Blur(Path::new("two"))));
-        assert!(pending.should_save(path, &Blur(path)));
-        assert!(pending.should_save(path, &WindowInactive));
-        assert!(pending.should_save(path, &All));
+        assert!(!pending.should_save(path, &Idle(now), &Behavior::default()));
+        assert!(!pending.should_save(path, &Blur(Path::new("two")), &Behavior::default()));
+        assert!(pending.should_save(path, &Blur(path), &Behavior::default()));
+        assert!(pending.should_save(path, &WindowInactive, &Behavior::default()));
+        assert!(pending.should_save(path, &All, &Behavior::default()));
+    }
+
+    #[test]
+    fn autosave_triggers_are_independent_and_never_block_explicit_save() {
+        let file = Path::new("one");
+        let now = Instant::now();
+        let pending = SaveState::changed(true, now);
+        let mut prefs = Behavior {
+            idle_save: false,
+            blur_save: false,
+            inactive_save: false,
+            idle_ms: 3000,
+            ..Default::default()
+        };
+        let later = Idle(now + Duration::from_secs(3));
+        for trigger in [&later, &Blur(file), &WindowInactive] {
+            assert!(!pending.should_save(file, trigger, &prefs));
+        }
+        assert!(pending.should_save(file, &All, &prefs));
+        prefs.idle_save = true;
+        assert!(!pending.should_save(file, &Idle(now + IDLE_DELAY), &prefs));
+        assert!(pending.should_save(file, &later, &prefs));
+        assert!(!pending.should_save(file, &Blur(file), &prefs));
+        assert!(!pending.should_save(file, &WindowInactive, &prefs));
     }
 
     #[test]
@@ -131,10 +161,10 @@ mod tests {
         let now = Instant::now();
         let reverted = SaveState::changed(false, now);
         for trigger in [Blur(path), WindowInactive, Idle(now + IDLE_DELAY)] {
-            assert!(!reverted.should_save(path, &trigger));
-            assert!(!SaveState::Failed.should_save(path, &trigger));
+            assert!(!reverted.should_save(path, &trigger, &Behavior::default()));
+            assert!(!SaveState::Failed.should_save(path, &trigger, &Behavior::default()));
         }
-        assert!(!reverted.should_save(path, &All));
-        assert!(SaveState::Failed.should_save(path, &All));
+        assert!(!reverted.should_save(path, &All, &Behavior::default()));
+        assert!(SaveState::Failed.should_save(path, &All, &Behavior::default()));
     }
 }

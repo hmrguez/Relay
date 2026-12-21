@@ -126,6 +126,11 @@ impl HoverProvider for Provider {
         w: &mut Window,
         cx: &mut App,
     ) -> Task<anyhow::Result<Option<Hover>>> {
+        let prefs = &cx.global::<Preferences>().behavior;
+        if !prefs.hover_docs {
+            return Task::ready(Ok(None));
+        }
+        let delay = Duration::from_millis(prefs.hover_ms.into());
         let origin = w.mouse_position();
         let weak = self.owner.clone();
         let path = self.path.clone();
@@ -134,7 +139,7 @@ impl HoverProvider for Provider {
         let params = self.document.hover_params(text, offset);
         let doc = self.document.clone();
         w.spawn(cx, async move |cx| {
-            Timer::after(Duration::from_millis(220)).await;
+            Timer::after(delay).await;
             if version.get() != stamp {
                 return Ok(None);
             }

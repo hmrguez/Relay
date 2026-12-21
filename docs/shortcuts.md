@@ -65,9 +65,21 @@ Choose **View → Maximize or Restore Pane** or press **⇧⌘M** to fill the wo
 
 ## Customize settings
 
-Open the gear menu or press **⌘,**. Search by option, command, or color. Tab between controls, use Return or Space to activate a button, and adjust sliders with the arrow keys. Press **⌘Return** to save across projects. Cancel, Escape, or **⌘W** discards the preview and leaves the editor open.
+Open the gear menu or press **⌘,**. Press **⌘F** to search by setting, description, command, or color. Return jumps to the first result. Tab between controls, use Return or Space to activate a button, and adjust numeric values with the arrow keys.
 
-- **General** controls the startup shell, Double Shift, and reduced motion. The shell opens on demand by default.
+A dot in the sidebar marks sections with customized switches or numbers. Use the undo icon beside a number to restore its default, or **Reset section** to restore the switches and numbers on that page. Changes stay in the dialog until you choose **Save changes** or press **⌘Return**. Cancel, Escape, or **⌘W** discards the draft, including resets and color previews.
+
+- **General** controls the startup shell, reopening the last file, expanding `src`, Double Shift, motion, status message duration, and shortcut hints on the welcome screen.
+- **Layout** sets default panel sizes. Saved dimensions take priority for each project. Double-click a divider to use the current default.
+- **Editor** sets text size, line spacing, line numbers, and soft wrap for source files and SQL. You can also adjust hover documentation and the diagnostic count.
+- **Saving** controls idle, editor blur, and app switch saves independently. The default idle delay is one second. Save All, closing a file or window, and operations that require saved files still save pending edits. External changes only reload into clean buffers.
+- **Previews** controls whether Markdown and SVG open as previews or source. You can also adjust image margins and transparency grids.
+- **Project** controls file reveal, background refresh, indentation, row height, icons, and excluded item styling.
+- **Search** sets case sensitivity, delay, maximum file size, result count, and snippet length for project text searches.
+- **Sessions** controls time labels, row height, the unread badge, and split orientation and proportions.
+- **Terminal** sets type size, spacing, and cursor visibility for shells, run output, and agents. Login mode applies to new local shells. Tab title width affects the terminal panel.
+- **Git** controls the width at which diffs switch to unified view, folding of unchanged lines, the branch panel, and commit log columns. You can still change the layout in the review toolbar.
+- **Data** sets the default page size for newly opened tables, filter delay, row numbers, result spacing, and alternating row shading. Connections still start read-only.
 - **Appearance** offers Graphite, Dusk, Grove, and Paper. The editor and terminals use the bundled JetBrains Mono by default. You can switch to Menlo or Monaco. If a font is unavailable, Relay shows the font in use without changing your preference. Select a preset before customizing colors because switching presets clears the draft colors. Edit a hex value, move the sliders, or choose a suggested hue. The preview shows the changes as you go. Terminal settings cover the foreground, background, and 16 ANSI colors. Programs can still request explicit RGB or extended colors.
 - **Languages** lets you switch language servers on or off across projects. JavaScript and TypeScript share one switch. Saving updates open files immediately and keeps syntax highlighting on.
 - **Shortcuts** lets you select a command and press a new combination. Delete clears a binding. Escape stops recording. Edit numbered keys and alternate bindings separately. New File and New Session can share a context-dependent key, as can Run SQL and Commit. Relay flags other duplicates and reserves common text editing combinations. Use the undo icon for one binding. **Reset all** restores global defaults and clears this project’s run shortcuts.

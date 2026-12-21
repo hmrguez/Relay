@@ -134,17 +134,21 @@ impl Ide {
             .child(
                 tool("agents", "Agent Sessions", A::Panel(Panel::Agents), cx)
                     .when(self.panel == Panel::Agents, active)
-                    .when(self.sessions.has_unread(&self.settings), |d| {
-                        d.child(
-                            div()
-                                .absolute()
-                                .top(px(2.))
-                                .right(px(2.))
-                                .size(px(6.))
-                                .rounded_full()
-                                .bg(tone(LINK)),
-                        )
-                    }),
+                    .when(
+                        cx.global::<Preferences>().behavior.unread_badge
+                            && self.sessions.has_unread(&self.settings),
+                        |d| {
+                            d.child(
+                                div()
+                                    .absolute()
+                                    .top(px(2.))
+                                    .right(px(2.))
+                                    .size(px(6.))
+                                    .rounded_full()
+                                    .bg(tone(LINK)),
+                            )
+                        },
+                    ),
             )
             .child(
                 tool("folder", "Project", A::Panel(Panel::Files), cx)

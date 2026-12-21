@@ -141,7 +141,7 @@ impl Ide {
                 "{}  {}  {}  {}  {}",
                 hash, r.subject, r.author, r.date, r.refs
             );
-            let graph = graph(layout.clone(), !r.refs.is_empty());
+            let prefs = &cx.global::<Preferences>().behavior;
             list_item(("commit-row", i), A::Git(GitAction::Select(i)), cx)
                 .on_mouse_down(
                     MouseButton::Right,
@@ -156,7 +156,9 @@ impl Ide {
                 .gap(px(8.))
                 .flex_none()
                 .when(g.selected == Some(i), |d| d.bg(tone(SELECTED)))
-                .child(graph)
+                .when(prefs.log_graph, |d| {
+                    d.child(graph(layout.clone(), !r.refs.is_empty()))
+                })
                 .child(fitted(r.subject.clone(), false))
                 .when(width > 570. && !r.refs.is_empty(), |d| {
                     d.child(icon("tag").size(px(13.)).text_color(tone(WARNING)))
@@ -169,13 +171,15 @@ impl Ide {
                                 .child(fitted(r.refs.clone(), true)),
                         )
                 })
-                .child(
-                    row()
-                        .w(px(76.))
-                        .flex_none()
-                        .child(fitted(r.author.clone(), false)),
-                )
-                .when(width > 570., |d| {
+                .when(prefs.log_author, |d| {
+                    d.child(
+                        row()
+                            .w(px(76.))
+                            .flex_none()
+                            .child(fitted(r.author.clone(), false)),
+                    )
+                })
+                .when(prefs.log_date && width > 570., |d| {
                     d.child(
                         row()
                             .w(px(129.))

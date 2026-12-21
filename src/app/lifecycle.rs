@@ -27,7 +27,8 @@ impl Ide {
         self.status_since = None;
         self.vcs = vcs::Vcs::new(w, cx);
 
-        self.files.reset(&self.root);
+        self.files
+            .reset(&self.root, cx.global::<Preferences>().behavior.expand_src);
         self.ready = false;
         self.status = format!("Opening {}…", name(&self.root));
         w.focus(&self.focus);
@@ -64,7 +65,9 @@ impl Ide {
 
         w.focus(&self.workspace_focus);
         let path = self.settings.recent.iter().find(|p| p.is_file()).cloned();
-        if let Some(path) = path {
+        if cx.global::<Preferences>().behavior.restore_file
+            && let Some(path) = path
+        {
             self.open(path, None, w, cx)
         } else {
             self.panel = Panel::Agents;

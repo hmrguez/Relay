@@ -34,7 +34,12 @@ impl Ide {
                     .when(active, |d| {
                         d.child(div().rounded_full().size(px(6.)).bg(tone(SUCCESS)))
                     })
-                    .child(div().truncate().max_w(px(150.)).child(name))
+                    .child(
+                        div()
+                            .truncate()
+                            .max_w(px(cx.global::<Preferences>().behavior.tab_width.into()))
+                            .child(name),
+                    )
                     .child(
                         click(("close-shell", i), A::Terminal(ShellAction::Close(i)), cx)
                             .size(px(22.))

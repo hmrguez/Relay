@@ -26,7 +26,7 @@ fn sidebars_leave_room_for_work() {
                 data_width: saved,
                 ..Default::default()
             };
-            let (l, r, c) = widths(&s, n, true, true);
+            let (l, r, c) = widths(&s, &Default::default(), n, true, true);
             assert!(l >= 230. && r >= 230. && c >= 310.);
             assert_eq!(l + r + c + 26., n);
         }

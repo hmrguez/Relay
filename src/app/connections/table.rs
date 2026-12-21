@@ -37,7 +37,9 @@ impl Ide {
                         table.more = false;
                         v.console.table_id += 1;
                         let id = v.console.table_id;
-                        let delay = cx.background_executor().timer(Duration::from_millis(240));
+                        let delay = cx.background_executor().timer(Duration::from_millis(
+                            cx.global::<Preferences>().behavior.filter_ms.into(),
+                        ));
                         cx.spawn(async move |weak, cx| {
                             delay.await;
                             let _ = weak.update(cx, |v, cx| {

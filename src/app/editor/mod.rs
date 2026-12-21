@@ -46,11 +46,15 @@ pub(super) struct Buffer {
     _sub: Subscription,
 }
 pub(super) fn code_input(lang: &'static str, text: String, w: &mut Window, cx: &mut App) -> Field {
+    let prefs = cx
+        .try_global::<Preferences>()
+        .map(|p| p.behavior)
+        .unwrap_or_default();
     cx.new(|cx| {
         InputState::new(w, cx)
             .code_editor(lang)
-            .line_number(true)
-            .soft_wrap(false)
+            .line_number(prefs.line_numbers)
+            .soft_wrap(prefs.soft_wrap)
             .default_value(text)
     })
 }

@@ -103,7 +103,7 @@ impl Vcs {
             filter: Default::default(),
             visible: false,
             console: false,
-            branches: true,
+            branches: cx.global::<Preferences>().behavior.log_branches,
             output: String::new(),
             message,
             search,
@@ -119,7 +119,7 @@ impl Vcs {
             unified: false,
             manual_layout: false,
             horizontal_limit: 0.,
-            expanded: false,
+            expanded: cx.global::<Preferences>().behavior.expand_diff,
             x: 0.,
             menu: None,
             menu_index: 0,
@@ -183,8 +183,8 @@ impl Vcs {
 
     // Keep the selected change in sight when the shell, log or agent takes
     // vertical space. Leave the user's scroll position alone elsewhere.
-    pub fn fit_review(&mut self, height: f32, width: f32) {
-        let compact = width < 640.;
+    pub fn fit_review(&mut self, height: f32, width: f32, threshold: f32) {
+        let compact = width < threshold;
         if !self.manual_layout && compact != self.unified {
             self.unified = compact;
             self.x = 0.;

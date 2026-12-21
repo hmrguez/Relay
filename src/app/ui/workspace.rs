@@ -49,7 +49,9 @@ impl Ide {
                         self.editor
                             .raw_buffer(p)
                             .and_then(|b| b.input.read(cx).diagnostics().map(|d| d.len()))
-                            .filter(|n| *n > 0),
+                            .filter(|n| {
+                                *n > 0 && cx.global::<Preferences>().behavior.diagnostic_count
+                            }),
                         |d, n| {
                             d.child(
                                 div()
@@ -128,7 +130,10 @@ impl Ide {
                     .child(icon(n))
                     .child(label)
                     .child(spacer())
-                    .when(!key.is_empty(), |d| d.child(keycap(key))),
+                    .when(
+                        cx.global::<Preferences>().behavior.home_keys && !key.is_empty(),
+                        |d| d.child(keycap(key)),
+                    ),
             );
         }
         panel()
@@ -150,7 +155,11 @@ impl Ide {
         cx: &Cx,
     ) -> Div {
         if self.page == Page::Review {
-            self.vcs.fit_review(top, width);
+            self.vcs.fit_review(
+                top,
+                width,
+                cx.global::<Preferences>().behavior.unified_width.into(),
+            );
         }
         match &self.page {
             Page::Empty if !self.ready => panel()

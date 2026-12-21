@@ -40,7 +40,8 @@ impl Ide {
             .len();
         let scroll = &self.files.scroll;
         // Only use variable heights when the whole transition fits in the viewport.
-        let fits = px(29.) * count <= scroll.0.borrow().base_handle.bounds().size.height;
+        let fits = px(cx.global::<Preferences>().behavior.tree_height.into()) * count
+            <= scroll.0.borrow().base_handle.bounds().size.height;
         let list = if self.files.motion.is_some() && fits {
             list.child(
                 col()
@@ -73,6 +74,8 @@ impl Ide {
     ) -> Vec<AnyElement> {
         let mut rows = Vec::with_capacity(range.len());
         let motion = self.files.motion.as_ref();
+        let prefs = &cx.global::<Preferences>().behavior;
+        let height = f32::from(prefs.tree_height);
         let tree = motion
             .and_then(|m| m.outgoing.as_ref())
             .unwrap_or(&self.files.entries);
@@ -103,7 +106,7 @@ impl Ide {
             } else {
                 0.
             };
-            let excluded = project::excluded(p);
+            let excluded = prefs.dim_excluded && project::excluded(p);
             let selected = matches!(&self.page,Page::File(path) if path==p);
             let color = if excluded { MUTED } else { INK };
             let action = if *folder {
@@ -112,11 +115,11 @@ impl Ide {
                 A::Editor(EditorAction::Open(p.clone(), None))
             };
             let item = list_item(("file", i), action, cx)
-                .h(px(29.))
+                .h(px(height))
                 .debug_selector(|| format!("file-{i}"))
                 .flex_none()
                 .w_full()
-                .pl(px(4. + *depth as f32 * 15.))
+                .pl(px(4. + *depth as f32 * f32::from(prefs.tree_indent)))
                 .gap(px(6.))
                 .text_color(tone(color))
                 .when(selected, |d| {
@@ -145,13 +148,14 @@ impl Ide {
                             ))
                         }),
                 )
-                .child(if *folder {
-                    row()
-                        .size(px(16.))
-                        .flex_none()
-                        .child(icon("folder").text_color(tone(if excluded { color } else { ICON })))
-                } else {
-                    file_icon(p)
+                .when(prefs.tree_icons, |d| {
+                    d.child(if *folder {
+                        row().size(px(16.)).flex_none().child(
+                            icon("folder").text_color(tone(if excluded { color } else { ICON })),
+                        )
+                    } else {
+                        file_icon(p)
+                    })
                 })
                 .pr(px(6.))
                 .child(fitted(name(p), true))
@@ -160,7 +164,7 @@ impl Ide {
                 col()
                     .relative()
                     .flex_none()
-                    .h(px(if slide { visible * 29. } else { 29. }))
+                    .h(px(if slide { visible * height } else { height }))
                     .overflow_hidden()
                     .opacity(visible)
                     .child(item)

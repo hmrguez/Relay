@@ -56,8 +56,13 @@ impl Ide {
 }
 
 impl Render for Picture {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let view = col().size_full().items_center().justify_center().p(px(24.));
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let prefs = cx.global::<Preferences>().behavior;
+        let view = col()
+            .size_full()
+            .items_center()
+            .justify_center()
+            .p(px(prefs.image_padding.into()));
         match &self.result {
             None => view.child(div().text_color(tone(MUTED)).child("Loading preview…")),
             Some(Err(error)) => view
@@ -81,10 +86,13 @@ impl Render for Picture {
                             canvas(
                                 |_, _, _| (),
                                 move |bounds, _, w, _| {
-                                    checkerboard(
-                                        ObjectFit::Contain.get_bounds(bounds, dimensions),
-                                        w,
-                                    );
+                                    if prefs.checkerboard {
+                                        checkerboard(
+                                            ObjectFit::Contain.get_bounds(bounds, dimensions),
+                                            w,
+                                            px(prefs.grid_size.into()),
+                                        );
+                                    }
                                 },
                             )
                             .absolute()
@@ -101,9 +109,9 @@ impl Render for Picture {
     }
 }
 
-fn checkerboard(area: Bounds<Pixels>, w: &mut Window) {
+fn checkerboard(area: Bounds<Pixels>, w: &mut Window, step: Pixels) {
     w.paint_quad(fill(area, tone(RAISED)));
-    let step = px(16.);
+
     let mut y = area.top();
     let mut odd = false;
     while y < area.bottom() {

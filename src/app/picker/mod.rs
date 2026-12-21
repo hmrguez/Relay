@@ -114,15 +114,23 @@ impl Ide {
         }
         self.picker.searching = true;
         let paths = self.files.paths.clone();
+        let prefs = &cx.global::<Preferences>().behavior;
+        let delay = Duration::from_millis(prefs.search_ms.into());
+        let options = project::SearchOptions {
+            match_case: prefs.match_case,
+            max_bytes: u64::from(prefs.search_mb) * 1_000_000,
+            limit: prefs.search_limit.into(),
+            snippet: prefs.snippet_length.into(),
+        };
         cx.spawn(async move |weak, cx| {
-            Timer::after(Duration::from_millis(180)).await;
+            Timer::after(delay).await;
             if weak
                 .update(cx, |v, _| v.picker.search_id == id)
                 .unwrap_or(false)
             {
                 let hits = cx
                     .background_executor()
-                    .spawn(async move { project::search(&paths, &q) })
+                    .spawn(async move { project::search(&paths, &q, options) })
                     .await;
                 let _ = weak.update(cx, |v, cx| {
                     if v.picker.search_id == id {

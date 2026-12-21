@@ -7,12 +7,21 @@ use process::{Kind, Process};
 use std::{path::Path, sync::atomic::Ordering, time::Duration};
 const DEFAULT_CELL: f32 = 7.8;
 const LINE: f32 = 18.;
+#[derive(Clone, Copy)]
+pub struct TerminalStyle {
+    pub font_size: f32,
+    pub line_height: f32,
+    pub inactive_cursor: bool,
+}
+impl Global for TerminalStyle {}
+
 type Coord = (u16, u16);
 pub struct Terminal {
     pub focus: FocusHandle,
     process: Process,
     origin: Point<Pixels>,
     cell: f32,
+    line: f32,
     scroll_pixels: f32,
     selection: Option<(Coord, Coord)>,
 }
@@ -91,6 +100,7 @@ impl Terminal {
                 focus: cx.focus_handle(),
                 process,
                 cell: DEFAULT_CELL,
+                line: LINE,
                 origin: Default::default(),
                 scroll_pixels: 0.,
                 selection: None,
@@ -209,7 +219,7 @@ impl Terminal {
     fn screen_cell(&self, p: Point<Pixels>, screen: &vt100::Screen) -> Coord {
         let (r, c) = screen.size();
         (
-            ((f32::from(p.y - self.origin.y) / LINE) as u16).min(r - 1),
+            ((f32::from(p.y - self.origin.y) / self.line) as u16).min(r - 1),
             ((f32::from(p.x - self.origin.x) / self.cell) as u16).min(c - 1),
         )
     }

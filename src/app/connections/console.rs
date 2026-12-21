@@ -32,7 +32,7 @@ impl Console {
             writes: false,
             sql: code_input("sql", "SELECT sqlite_version();".into(), w, cx),
             view: DataView::Overview,
-            page_size: 100,
+            page_size: cx.global::<Preferences>().behavior.page_size.into(),
             table_id: 0,
             grid: Default::default(),
             layout: Default::default(),

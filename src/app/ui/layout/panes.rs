@@ -68,8 +68,10 @@ impl Ide {
             self.exits
                 .data
                 .frame(self.console.visible.then_some(()), w, cx);
+        let prefs = &cx.global::<Preferences>().behavior;
         let (sidebar, data, available) = widths(
             &self.settings,
+            prefs,
             size.width.into(),
             left.is_some(),
             right.is_some(),
@@ -88,8 +90,18 @@ impl Ide {
                 .branches
                 .frame(self.vcs.branches.then_some(()), w, cx);
         let h = match dock {
-            Some(Pane::Git) => extent(self.settings.git_height, 320., 160., height - 290.),
-            Some(_) => extent(self.settings.bottom, 247., 105., height - 290.),
+            Some(Pane::Git) => extent(
+                self.settings.git_height,
+                prefs.git_height.into(),
+                160.,
+                height - 290.,
+            ),
+            Some(_) => extent(
+                self.settings.bottom,
+                prefs.shell_height.into(),
+                105.,
+                height - 290.,
+            ),
             None => 0.,
         };
         let top = height - (h + GAP) * dock_fraction;
@@ -126,10 +138,10 @@ impl Ide {
             } else {
                 250.
             };
-            let (pane, n, session) = if available >= min + 260. {
+            let (pane, n, session) = if !prefs.stack_session && available >= min + 260. {
                 let n = extent(
                     self.settings.session_width,
-                    available * 0.46,
+                    available * (f32::from(prefs.split_percent) / 100.),
                     250.,
                     available - min - GAP,
                 );
@@ -141,7 +153,12 @@ impl Ide {
                 )
             } else {
                 work = work.flex_col();
-                let n = extent(self.settings.session_height, top * 0.5, 130., top - 136.);
+                let n = extent(
+                    self.settings.session_height,
+                    top * (f32::from(prefs.stack_percent) / 100.),
+                    130.,
+                    top - 136.,
+                );
                 work_height -= (n + GAP) * split_fraction;
                 (
                     Pane::StackedSession,

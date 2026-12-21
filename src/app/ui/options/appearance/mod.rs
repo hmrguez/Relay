@@ -16,7 +16,7 @@ pub(crate) struct ColorEditor {
     pub(super) selected: Token,
     input: Field,
     sliders: [Entity<SliderState>; 3],
-    sample: Field,
+    pub(in crate::app) sample: Field,
 }
 impl ColorEditor {
     pub fn new(w: &mut Window, cx: &mut Cx) -> Self {

@@ -22,14 +22,27 @@ impl Render for Terminal {
         let fg_default = palette::value(Token::TERM_FG);
         let bg_default = palette::value(Token::TERM_BG);
         let family = gpui_component::Theme::global(cx).mono_font_family.clone();
+        let TerminalStyle {
+            font_size,
+            line_height,
+            inactive_cursor,
+        } = cx
+            .try_global::<TerminalStyle>()
+            .copied()
+            .unwrap_or(TerminalStyle {
+                font_size: 13.,
+                line_height: LINE,
+                inactive_cursor: true,
+            });
+        self.line = line_height;
         let text = window.text_system();
         let id = text.resolve_font(&font(family.clone()));
         let cell = text
-            .advance(id, px(13.), '0')
+            .advance(id, px(font_size), '0')
             .map(|s| f32::from(s.width))
             .ok()
             .filter(|w| *w > 0.)
-            .unwrap_or(DEFAULT_CELL);
+            .unwrap_or(DEFAULT_CELL * (font_size / 13.));
         self.cell = cell;
         let mut view = div()
             .bg(rgb(bg_default))
@@ -40,8 +53,8 @@ impl Render for Terminal {
             .cursor_text()
             .track_focus(&self.focus)
             .font_family(family)
-            .text_size(px(13.))
-            .line_height(px(LINE))
+            .text_size(px(font_size))
+            .line_height(px(line_height))
             .whitespace_nowrap()
             .child(
                 canvas(
@@ -49,7 +62,7 @@ impl Render for Terminal {
                         let _ = weak.update(cx, |v, _| {
                             v.origin = b.origin;
                             v.process.resize(
-                                ((f32::from(b.size.height) / LINE) as u16).max(2),
+                                ((f32::from(b.size.height) / line_height) as u16).max(2),
                                 ((f32::from(b.size.width) / cell) as u16).max(10),
                             );
                         });
@@ -128,20 +141,24 @@ impl Render for Terminal {
                 view = view.child(
                     div()
                         .absolute()
-                        .top(px(row as f32 * LINE))
+                        .top(px(row as f32 * line_height))
                         .child(StyledText::new(line).with_highlights(spans)),
                 );
             }
         }
-        if !s.hide_cursor() && s.scrollback() == 0 && !self.ended() {
+        if (inactive_cursor || self.focus.is_focused(window))
+            && !s.hide_cursor()
+            && s.scrollback() == 0
+            && !self.ended()
+        {
             let (r, c) = s.cursor_position();
             view = view.child(
                 div()
                     .absolute()
                     .left(px(c as f32 * cell))
-                    .top(px(r as f32 * LINE))
+                    .top(px(r as f32 * line_height))
                     .w(px(cell))
-                    .h(px(LINE))
+                    .h(px(line_height))
                     .border_1()
                     .border_color(palette::tone(Token::CARET))
                     .when(self.focus.is_focused(window), |d| {
@@ -155,16 +172,17 @@ impl Render for Terminal {
 
 impl Terminal {
     fn scroll(&mut self, e: &ScrollWheelEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let dy = f32::from(e.delta.pixel_delta(px(LINE)).y);
+        let line_height = self.line;
+        let dy = f32::from(e.delta.pixel_delta(px(line_height)).y);
         if matches!(e.touch_phase, TouchPhase::Started) || self.scroll_pixels * dy < 0. {
             self.scroll_pixels = 0.;
         }
         self.scroll_pixels += dy;
-        let lines = (self.scroll_pixels / LINE) as isize;
+        let lines = (self.scroll_pixels / line_height) as isize;
         if lines == 0 {
             return;
         }
-        self.scroll_pixels %= LINE;
+        self.scroll_pixels %= line_height;
         let mut parser = self.process.parser.lock().unwrap();
         let screen = parser.screen_mut();
         if screen.mouse_protocol_mode() != MouseProtocolMode::None

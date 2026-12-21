@@ -1,6 +1,18 @@
 use super::*;
 
 impl Ide {
+    pub(super) fn row_offset(&self, cx: &Cx) -> Option<usize> {
+        match &self.console.view {
+            DataView::Table(t)
+                if cx.global::<Preferences>().behavior.row_numbers
+                    && !t.grid.columns.is_empty() =>
+            {
+                Some(t.request.offset)
+            }
+            _ => None,
+        }
+    }
+
     pub(super) fn table_view(&self, table: &Table, source: String, width: f32, cx: &Cx) -> Div {
         let t = &table.request.relation;
         let location = t

@@ -35,7 +35,12 @@ impl Shells {
 impl Ide {
     pub(super) fn new_shell(&mut self, focus: bool, w: &mut Window, cx: &mut Cx) {
         let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
-        match Terminal::spawn(&self.root, &shell, &["-l".into()], cx) {
+        let args = if cx.global::<Preferences>().behavior.login_shell {
+            vec!["-l".into()]
+        } else {
+            vec![]
+        };
+        match Terminal::spawn(&self.root, &shell, &args, cx) {
             Ok(term) => {
                 self.shells.selected = self.shells.tabs.len();
                 self.vcs.visible = false;

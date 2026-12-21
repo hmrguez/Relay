@@ -78,7 +78,11 @@ impl Ide {
         .w_full()
         .debug_selector(|| format!("chat-{i}"))
         .flex_none()
-        .h(px(32.))
+        .h(px(cx
+            .global::<Preferences>()
+            .behavior
+            .session_height
+            .into()))
         .gap(px(8.))
         .pl(px(5.))
         .pr(px(4.))
@@ -94,11 +98,13 @@ impl Ide {
         .child(fitted(title.clone(), false))
         .children(state.view(cx))
         .map(|d| self.full_label(d, format!("{title}  ·  {}", state.label())))
-        .child(
-            dim(utils::age(chat.info.time))
-                .text_size(px(12.))
-                .group_hover("chat", |d| d.invisible()),
-        )
+        .when(cx.global::<Preferences>().behavior.session_time, |d| {
+            d.child(
+                dim(utils::age(chat.info.time))
+                    .text_size(px(12.))
+                    .group_hover("chat", |d| d.invisible()),
+            )
+        })
         .child(
             click(("options", i), menu.clone(), cx)
                 .absolute()

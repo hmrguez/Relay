@@ -13,7 +13,9 @@ impl Ide {
         let show_preview = room >= 235.;
         let room = if show_preview { room } else { room + 34. + gap };
         let controls = if room >= 360. { 330. } else { room.min(240.) };
-        let lines = ((room - controls - 6.) / 22.).floor().clamp(0., 7.);
+        let prefs = &cx.global::<Preferences>().behavior;
+        let line_height = f32::from(prefs.font_size + prefs.leading);
+        let lines = ((room - controls - 6.) / line_height).floor().clamp(0., 7.);
 
         let preview = col()
             .flex_none()
@@ -50,7 +52,7 @@ impl Ide {
             .when(lines > 0., |d| {
                 d.child(
                     div()
-                        .h(px(6. + lines * 22.))
+                        .h(px(6. + lines * line_height))
                         .pt(px(6.))
                         .child(code(&self.options.color.sample, cx).text_color(tone(CODE))),
                 )

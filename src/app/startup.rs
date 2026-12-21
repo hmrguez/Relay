@@ -36,7 +36,9 @@ pub fn run() {
             relay_install_reopen()
         };
         language::register_syntax();
-        cx.set_global(Preferences::load());
+        let prefs = Preferences::load();
+        cx.set_global(prefs.behavior.terminal_style());
+        cx.set_global(prefs);
         cx.global::<Preferences>().clone().apply(cx);
         actions::menu::install(cx);
         // AppKit can reenter GPUI's key-window handler during saved-window

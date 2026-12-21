@@ -39,10 +39,10 @@ impl Ide {
             && !e.modifiers.alt
             && !e.modifiers.control
         {
-            if self
-                .last_shift
-                .is_some_and(|t| t.elapsed() < Duration::from_millis(380))
-            {
+            if self.last_shift.is_some_and(|t| {
+                t.elapsed()
+                    < Duration::from_millis(cx.global::<Preferences>().behavior.shift_ms.into())
+            }) {
                 self.pick(Picker::Files, w, cx);
                 self.last_shift = None
             } else {

@@ -63,12 +63,16 @@ impl Ide {
         })
         .detach();
         cx.spawn_in(w, async move |weak, cx| {
-            let mut tick = 0;
+            let mut refresh_ticks = 0;
+            let mut reload_ticks = 0;
             loop {
                 Timer::after(Duration::from_millis(200)).await;
-                tick = (tick + 1) % 25;
+
                 if weak
                     .update_in(cx, |v, w, cx| {
+                        let prefs = cx.global::<Preferences>().behavior;
+                        refresh_ticks = (refresh_ticks + 1) % (5 * prefs.refresh_seconds);
+                        reload_ticks = (reload_ticks + 1) % (5 * prefs.reload_seconds);
                         v.diagnostics(cx);
                         if w.is_window_active() {
                             v.highlight_jsx(cx);
@@ -77,7 +81,7 @@ impl Ide {
                         v.save_buffers(editor::SaveTrigger::Idle(Instant::now()), w, cx);
                         if let Some((message, started)) = &v.status_since
                             && message == &v.status
-                            && started.elapsed() > Duration::from_secs(6)
+                            && started.elapsed() > Duration::from_secs(prefs.status_seconds.into())
                             && v.ready
                             && !v.vcs.busy
                             && v.picker.mode.is_none()
@@ -85,10 +89,10 @@ impl Ide {
                             v.status.clear();
                             cx.notify();
                         }
-                        if tick % 5 == 0 {
+                        if reload_ticks == 0 {
                             v.reload_clean(w, cx)
                         }
-                        if tick == 0 && v.ready && w.is_window_active() {
+                        if refresh_ticks == 0 && v.ready && w.is_window_active() {
                             v.refresh_tree(cx);
                             if (v.panel == Panel::Commit || v.vcs.visible) && !v.vcs.busy {
                                 v.git_refresh(false, cx)

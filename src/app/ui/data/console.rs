@@ -9,7 +9,8 @@ fn dominant_axis<T: Styled>(mut view: T) -> T {
 }
 impl Ide {
     pub(in crate::app::ui) fn console(&self, top: f32, width: f32, cx: &Cx) -> Div {
-        let h = extent(self.settings.query_height, top * 0.35, 72., top - 168.);
+        let fraction = f32::from(cx.global::<Preferences>().behavior.query_percent) / 100.;
+        let h = extent(self.settings.query_height, top * fraction, 72., top - 168.);
         let source = self
             .source()
             .map(|s| s.name.clone())
@@ -104,12 +105,10 @@ impl Ide {
     }
 
     pub(super) fn results(&self, viewport: f32, cx: &Cx) -> Stateful<Div> {
+        let prefs = cx.global::<Preferences>().behavior;
         let grid = self.console.grid();
         let columns = self.console.columns();
-        let offset = match &self.console.view {
-            DataView::Table(t) if !grid.columns.is_empty() => Some(t.request.offset),
-            _ => None,
-        };
+        let offset = self.row_offset(cx);
         let gutter = offset.map_or(0., |start| {
             ((start + grid.rows.len()).to_string().len() as f32 * 8. + 20.).max(42.)
         });
@@ -212,7 +211,8 @@ impl Ide {
                             row()
                                 .id(("result", i))
                                 .debug_selector(|| format!("result-{i}"))
-                                .h(px(29.))
+                                .h(px(prefs.result_height.into()))
+                                .when(prefs.striped_rows && i % 2 == 1, |d| d.bg(tone(RAISED)))
                                 .font_family(Theme::global(cx).mono_font_family.clone())
                                 .text_size(px(12.))
                                 .flex_none()

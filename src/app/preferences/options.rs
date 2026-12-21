@@ -1,12 +1,4 @@
 use super::*;
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Section {
-    General,
-    Appearance,
-    Languages,
-    Keys,
-}
-
 // Scrollable settings rows can live inside groups, several levels below
 // the scroller. Remember their painted position for minimal Tab scrolling.
 pub struct TabTarget {
@@ -40,6 +32,7 @@ impl TabTarget {
 }
 
 pub struct Options {
+    pub preferences_dir: PathBuf,
     pub color: ui::appearance::ColorEditor,
     pub draft: Preferences,
     pub run_keys: HashMap<String, String>,
@@ -48,6 +41,8 @@ pub struct Options {
     pub message: String,
     pub index: Field,
     pub index_scroll: ScrollHandle,
+    pub page_scroll: ScrollHandle,
+    pub page_targets: Vec<TabTarget>,
     pub color_scroll: ScrollHandle,
     pub key_scroll: UniformListScrollHandle,
     pub bindings: std::cell::OnceCell<Bindings>,
@@ -63,9 +58,11 @@ pub struct Options {
 impl Options {
     pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
         let search = cx.new(|cx| InputState::new(w, cx).placeholder("Search shortcuts…"));
-        let index = cx.new(|cx| InputState::new(w, cx).placeholder("Search…"));
-        cx.subscribe(&index, |v, _, _: &InputEvent, cx| {
-            v.options.index_scroll.scroll_to_item(0);
+        let index = cx.new(|cx| InputState::new(w, cx).placeholder("Search settings…"));
+        cx.subscribe(&index, |v, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                v.options.index_scroll.scroll_to_item(0);
+            }
             cx.notify()
         })
         .detach();
@@ -78,6 +75,7 @@ impl Options {
         })
         .detach();
         Self {
+            preferences_dir: utils::config(),
             color: ui::appearance::ColorEditor::new(w, cx),
             draft: cx.global::<Preferences>().clone(),
             run_keys: HashMap::new(),
@@ -86,6 +84,10 @@ impl Options {
             message: String::new(),
             index,
             index_scroll: ScrollHandle::new(),
+            page_scroll: ScrollHandle::new(),
+            page_targets: (0..SETTINGS.len() * 3)
+                .map(|_| TabTarget::new(cx))
+                .collect(),
             color_scroll: ScrollHandle::new(),
             key_scroll: Default::default(),
             bindings: Default::default(),
@@ -120,6 +122,7 @@ impl Options {
         }
         for (targets, scroll) in [
             (&self.index_targets, &self.index_scroll),
+            (&self.page_targets, &self.page_scroll),
             (&self.color_targets, &self.color_scroll),
         ] {
             if let Some(target) = targets.iter().find(|t| t.focus.is_focused(w)) {
@@ -163,20 +166,23 @@ impl Ide {
             }
 
             if self.options.draft != *cx.global::<Preferences>()
-                && let Err(e) = self.options.draft.save()
+                && let Err(e) = self.options.draft.save(&self.options.preferences_dir)
             {
                 self.options.message = e.to_string();
                 cx.notify();
                 return;
             }
-            let previous = cx.global::<Preferences>().disabled_servers.clone();
+            let previous = cx.global::<Preferences>().clone();
             cx.set_global(self.options.draft.clone());
+            self.apply_behavior(previous.behavior, w, cx);
             if self.settings.run_keys != self.options.run_keys {
                 self.settings.run_keys = self.options.run_keys.clone();
                 self.persist();
             }
             for &(_, name) in language::SERVERS {
-                if previous.contains(name) != self.options.draft.disabled_servers.contains(name) {
+                if previous.disabled_servers.contains(name)
+                    != self.options.draft.disabled_servers.contains(name)
+                {
                     self.refresh_server(name, cx);
                 }
             }
@@ -208,6 +214,10 @@ impl Ide {
             self.options.tab(key.modifiers.shift, w, cx)
         } else if key.key == "escape" || chord(key) == "cmd-w" {
             self.options_close(false, w, cx)
+        } else if chord(key) == "enter" && self.options.index.focus_handle(cx).is_focused(w) {
+            // Suppress newline input. The sidebar chooses a result on key-up.
+        } else if chord(key) == "cmd-f" {
+            w.focus(&self.options.index.focus_handle(cx));
         } else if chord(key) == "cmd-enter" {
             self.options_close(true, w, cx)
         } else {

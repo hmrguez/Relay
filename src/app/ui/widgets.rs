@@ -186,14 +186,15 @@ pub(super) fn editor_inset(d: Div) -> Div {
     d.pt(px(8.)).pl(px(4.))
 }
 pub(super) fn code(field: &Field, cx: &App) -> Input {
+    let prefs = &cx.global::<Preferences>().behavior;
     Input::new(field)
         .appearance(false)
         .bordered(false)
         .focus_bordered(false)
         .h_full()
         .p_0()
-        .text_size(px(13.))
-        .line_height(px(22.))
+        .text_size(px(prefs.font_size.into()))
+        .line_height(px((prefs.font_size + prefs.leading).into()))
         .font_family(Theme::global(cx).mono_font_family.clone())
 }
 

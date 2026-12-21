@@ -15,7 +15,18 @@ impl Editor {
         self.buffers.get(path)
     }
 
-    pub(in crate::app) fn show_file(&mut self, path: &Path, raw: bool, cx: &mut App) {
+    pub(in crate::app) fn open_file(&mut self, path: &Path, jump: bool, cx: &mut App) {
+        let prefs = &cx.global::<Preferences>().behavior;
+        let raw = jump
+            || match PreviewKind::for_path(path) {
+                Some(PreviewKind::Markdown) => !prefs.markdown_preview,
+                Some(PreviewKind::Svg) => !prefs.svg_preview,
+                _ => false,
+            };
+        self.show_file(path, raw, cx)
+    }
+
+    fn show_file(&mut self, path: &Path, raw: bool, cx: &mut App) {
         self.preview = match PreviewKind::for_path(path) {
             Some(PreviewKind::Image) => {
                 let modified = stamp(path);

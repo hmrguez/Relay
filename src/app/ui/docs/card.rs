@@ -28,7 +28,7 @@ impl Documentation {
             .selectable(true);
         let bounds = card.bounds.clone();
         let popup = col()
-            .w(px(518.))
+            .w(px(cx.global::<Preferences>().behavior.doc_width.into()))
             .rounded(px(12.))
             .bg(tone(MENU))
             .shadow_lg()

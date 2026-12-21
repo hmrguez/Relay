@@ -1,0 +1,163 @@
+use super::{Ide, Preferences, SETTINGS, Section, Target, page, search_index};
+use gpui::{
+    AppContext, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext, px, size,
+};
+
+#[test]
+fn catalog_round_trips_and_all_controls_are_reachable() {
+    let mut prefs: Preferences = serde_json::from_str("{}").unwrap();
+    let mut labels = std::collections::HashSet::new();
+    for (i, s) in SETTINGS.iter().enumerate() {
+        assert!(labels.insert(s.label), "duplicate label {}", s.label);
+        assert!(!s.modified(&prefs), "incorrect default for {}", s.label);
+        assert!(page::rows(s.section).contains(&Some(i)));
+        assert!(
+            search_index(&s.label.to_lowercase())
+                .iter()
+                .any(|(_, t)| matches!(t, Target::Setting(n) if *n == i))
+        );
+        let choices = if s.values.is_empty() {
+            &[0, 1][..]
+        } else {
+            s.values
+        };
+        assert!(choices.is_sorted() && choices.contains(&s.default));
+        let other = *choices.iter().find(|&&v| v != s.default).unwrap();
+        (s.set)(&mut prefs, other);
+        assert_eq!((s.get)(&prefs), other);
+    }
+    let mut restored: Preferences =
+        serde_json::from_slice(&serde_json::to_vec(&prefs).unwrap()).unwrap();
+    assert!(prefs == restored);
+    for s in SETTINGS {
+        (s.set)(&mut restored, s.default);
+    }
+    assert!(restored == Preferences::default());
+}
+
+#[test]
+fn invalid_options_do_not_discard_other_preferences() {
+    let prefs: Preferences = serde_json::from_str(r#"{
+        "open_shell":true, "disable_double_shift":true, "font":"Menlo",
+        "behavior":{"grid_size":0,"page_size":25,"refresh_seconds":0,"soft_wrap":true,"font_size":"big"}
+    }"#).unwrap();
+    assert!(prefs.disable_double_shift && prefs.open_shell);
+    assert_eq!(prefs.font.family(), "Menlo");
+    assert_eq!(prefs.behavior.grid_size, 16);
+    assert_eq!(prefs.behavior.page_size, 25);
+    assert_eq!(prefs.behavior.refresh_seconds, 5);
+    assert_eq!(prefs.behavior.font_size, 13);
+    assert!(prefs.behavior.soft_wrap);
+}
+
+fn click(cx: &mut VisualTestContext, label: &'static str) {
+    let point = cx.debug_bounds(label).expect(label).center();
+    cx.simulate_click(point, Modifiers::default());
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn settings_search_reveals_rows_reset_and_cancel_are_local(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_component::init(cx);
+        let mut prefs = Preferences::default();
+        prefs.reduce_motion = true;
+        cx.set_global(prefs);
+    });
+    let root = tempfile::tempdir().unwrap();
+    let mut entity = None;
+    let (_root, cx) = cx.add_window_view(|w, cx| {
+        let ide = cx.new(|cx| {
+            let mut v = Ide::new(root.path().to_owned(), w, cx);
+            v.load_id += 1;
+            v.ready = true;
+            v.options.preferences_dir = root.path().to_owned();
+            v.options_open(w, cx);
+            v
+        });
+        entity = Some(ide.clone());
+        gpui_component::Root::new(ide, w, cx)
+    });
+    let ide = entity.unwrap();
+    cx.simulate_resize(size(px(800.), px(540.)));
+    cx.run_until_parked();
+    click(cx, "switch-Terminal on startup");
+    click(cx, "nav-Editor");
+    click(cx, "plus-Font size");
+    cx.update(|_, cx| {
+        let o = &ide.read(cx).options;
+        assert!(o.draft.open_shell);
+        assert_eq!(o.draft.behavior.font_size, 14);
+        assert_eq!(cx.global::<Preferences>().behavior.font_size, 13);
+    });
+    click(cx, "reset-section");
+    cx.simulate_keystrokes("cmd-f");
+    cx.simulate_input("diagnostic count");
+    cx.run_until_parked();
+    click(cx, "hit-Diagnostic count");
+    let switch = cx.debug_bounds("switch-Diagnostic count").unwrap();
+    let save = cx.debug_bounds("save-settings").unwrap();
+    assert!(switch.bottom() <= save.top(), "{switch:?} vs {save:?}");
+    click(cx, "switch-Diagnostic count");
+    cx.update(|_, cx| {
+        let o = &ide.read(cx).options;
+        assert_eq!(o.section, Section::Editor);
+        assert!(!o.draft.behavior.diagnostic_count);
+        assert!(o.draft.open_shell);
+        assert_eq!(o.draft.behavior.font_size, 13);
+    });
+    cx.simulate_keystrokes("escape");
+    cx.update(|_, cx| {
+        assert!(!ide.read(cx).options.open);
+        assert!(!cx.global::<Preferences>().open_shell);
+        assert!(cx.global::<Preferences>().behavior.diagnostic_count);
+    });
+    let file = root.path().join("preferences.json");
+    assert!(!file.exists());
+    cx.simulate_keystrokes("cmd-,");
+    cx.run_until_parked();
+    for query in [
+        "rows per page",
+        "terminal font size",
+        "show unchanged lines",
+        "soft wrap",
+    ] {
+        cx.simulate_keystrokes("cmd-f");
+        cx.simulate_input(query);
+        cx.run_until_parked();
+        let press = |cx: &mut VisualTestContext, key: &str| {
+            cx.simulate_keystrokes(key);
+            cx.simulate_event(KeyUpEvent {
+                keystroke: Keystroke::parse(key).unwrap(),
+            });
+            cx.run_until_parked();
+        };
+        press(cx, "enter");
+        press(
+            cx,
+            if query.starts_with("rows") || query.ends_with("size") {
+                "right"
+            } else {
+                "space"
+            },
+        );
+        cx.run_until_parked();
+    }
+    click(cx, "save-settings");
+    let prefs: Preferences = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+    assert_eq!(prefs.behavior.page_size, 200);
+    assert_eq!(prefs.behavior.terminal_size, 14);
+    assert!(prefs.behavior.soft_wrap);
+    assert!(prefs.behavior.expand_diff);
+    cx.update(|_, cx| {
+        let v = ide.read(cx);
+        assert!(!v.options.open);
+        assert_eq!(v.console.page_size, 200);
+        assert!(v.vcs.expanded);
+        assert_eq!(
+            cx.global::<crate::terminal::TerminalStyle>().line_height,
+            19.
+        );
+        assert!(&prefs == cx.global::<Preferences>());
+    });
+}

@@ -5,21 +5,43 @@ use std::{
     path::{Path, PathBuf},
 };
 use uuid::Uuid;
-pub fn search(paths: &[PathBuf], q: &str) -> Vec<(PathBuf, usize, String)> {
+pub struct SearchOptions {
+    pub match_case: bool,
+    pub max_bytes: u64,
+    pub limit: usize,
+    pub snippet: usize,
+}
+pub fn search(paths: &[PathBuf], q: &str, options: SearchOptions) -> Vec<(PathBuf, usize, String)> {
     let mut hits = vec![];
     if q.is_empty() {
         return hits;
     }
-    let q = q.to_lowercase();
+    let q = if options.match_case {
+        q.to_owned()
+    } else {
+        q.to_lowercase()
+    };
     for path in paths {
-        if path.metadata().map_or(true, |m| m.len() > 2_000_000) {
+        if path
+            .metadata()
+            .map_or(true, |m| m.len() > options.max_bytes)
+        {
             continue;
         }
         if let Ok(text) = fs::read_to_string(path) {
             for (i, line) in text.lines().enumerate() {
-                if line.to_lowercase().contains(&q) {
-                    hits.push((path.clone(), i, line.trim().chars().take(150).collect()));
-                    if hits.len() >= 100 {
+                let found = if options.match_case {
+                    line.contains(&q)
+                } else {
+                    line.to_lowercase().contains(&q)
+                };
+                if found {
+                    hits.push((
+                        path.clone(),
+                        i,
+                        line.trim().chars().take(options.snippet).collect(),
+                    ));
+                    if hits.len() >= options.limit {
                         return hits;
                     }
                 }
@@ -63,6 +85,42 @@ pub fn save(path: &Path, expected: &str, value: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn project_search_respects_case_limits_and_unicode_snippets() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = [dir.path().join("notes")];
+        fs::write(&paths[0], "One🍒a\none🍏b\nOne🍒c").unwrap();
+        let options = || SearchOptions {
+            match_case: false,
+            max_bytes: 100,
+            limit: 2,
+            snippet: 4,
+        };
+        let hits = search(&paths, "one", options());
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].2, "One🍒");
+        let hits = search(
+            &paths,
+            "one",
+            SearchOptions {
+                match_case: true,
+                ..options()
+            },
+        );
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].1, 1);
+        assert!(
+            search(
+                &paths,
+                "one",
+                SearchOptions {
+                    max_bytes: 4,
+                    ..options()
+                }
+            )
+            .is_empty()
+        );
+    }
     #[test]
     fn protects_agent_edits() {
         let p = std::env::temp_dir().join(Uuid::new_v4().to_string());

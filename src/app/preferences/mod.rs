@@ -1,8 +1,11 @@
 use super::*;
 use actions::{SHORTCUTS, Shortcut, chord};
+mod apply;
+mod catalog;
 mod options;
 mod shortcuts;
-pub use options::{Options, Section};
+pub use catalog::{Behavior, SETTINGS, Section, Setting};
+pub use options::Options;
 use serde::{Deserialize, Serialize};
 pub(super) use shortcuts::{BindingRow, Bindings};
 
@@ -27,6 +30,7 @@ impl CodeFont {
 #[derive(Default, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
+    pub behavior: Behavior,
     pub palette: palette::Palette,
     pub font: CodeFont,
     bindings: HashMap<String, String>,
@@ -64,9 +68,8 @@ impl Preferences {
             }
         }
     }
-    fn save(&self) -> anyhow::Result<()> {
-        let dir = utils::config();
-        fs::create_dir_all(&dir)?;
+    fn save(&self, dir: &Path) -> anyhow::Result<()> {
+        fs::create_dir_all(dir)?;
         let tmp = dir.join(format!("preferences-{}.tmp", uuid::Uuid::new_v4()));
         fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
         fs::rename(tmp, dir.join("preferences.json"))?;

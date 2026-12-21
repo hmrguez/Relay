@@ -1,4 +1,23 @@
 use super::*;
+impl Vcs {
+    pub(in crate::app) fn apply_defaults(
+        &mut self,
+        old: preferences::Behavior,
+        new: preferences::Behavior,
+    ) {
+        if old.log_branches != new.log_branches {
+            self.branches = new.log_branches;
+        }
+        if old.unified_width != new.unified_width {
+            self.manual_layout = false;
+        }
+        if old.expand_diff != new.expand_diff {
+            self.expanded = new.expand_diff;
+            self.scroll_hunk();
+        }
+    }
+}
+
 impl IdeAction for GitAction {
     fn perform(self, ide: &mut Ide, w: &mut Window, cx: &mut Cx) {
         use GitAction::*;

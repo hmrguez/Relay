@@ -15,9 +15,9 @@ impl Ide {
         let nav = self.settings_sidebar(width, height, cx);
         let content = match o.section {
             Section::Appearance => self.appearance(height - top - footer - 2., cx),
-            Section::General => self.general(cx),
             Section::Languages => self.languages(cx),
             Section::Keys => self.shortcuts(cx),
+            section => self.settings_page(section, cx),
         };
         let body = col()
             .h_full()
@@ -58,6 +58,7 @@ impl Ide {
                     )
                     .child(
                         plain_control("apply", cx, |v, w, cx| v.options_close(true, w, cx))
+                            .debug_selector(|| "save-settings".into())
                             .map(primary)
                             .child("Save changes"),
                     ),

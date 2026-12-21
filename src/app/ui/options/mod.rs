@@ -1,4 +1,5 @@
 pub(in crate::app) mod appearance;
+mod page;
 mod shortcuts;
 mod sidebar;
 mod view;
@@ -13,57 +14,11 @@ pub(super) fn scrolling(list: Stateful<Div>, handle: &ScrollHandle) -> Div {
         .child(Scrollbar::vertical(handle).scrollbar_show(ScrollbarShow::Always))
 }
 
-#[derive(Clone, Copy)]
-enum Target {
-    Page(Section),
-    Color(Token),
-    Key(&'static str),
-}
-
-pub(crate) fn search_index_len() -> usize {
-    search_index("").len()
-}
-fn search_index(query: &str) -> Vec<(&'static str, Target)> {
-    let names = [
-        ("General", Section::General),
-        ("Terminal on startup", Section::General),
-        ("Double Shift", Section::General),
-        ("Reduce motion", Section::General),
-        ("Appearance", Section::Appearance),
-        ("Code font", Section::Appearance),
-        ("Language servers (LSP)", Section::Languages),
-        ("Keyboard shortcuts", Section::Keys),
-    ];
-    let matches = |s: &str| s.to_lowercase().contains(query);
-    names
-        .into_iter()
-        .filter(|(name, _)| matches(name))
-        .map(|(name, section)| (name, Target::Page(section)))
-        .chain(
-            language::SERVERS
-                .iter()
-                .copied()
-                .filter(|(label, name)| matches(label) || matches(name))
-                .map(|(label, _)| (label, Target::Page(Section::Languages))),
-        )
-        .chain(
-            palette::ALL
-                .iter()
-                .copied()
-                .filter(|k| matches(k.name()) || matches(k.group()))
-                .map(|k| (k.name(), Target::Color(k))),
-        )
-        .chain(
-            SHORTCUTS
-                .iter()
-                .filter(|s| matches(s.name) || matches(s.group))
-                .map(|s| (s.name, Target::Key(s.name))),
-        )
-        .collect()
-}
-
+mod search;
 use actions::{SHORTCUTS, display};
-use preferences::Section;
+use preferences::{SETTINGS, Section, Setting};
+pub(crate) use search::search_index_len;
+use search::{Target, search_index};
 
 pub(super) fn control(
     id: impl Into<ElementId>,
@@ -103,6 +58,19 @@ pub(super) fn title(label: &'static str) -> Div {
         .line_height(px(32.))
         .font_weight(FontWeight::MEDIUM)
 }
+fn description(id: &'static str, help: &'static str) -> Div {
+    col()
+        .flex_1()
+        .gap(px(2.))
+        .child(div().font_weight(FontWeight::MEDIUM).child(id))
+        .child(
+            div()
+                .text_size(px(12.))
+                .whitespace_normal()
+                .text_color(tone(MUTED))
+                .child(help),
+        )
+}
 fn toggle(
     id: &'static str,
     on: bool,
@@ -116,19 +84,7 @@ fn toggle(
         .gap(px(14.))
         .px(px(20.))
         .py(px(10.))
-        .child(
-            col()
-                .flex_1()
-                .gap(px(2.))
-                .child(div().font_weight(FontWeight::MEDIUM).child(id))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .whitespace_normal()
-                        .text_color(tone(MUTED))
-                        .child(help),
-                ),
-        )
+        .child(description(id, help))
         .child(
             row()
                 .w(px(30.))
@@ -167,39 +123,9 @@ impl Ide {
             ))
             .child(rows)
     }
-
-    fn general(&self, cx: &Cx) -> Div {
-        let d = &self.options.draft;
-        col().flex_1().gap(px(26.)).child(title("General")).child(
-            group()
-                .child(toggle(
-                    "Terminal on startup",
-                    d.open_shell,
-                    "Start a local shell when opening a project.",
-                    cx,
-                    |p| p.open_shell ^= true,
-                ))
-                .child(rule(20.))
-                .child(toggle(
-                    "Double Shift",
-                    !d.disable_double_shift,
-                    "Press Shift twice to search for a file.",
-                    cx,
-                    |p| p.disable_double_shift ^= true,
-                ))
-                .child(rule(20.))
-                .child(toggle(
-                    "Reduce motion",
-                    d.reduce_motion,
-                    "Skip animations for panels, menus and folders.",
-                    cx,
-                    |p| p.reduce_motion ^= true,
-                )),
-        )
-    }
 }
 #[cfg(test)]
-mod tests {
+mod search_tests {
     use super::search_index;
     #[test]
     fn search_includes_individual_colors_commands_and_options() {
@@ -217,3 +143,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

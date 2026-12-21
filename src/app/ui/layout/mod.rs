@@ -113,12 +113,18 @@ pub(super) fn extent(saved: f32, default: f32, min: f32, max: f32) -> f32 {
 }
 
 // Reserve room for the editor even when both sidebars have large saved sizes.
-fn widths(s: &Settings, available: f32, left: bool, right: bool) -> (f32, f32, f32) {
+fn widths(
+    s: &Settings,
+    defaults: &preferences::Behavior,
+    available: f32,
+    left: bool,
+    right: bool,
+) -> (f32, f32, f32) {
     let budget = available - 14. - GAP * (left as u8 + right as u8) as f32;
     let sidebar = if left {
         extent(
             s.sidebar,
-            268.,
+            defaults.sidebar_width.into(),
             230.,
             budget - 310. - if right { 230. } else { 0. },
         )
@@ -126,7 +132,12 @@ fn widths(s: &Settings, available: f32, left: bool, right: bool) -> (f32, f32, f
         0.
     };
     let data = if right {
-        extent(s.data_width, 295., 230., budget - sidebar - 310.)
+        extent(
+            s.data_width,
+            defaults.data_width.into(),
+            230.,
+            budget - sidebar - 310.,
+        )
     } else {
         0.
     };
