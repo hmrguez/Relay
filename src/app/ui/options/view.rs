@@ -38,6 +38,15 @@ impl Ide {
                             .text_color(tone(WARNING))
                             .child(if o.section == Section::Appearance && !o.color.valid(cx) {
                                 "Enter a six-digit hex color.".into()
+                            } else if o.section == Section::Appearance
+                                && o.message.is_empty()
+                                && Theme::global(cx).mono_font_family != o.draft.font.family()
+                            {
+                                format!(
+                                    "{} is unavailable. Using {}.",
+                                    o.draft.font.family(),
+                                    Theme::global(cx).mono_font_family
+                                )
                             } else {
                                 o.message.clone()
                             }),

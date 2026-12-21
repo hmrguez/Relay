@@ -36,3 +36,8 @@ tempfile = "3"
 
 [profile.release]
 strip = "symbols"
+
+# GPUI's native macOS text system requires the process main thread.
+[[test]]
+name = "code_font"
+harness = false

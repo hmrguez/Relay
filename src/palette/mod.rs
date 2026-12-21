@@ -1,3 +1,4 @@
+mod font;
 mod tokens;
 use Token::*;
 use gpui::{App, Hsla, Rgba, px, rgb};
@@ -78,6 +79,7 @@ impl Palette {
             None,
             cx,
         );
+        let family = font::code_family(family, cx.text_system());
         let t = Theme::global_mut(cx);
         t.font_size = px(13.);
         t.mono_font_family = family.into();
