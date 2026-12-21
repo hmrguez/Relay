@@ -33,16 +33,7 @@ impl Ide {
                     cx,
                 )
             }));
-        let indices: Vec<_> = self
-            .sessions
-            .chats
-            .iter()
-            .enumerate()
-            .filter(|(_, chat)| {
-                self.settings.archived.contains(&chat.info.id) == self.sessions.show_archived
-            })
-            .map(|(i, _)| i)
-            .collect();
+        let indices = self.sessions.visible_rows(&self.settings);
         let list = col().flex_1().px(px(7.));
         let list = if indices.is_empty() {
             list.child(
@@ -57,9 +48,10 @@ impl Ide {
         } else {
             list.child(
                 uniform_list(
-                    "chats",
+                    ("chats", self.sessions.show_archived as usize),
                     indices.len(),
                     cx.processor(move |v, r: std::ops::Range<usize>, _, cx| {
+                        let indices = v.sessions.visible_rows(&v.settings);
                         r.map(|j| v.chat_row(indices[j], cx)).collect::<Vec<_>>()
                     }),
                 )

@@ -3,10 +3,38 @@ use super::*;
 #[derive(Default)]
 pub(super) struct Sessions {
     pub(super) chats: Vec<Chat>,
+    rows: std::cell::OnceCell<[Vec<usize>; 2]>,
+    unread: std::cell::OnceCell<bool>,
     pub(super) last_agent: Option<String>,
     pub(super) show_archived: bool,
     pub(super) split: bool,
 }
+impl Sessions {
+    pub(super) fn invalidate(&mut self) {
+        self.rows.take();
+        self.unread.take();
+    }
+
+    pub(super) fn visible_rows(&self, settings: &Settings) -> &[usize] {
+        let rows = self.rows.get_or_init(|| {
+            let mut rows = [vec![], vec![]];
+            for (i, chat) in self.chats.iter().enumerate() {
+                rows[settings.archived.contains(&chat.info.id) as usize].push(i);
+            }
+            rows
+        });
+        &rows[self.show_archived as usize]
+    }
+
+    pub(super) fn has_unread(&self, settings: &Settings) -> bool {
+        *self.unread.get_or_init(|| {
+            self.chats
+                .iter()
+                .any(|c| settings.results.get(&c.info.id).is_some_and(|r| r.unread))
+        })
+    }
+}
+
 pub(super) struct Chat {
     pub(super) info: Session,
     pub(super) terminal: Option<Entity<Terminal>>,
@@ -39,12 +67,20 @@ impl Ide {
                     return;
                 }
                 v.bind_threads(&list);
+                let mut by_id: HashMap<_, _> = v
+                    .sessions
+                    .chats
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| (c.info.id.clone(), i))
+                    .collect();
                 for entry in list {
-                    if let Some(chat) = v.sessions.chats.iter_mut().find(|c| c.info.id == entry.id)
-                    {
+                    if let Some(&i) = by_id.get(&entry.id) {
+                        let chat = &mut v.sessions.chats[i];
                         chat.info = entry;
                         chat.pending = false;
                     } else {
+                        by_id.insert(entry.id.clone(), v.sessions.chats.len());
                         v.sessions.chats.push(Chat::new(entry, false))
                     }
                 }
@@ -121,6 +157,7 @@ impl Ide {
         }
     }
     pub(super) fn sort_chats(&mut self) {
+        self.sessions.invalidate();
         self.sessions.chats.sort_by_key(|c| {
             (
                 !self.settings.pins.contains(&c.info.id),

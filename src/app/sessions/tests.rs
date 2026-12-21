@@ -97,3 +97,18 @@ fn parallel_turns_track_their_own_terminal_and_seen_state(cx: &mut TestAppContex
     assert!(cx.debug_bounds("activity-Finished").is_none());
     assert!(cx.debug_bounds("activity-Working").is_none());
 }
+
+#[test]
+fn session_rows_follow_archiving_and_keep_original_indices() {
+    let mut sessions = super::Sessions::default();
+    let mut settings = super::Settings::default();
+    sessions.chats = ["one", "two", "three"]
+        .map(|id| Chat::new(entry(id), false))
+        .into();
+    assert_eq!(sessions.visible_rows(&settings), [0, 1, 2]);
+    settings.archived.insert("two".into());
+    sessions.invalidate();
+    assert_eq!(sessions.visible_rows(&settings), [0, 2]);
+    sessions.show_archived = true;
+    assert_eq!(sessions.visible_rows(&settings), [1]);
+}
