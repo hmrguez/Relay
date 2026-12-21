@@ -23,6 +23,8 @@ impl Documentation {
                             .line_height(px(22.)),
                     ),
             )
+            // Let the scroll container measure the full Markdown height.
+            .h_auto()
             .selectable(true);
         let bounds = card.bounds.clone();
         let popup = col()

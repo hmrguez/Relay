@@ -210,3 +210,6 @@ impl Ide {
         .detach();
     }
 }
+
+#[cfg(test)]
+mod tests;
