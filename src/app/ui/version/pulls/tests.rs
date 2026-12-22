@@ -158,3 +158,80 @@ fn pending_notes_stay_local_across_files_and_layouts(cx: &mut TestAppContext) {
         );
     });
 }
+
+#[gpui::test]
+fn refresh_keeps_pull_list_and_review_in_place(cx: &mut TestAppContext) {
+    let (_dir, ide, cx) = setup(cx);
+    let render = |cx: &mut VisualTestContext, browsing, busy| {
+        cx.update(|_, cx| {
+            ide.update(cx, |v, cx| {
+                v.vcs.pulls.browsing = browsing;
+                v.vcs.pulls.busy = busy;
+                cx.notify();
+            })
+        });
+        cx.run_until_parked();
+    };
+    for (browsing, row) in [(false, "pr-file-0"), (true, "pull-0")] {
+        render(cx, browsing, false);
+        let control = if browsing { "pr-search" } else { "pr-review" };
+        let before = cx.debug_bounds(row).unwrap();
+        let fixed = cx.debug_bounds(control).unwrap();
+        let refresh = cx.debug_bounds("pr-refresh").unwrap();
+        render(cx, browsing, true);
+        assert_eq!(cx.debug_bounds("pr-progress"), Some(refresh));
+        assert_eq!(cx.debug_bounds(control), Some(fixed));
+        assert_eq!(cx.debug_bounds(row), Some(before));
+        render(cx, browsing, false);
+        assert_eq!(cx.debug_bounds(row), Some(before));
+    }
+}
+
+#[gpui::test]
+fn opening_and_posting_keep_review_controls_in_place(cx: &mut TestAppContext) {
+    use super::{Page, git};
+    let (_dir, ide, cx) = setup(cx);
+    let review = cx.update(|_, cx| {
+        ide.update(cx, |v, cx| {
+            v.page = Page::Review;
+            v.vcs.diff = git::Diff {
+                loading: true,
+                ..Default::default()
+            }
+            .into();
+            let p = &mut v.vcs.pulls;
+            p.busy = true;
+            p.opening = Some(p.rows[0].clone());
+            cx.notify();
+            p.review.take()
+        })
+    });
+    cx.run_until_parked();
+    let title = cx.debug_bounds("pr-title").unwrap();
+    let number = cx.debug_bounds("pr-id").unwrap();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            let p = &mut v.vcs.pulls;
+            p.busy = false;
+            p.opening = None;
+            p.review = review;
+            v.act(pr(P::File(0)), w, cx);
+        })
+    });
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds("pr-title"), Some(title));
+    assert_eq!(cx.debug_bounds("pr-id"), Some(number));
+    let point = cx.debug_bounds("pr-review").unwrap().center();
+    cx.simulate_click(point, Modifiers::default());
+    cx.run_until_parked();
+    let submit = cx.debug_bounds("pr-submit").unwrap();
+    cx.update(|_, cx| {
+        ide.update(cx, |v, cx| {
+            v.vcs.pulls.sending = true;
+            cx.notify();
+        })
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("pr-progress").is_some());
+    assert_eq!(cx.debug_bounds("pr-submit"), Some(submit));
+}

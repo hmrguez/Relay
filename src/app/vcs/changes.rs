@@ -100,9 +100,8 @@ impl Ide {
         let p = path.clone();
         if !preserve {
             self.vcs.diff = Arc::new(Diff {
-                path: p.clone(),
-                message: "Reading changes…".into(),
-                ..Default::default()
+                loading: true,
+                ..Diff::for_path(&path, hash.as_ref())
             });
         }
         let theme = Theme::global(cx).highlight_theme.clone();

@@ -89,13 +89,14 @@ impl IdeAction for Action {
                 }
             }
             Self::Back => {
-                if p.busy && ide.page == Page::Review && ide.vcs.diff.path.is_empty() {
+                if p.busy && ide.vcs.diff.loading && ide.vcs.diff.path.is_empty() {
                     ide.vcs.diff = Arc::new(Diff {
                         message: "Select a pull request".into(),
                         ..Default::default()
                     });
                 }
                 p.editor = None;
+                p.opening = None;
                 p.browsing = true;
                 p.generation += 1;
                 p.busy = false;
@@ -103,8 +104,8 @@ impl IdeAction for Action {
                 w.focus(&p.search.focus_handle(cx));
             }
             Self::Web => {
-                if let Some(r) = &p.review {
-                    cx.open_url(&r.pull.url)
+                if let Some(pull) = p.current() {
+                    cx.open_url(&pull.url)
                 }
             }
             Self::Tab(tab) => {

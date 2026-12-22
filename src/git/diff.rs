@@ -14,9 +14,27 @@ pub struct Diff {
     pub compact: Vec<(usize, usize)>,
     pub compact_unified: Vec<(usize, usize)>,
     pub hunks: Vec<usize>,
+    pub loading: bool,
     pub message: String,
 }
 impl Diff {
+    // Use the same revision labels while the file contents are in flight.
+    pub fn for_path(path: &str, revision: Option<&Revision>) -> Self {
+        let short = |sha: &str| sha.chars().take(8).collect::<String>();
+        let (left, right) = match revision {
+            Some(Revision::Pull(source)) => (short(&source.base), short(&source.head)),
+            Some(Revision::Against(base)) => (base.clone(), "Local".into()),
+            Some(Revision::Commit(h)) => (String::new(), short(h)),
+            None => ("HEAD".into(), "Local".into()),
+        };
+        Self {
+            path: path.to_owned(),
+            left,
+            right,
+            ..Self::default()
+        }
+    }
+
     // Split and unified modes show the same text, in a different order.
     pub fn visible_lines(&self, expanded: bool) -> impl Iterator<Item = &str> {
         let count = if expanded {
@@ -82,19 +100,12 @@ pub fn diff(
     revision: Option<&Revision>,
     theme: &gpui_component::highlighter::HighlightTheme,
 ) -> Result<Diff> {
-    let mut d = Diff {
-        path: path.to_owned(),
-        ..Default::default()
-    };
+    let mut d = Diff::for_path(path, revision);
     if let Some(Revision::Pull(source)) = revision {
-        d.left = source.base.chars().take(8).collect();
-        d.right = source.head.chars().take(8).collect();
         let (before, after) = source.read(root)?;
         return compare(d, &before, &after, theme);
     }
     let (a, b) = if let Some(Revision::Against(base)) = revision {
-        d.left = base.clone();
-        d.right = "Local".into();
         (base.clone(), String::new())
     } else if let Some(Revision::Commit(h)) = revision {
         let parent = git(root, &["log", "-1", "--format=%P", h])?
@@ -102,12 +113,9 @@ pub fn diff(
             .next()
             .unwrap_or("")
             .to_owned();
-        d.right = h[..8].into();
         d.left = parent.chars().take(8).collect();
         (parent, h.to_owned())
     } else {
-        d.left = "HEAD".into();
-        d.right = "Local".into();
         ("HEAD".into(), String::new())
     };
     let blob = |rev: &str| -> Result<String> {

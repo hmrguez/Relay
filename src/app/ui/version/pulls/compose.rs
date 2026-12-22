@@ -121,6 +121,7 @@ impl Ide {
                 .rounded(px(7.))
                 .child(
                     Input::new(field)
+                        .disabled(p.sending)
                         .appearance(false)
                         .bordered(false)
                         .focus_bordered(false)
@@ -193,7 +194,7 @@ impl Ide {
                 .child(
                     primary_button("submit-pr", submit, pr(action), cx)
                         .debug_selector(|| "pr-submit".into())
-                        .when(!enabled, |d| d.opacity(0.45)),
+                        .when(!enabled || p.sending || p.busy, |d| d.opacity(0.45)),
                 ),
         )
     }

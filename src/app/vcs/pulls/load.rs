@@ -12,6 +12,7 @@ impl Ide {
         let id = (self.load_id, p.begin());
         let root = self.root.clone();
         let same = p.review.as_ref().is_some_and(|r| r.pull.url == pull.url);
+        p.opening = (!same).then(|| pull.clone());
         if !same {
             p.review = None;
             p.viewed.clear();
@@ -19,16 +20,20 @@ impl Ide {
             p.file_scroll = Default::default();
         }
         let path = same.then(|| self.vcs.diff.path.clone());
-        p.editor = None;
+        if !same || p.browsing {
+            p.editor = None;
+            p.thread = None;
+        }
         p.browsing = false;
-        p.thread = None;
         self.visit(Page::Review, cx);
-        self.focus_page(w, cx);
+        if self.vcs.pulls.editor.is_none() {
+            self.focus_page(w, cx);
+        }
         if !keep_position {
             self.vcs.diff_id += 1;
             self.vcs.revision = None;
             self.vcs.diff = Arc::new(Diff {
-                message: format!("Loading #{}…", pull.number),
+                loading: true,
                 ..Default::default()
             });
         }
@@ -44,6 +49,7 @@ impl Ide {
                     return;
                 }
                 p.busy = false;
+                p.opening = None;
                 let active = diff_id == v.vcs.diff_id;
                 match result {
                     Ok(review) => {
@@ -69,6 +75,14 @@ impl Ide {
                         {
                             *row = review.pull.clone()
                         }
+                        // Thread order may change while refreshing the discussion.
+                        p.thread = p.thread.and_then(|i| {
+                            let old = p.review.as_ref()?.discussion.review_threads.get(i)?;
+                            let id = old.comments.first()?.database_id?;
+                            review.discussion.review_threads.iter().position(|t| {
+                                t.comments.first().and_then(|c| c.database_id) == Some(id)
+                            })
+                        });
                         p.review = Some(review);
                         if active && !(unchanged && keep_position && v.vcs.diff.message.is_empty())
                         {

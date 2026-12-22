@@ -7,6 +7,12 @@ impl Ide {
     pub(in crate::app::ui) fn diff_view(&self, cx: &Cx) -> Div {
         let g = &self.vcs;
         let diff = &g.diff;
+        let opening_pull = diff.loading && diff.path.is_empty();
+        let pull_number = if opening_pull {
+            g.pulls.current().map(|p| p.number)
+        } else {
+            g.pull_source().map(|s| s.number)
+        };
         let unified = g.unified;
         let expanded = g.expanded;
         let path = diff.path.clone();
@@ -41,7 +47,7 @@ impl Ide {
                         A::Git(GitAction::Next(true)),
                         cx,
                     ))
-                    .when_some(g.pull_source(), |d, source| {
+                    .when_some(pull_number, |d, number| {
                         d.child(tool_with_hint(
                             "chevron-left",
                             "Previous File",
@@ -58,11 +64,12 @@ impl Ide {
                         ))
                         .child(
                             click("pr-id", pr(P::Tab(Tab::Files)), cx)
+                                .debug_selector(|| "pr-id".into())
                                 .px(px(5.))
                                 .h(px(26.))
                                 .gap(px(4.))
                                 .text_color(tone(LINK))
-                                .child(format!("#{}", source.number)),
+                                .child(format!("#{number}")),
                         )
                         .child(tool(
                             "messages",
@@ -85,11 +92,19 @@ impl Ide {
                         },
                     )
                     .child(spacer())
-                    .child(dim(format!(
-                        "{} / {}",
-                        (g.hunk + 1).min(diff.hunks.len()),
-                        diff.hunks.len()
-                    )))
+                    .map(|d| {
+                        if !diff.loading {
+                            d.child(dim(format!(
+                                "{} / {}",
+                                (g.hunk + 1).min(diff.hunks.len()),
+                                diff.hunks.len()
+                            )))
+                        } else if opening_pull && self.panel == Panel::Pulls {
+                            d
+                        } else {
+                            d.child(spinner("diff", cx))
+                        }
+                    })
                     .child(spacer())
                     .child(wrap_tool(g.wrapped.is_some(), cx))
                     .child(tool(
@@ -123,7 +138,9 @@ impl Ide {
                     .h(px(33.))
                     .bg(tone(RAISED))
                     .map(|d| {
-                        if unified {
+                        if unified && opening_pull {
+                            d.child(header(""))
+                        } else if unified {
                             d.child(header(&format!("{} → {}", diff.left, diff.right)))
                         } else {
                             d.child(header(&diff.left)).child(header(&diff.right))

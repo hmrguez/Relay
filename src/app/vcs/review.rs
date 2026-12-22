@@ -144,7 +144,7 @@ impl Ide {
         let n = g.diff.hunks.len();
         if g.pull_source().is_some() && (n == 0 || if next { g.hunk + 1 >= n } else { g.hunk == 0 })
         {
-            if g.diff.message != "Reading changes…" {
+            if !g.diff.loading {
                 self.step_pull_file(next, !next, w, cx);
             }
             return;

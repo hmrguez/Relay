@@ -44,6 +44,7 @@ pub struct Pulls {
     pub scroll: UniformListScrollHandle,
     pub file_scroll: UniformListScrollHandle,
     pub tab: Tab,
+    pub opening: Option<Pull>,
     pub review: Option<Review>,
     pub browsing: bool,
     pub busy: bool,
@@ -83,6 +84,7 @@ impl Pulls {
             scroll: Default::default(),
             file_scroll: Default::default(),
             tab: Tab::Files,
+            opening: None,
             review: None,
             browsing: true,
             busy: false,
@@ -94,6 +96,13 @@ impl Pulls {
             sources: Default::default(),
             target: None,
         }
+    }
+
+    pub fn current(&self) -> Option<&Pull> {
+        self.review
+            .as_ref()
+            .map(|r| &r.pull)
+            .or(self.opening.as_ref())
     }
 
     pub fn matching(&self, cx: &App) -> Vec<usize> {

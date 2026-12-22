@@ -49,22 +49,7 @@ impl Indicator {
             .flex_none();
         let dot = div().size(px(8.)).rounded_full();
         Some(match self {
-            Self::Working => {
-                let arc = icon("spinner").size(px(14.)).text_color(tone(LINK));
-                if cx.global::<Preferences>().reduce_motion {
-                    slot.child(arc)
-                } else {
-                    slot.child(arc.with_animation(
-                        "working",
-                        Animation::new(Duration::from_millis(900)).repeat(),
-                        |arc, t| {
-                            arc.with_transformation(Transformation::rotate(radians(
-                                std::f32::consts::TAU * t,
-                            )))
-                        },
-                    ))
-                }
-            }
+            Self::Working => slot.child(spinner("working", cx)),
             Self::Waiting => slot.child(dot.bg(tone(WARNING))),
             Self::Result(r) if r.unread => {
                 slot.child(dot.bg(tone(if r.failed { DANGER } else { SUCCESS })))

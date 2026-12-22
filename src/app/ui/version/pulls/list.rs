@@ -64,7 +64,7 @@ impl Ide {
             .flex_1()
             .p(px(7.))
             .gap(px(8.))
-            .child(text_field(&p.search))
+            .child(text_field(&p.search).debug_selector(|| "pr-search".into()))
             .child(
                 row().gap(px(1.)).justify_between().children(
                     [

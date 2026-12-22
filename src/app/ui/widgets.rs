@@ -1,8 +1,10 @@
 use super::*;
 mod forms;
 mod labels;
+mod motion;
 pub(super) use forms::*;
 pub(super) use labels::*;
+pub(super) use motion::*;
 pub(super) fn row() -> Div {
     div().flex().flex_row().items_center().min_w_0()
 }
@@ -33,20 +35,6 @@ pub(super) fn keycap(text: impl Into<SharedString>) -> Div {
         .rounded(px(5.))
         .border_1()
         .border_color(tone(EDGE))
-}
-pub(super) fn motion(cx: &App, ms: u64) -> Duration {
-    if cx.global::<Preferences>().reduce_motion {
-        Duration::from_nanos(1)
-    } else {
-        Duration::from_millis(ms)
-    }
-}
-pub(super) fn appear(cx: &App, id: &'static str, view: Div) -> impl IntoElement {
-    view.relative().with_animation(
-        id,
-        Animation::new(motion(cx, 155)).with_easing(ease_out_quint()),
-        |d, t| d.opacity(0.35 + 0.65 * t).top(px((1. - t) * 6.)),
-    )
 }
 pub(super) fn backdrop() -> Div {
     div()
