@@ -60,12 +60,14 @@ impl Block {
         let mut end = source.len();
         let mut start = 0;
         block.kind = match node {
-            Node::Heading(h)
-                if source.starts_with(&"#".repeat(h.depth as usize)) && !source.contains('\n') =>
-            {
-                start = h.depth as usize;
-                if source[start..].starts_with(' ') {
-                    start += 1;
+            Node::Heading(h) => {
+                // Keep closing hashes and Setext underlines out of the editable text.
+                if let (Some(first), Some(last)) = (h.children.first(), h.children.last()) {
+                    let offset = node.position().unwrap().start.offset;
+                    start = first.position().unwrap().start.offset - offset;
+                    end = last.position().unwrap().end.offset - offset;
+                } else {
+                    start = end;
                 }
                 Kind::Heading(h.depth)
             }

@@ -8,11 +8,11 @@ use ::markdown::{
 struct Table {
     align: Vec<AlignKind>,
     widths: Vec<f32>,
-    rows: Vec<Vec<SharedString>>,
+    rows: Vec<Vec<inline::Content>>,
 }
 
 impl Table {
-    fn parse(source: &str) -> Option<Self> {
+    fn parse(source: &str, origin: Origin) -> Option<Self> {
         let Node::Root(root) = to_mdast(source, &ParseOptions::gfm()).ok()? else {
             return None;
         };
@@ -35,7 +35,9 @@ impl Table {
                     ""
                 };
                 widths[ix] = widths[ix].max((text.chars().count() as f32).min(35.));
-                cells.push(SharedString::from(format!("\u{200b}{text}")));
+                // Keep the table parser's inline context, including escaped pipes in code.
+                let prose = inline::Prose::from_nodes(source, inline, origin);
+                cells.push(inline::content(prose, text, origin));
             }
             rows.push(cells);
         }
@@ -52,12 +54,14 @@ impl Table {
 }
 
 pub(super) fn render(source: &str, origin: Origin, w: &mut Window, cx: &mut App) -> Option<Div> {
-    let cache = w.use_keyed_state("table-data", cx, |_, _| {
-        (source.to_owned(), Table::parse(source).map(Rc::new))
-    });
+    let cache = w.use_keyed_state(
+        ("table-data", (origin == Origin::Chat) as usize),
+        cx,
+        |_, _| (source.to_owned(), Table::parse(source, origin).map(Rc::new)),
+    );
     if cache.read(cx).0 != source {
         cache.update(cx, |c, _| {
-            *c = (source.to_owned(), Table::parse(source).map(Rc::new))
+            *c = (source.to_owned(), Table::parse(source, origin).map(Rc::new))
         });
     }
     let table = cache.read(cx).1.clone()?;
@@ -76,7 +80,6 @@ pub(super) fn render(source: &str, origin: Origin, w: &mut Window, cx: &mut App)
             })
             .when(r > 0, |d| d.border_t_1().border_color(tone(EDGE)));
         for (c, align) in table.align.iter().enumerate() {
-            let text = cells.get(c).cloned().unwrap_or_default();
             let cell = div()
                 .id(c)
                 .min_w(px(106.))
@@ -88,9 +91,11 @@ pub(super) fn render(source: &str, origin: Origin, w: &mut Window, cx: &mut App)
                 .whitespace_normal()
                 .when(*align == AlignKind::Right, |d| d.text_right())
                 .when(*align == AlignKind::Center, |d| d.text_center())
-                .child(w.with_id(("cell", r * table.align.len() + c), |w| {
-                    inline::render(&text, origin, w, cx)
-                }));
+                .when_some(cells.get(c), |d, content| {
+                    d.child(w.with_id(("cell", r * table.align.len() + c), |w| {
+                        inline::render_content(content.clone(), origin, w, cx)
+                    }))
+                });
             line = line.child(cell);
         }
         grid = grid.child(line);

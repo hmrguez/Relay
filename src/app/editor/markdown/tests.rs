@@ -42,3 +42,15 @@ fn complex_blocks_round_trip_unchanged() {
         assert_eq!(Document::parse(s).source(), s);
     }
 }
+
+#[test]
+fn heading_markers_survive_edits_around_inline_styles() {
+    for s in ["  ##  _café_  ##", "_café_\r\n----", "##\t_café_"] {
+        let source = format!("Before\r\n\r\n{s}\r\n");
+        let mut doc = Document::parse(&source);
+        assert_eq!(doc.blocks[1].kind, Kind::Heading(2));
+        assert_eq!(doc.blocks[1].body, "_café_");
+        doc.blocks[1].body = "**tea**".into();
+        assert_eq!(doc.source(), source.replace("_café_", "**tea**"));
+    }
+}

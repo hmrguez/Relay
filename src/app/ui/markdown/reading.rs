@@ -98,13 +98,13 @@ pub(super) fn body(block: &Block, origin: Origin, w: &mut Window, cx: &mut App) 
         }
         _ => {}
     }
-    let text = if matches!(block.kind, Kind::Heading(_)) {
-        // Keep a heading like "1. Overview" from turning into a numbered list.
-        format!("\u{200b}{}", block.body)
+    // Parse the heading as a heading. A synthetic prefix changes which
+    // delimiters can open emphasis at the beginning of the line.
+    if matches!(block.kind, Kind::Heading(_)) {
+        inline::render(&block.source(), origin, w, cx)
     } else {
-        block.body.clone()
-    };
-    inline::render(&text.into(), origin, w, cx)
+        inline::render(&block.body, origin, w, cx)
+    }
 }
 
 pub(in crate::app::ui) fn message(blocks: &[Block], w: &mut Window, cx: &mut App) -> Div {

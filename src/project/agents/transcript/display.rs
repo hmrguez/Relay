@@ -13,8 +13,8 @@ fn literal_ranges(text: &str) -> Vec<Range<usize>> {
     while let Some(node) = stack.pop() {
         let literal = match node {
             Node::Html(_) | Node::Image(_) | Node::ImageReference(_) => true,
-            Node::Link(link) => !web(&link.url),
-            Node::Definition(def) => !web(&def.url),
+            Node::Link(link) => !super::Message::web_link(&link.url),
+            Node::Definition(def) => !super::Message::web_link(&def.url),
             _ => false,
         };
         if literal {
@@ -28,8 +28,12 @@ fn literal_ranges(text: &str) -> Vec<Range<usize>> {
     ranges
 }
 
-fn web(url: &str) -> bool {
-    url.starts_with("https://") || url.starts_with("http://")
+impl super::Message {
+    pub fn web_link(url: &str) -> bool {
+        url.split_once("://").is_some_and(|(scheme, _)| {
+            scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http")
+        })
+    }
 }
 
 pub(super) fn markdown(text: &str) -> String {
