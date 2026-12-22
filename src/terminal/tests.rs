@@ -1,6 +1,8 @@
 use super::{Kind, LINE, Process, Terminal};
 use crate::project::Agent;
-use gpui::{ScrollDelta, ScrollWheelEvent, TestAppContext, point, px, size};
+use gpui::{
+    Modifiers, MouseButton, ScrollDelta, ScrollWheelEvent, TestAppContext, point, px, size,
+};
 use std::path::Path;
 
 #[gpui::test]
@@ -62,4 +64,49 @@ fn claude_wheel_scrolls_conversation(cx: &mut TestAppContext) {
     assert_eq!(parser.lock().unwrap().screen().scrollback(), 3);
     assert!(wheel(ScrollDelta::Lines(point(0., -3.))).is_empty());
     assert_eq!(parser.lock().unwrap().screen().scrollback(), 0);
+}
+
+#[gpui::test]
+fn click_terminal_link(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let process = Process::start(Path::new("/private/tmp"), "/bin/cat", &[], Kind::Shell).unwrap();
+    let parser = process.parser.clone();
+    parser.lock().unwrap().process(b"https://example.com/docs");
+    let mut entity = None;
+    let (_, cx) = cx.add_window_view(|w, cx| {
+        let terminal = Terminal::with_process(process, cx);
+        entity = Some(terminal.clone());
+        gpui_component::Root::new(terminal, w, cx)
+    });
+    cx.simulate_resize(size(px(500.), px(300.)));
+    cx.run_until_parked();
+    let terminal = entity.unwrap();
+    let (at, end) = cx.update(|_, cx| {
+        let t = terminal.read(cx);
+        let cell = |col: f32| t.origin + point(px((col + 0.5) * t.cell), px(t.line / 2.));
+        (cell(5.), cell(12.))
+    });
+    let m = Modifiers::default();
+    cx.simulate_mouse_move(at, None, m);
+    cx.update(|_, cx| assert!(terminal.read(cx).hovered_link.is_some()));
+    cx.simulate_mouse_down(at, MouseButton::Left, m);
+    cx.simulate_mouse_move(end, MouseButton::Left, m);
+    cx.simulate_mouse_up(end, MouseButton::Left, m);
+    cx.update(|_, cx| assert_eq!(terminal.read(cx).selection, Some(((0, 5), (0, 12)))));
+    assert_eq!(cx.opened_url(), None);
+
+    cx.simulate_mouse_down(at, MouseButton::Left, m);
+    parser
+        .lock()
+        .unwrap()
+        .process(b"\rhttps://example.org/docs");
+    cx.simulate_mouse_up(at, MouseButton::Left, m);
+    assert_eq!(cx.opened_url(), None);
+
+    parser
+        .lock()
+        .unwrap()
+        .process(b"\rhttps://example.com/docs");
+    cx.simulate_click(at, m);
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
 }

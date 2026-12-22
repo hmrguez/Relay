@@ -44,13 +44,22 @@ impl Render for Terminal {
             .filter(|w| *w > 0.)
             .unwrap_or(DEFAULT_CELL * (font_size / 13.));
         self.cell = cell;
+        let parser = self.process.parser.lock().unwrap();
+        let s = parser.screen();
+        if self.hovered_link.is_some() {
+            self.hovered_link = self.pointer_link(s, window.mouse_position());
+        }
         let mut view = div()
             .bg(rgb(bg_default))
             .id("pty")
             .size_full()
             .relative()
             .overflow_hidden()
-            .cursor_text()
+            .when_else(
+                self.hovered_link.is_some(),
+                |d| d.cursor_pointer(),
+                |d| d.cursor_text(),
+            )
             .track_focus(&self.focus)
             .font_family(family)
             .text_size(px(font_size))
@@ -73,26 +82,19 @@ impl Render for Terminal {
                 .size_full(),
             )
             .on_key_down(cx.listener(Self::key))
-            .on_mouse_down(
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
+            .on_mouse_move(cx.listener(Self::mouse_move))
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
+            .on_mouse_up_out(
                 MouseButton::Left,
-                cx.listener(|v, e: &MouseDownEvent, w, cx| {
-                    w.focus(&v.focus);
-                    let p = v.cell_at(e.position);
-                    v.selection = Some((p, p));
-                    cx.notify()
-                }),
+                cx.listener(|v, _, _, _| v.pressed_link = None),
             )
-            .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
-                if e.dragging()
-                    && let Some((a, _)) = v.selection
-                {
-                    v.selection = Some((a, v.cell_at(e.position)));
-                    cx.notify()
+            .on_hover(cx.listener(|v, hovered: &bool, _, cx| {
+                if !hovered && v.hovered_link.take().is_some() {
+                    cx.notify();
                 }
             }))
             .on_scroll_wheel(cx.listener(Self::scroll));
-        let parser = self.process.parser.lock().unwrap();
-        let s = parser.screen();
         let (rows, cols) = s.size();
         for row in 0..rows {
             let mut line = String::new();
@@ -126,6 +128,14 @@ impl Render for Terminal {
                     background_color: Some(bg),
                     font_weight: cell.bold().then_some(FontWeight::BOLD),
                     font_style: cell.italic().then_some(FontStyle::Italic),
+                    underline: self
+                        .hovered_link
+                        .as_ref()
+                        .filter(|l| l.cells.contains(&(row, col)))
+                        .map(|_| UnderlineStyle {
+                            thickness: px(1.),
+                            ..Default::default()
+                        }),
                     fade_out: cell.dim().then_some(0.35),
                     ..Default::default()
                 };

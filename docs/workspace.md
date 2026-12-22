@@ -12,6 +12,10 @@ To open a folder from your shell, run this from the Relay checkout after [buildi
 dist/Relay.app/Contents/MacOS/Relay "/path/to/project"
 ```
 
+## Terminal links
+
+Click an HTTP or HTTPS address in a shell, run output, or live agent terminal to open it in your default browser. Hover over the address to underline it. Drag across it to select text for copying.
+
 ## Run configurations
 
 Open the **Run** dropdown in the toolbar or press **⌥⌘R**. Search by name or command. Select a row to make it the default, or click its play button to run it immediately. With the keyboard, use Return to select and **⌘Return** to run.

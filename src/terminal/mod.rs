@@ -1,5 +1,6 @@
 mod activity;
 pub use activity::{Activity, AgentEvent};
+mod links;
 mod process;
 mod render;
 use gpui::{prelude::*, *};
@@ -24,6 +25,8 @@ pub struct Terminal {
     line: f32,
     scroll_pixels: f32,
     selection: Option<(Coord, Coord)>,
+    hovered_link: Option<links::Link>,
+    pressed_link: Option<links::Link>,
 }
 pub struct Exited;
 impl EventEmitter<Exited> for Terminal {}
@@ -104,6 +107,8 @@ impl Terminal {
                 origin: Default::default(),
                 scroll_pixels: 0.,
                 selection: None,
+                hovered_link: None,
+                pressed_link: None,
             }
         })
     }
@@ -211,10 +216,6 @@ impl Terminal {
         }
         cx.stop_propagation();
         cx.notify();
-    }
-    fn cell_at(&self, p: Point<Pixels>) -> Coord {
-        let parser = self.process.parser.lock().unwrap();
-        self.screen_cell(p, parser.screen())
     }
     fn screen_cell(&self, p: Point<Pixels>, screen: &vt100::Screen) -> Coord {
         let (r, c) = screen.size();

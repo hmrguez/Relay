@@ -19,6 +19,7 @@ vt100 = "0.16"
 rusqlite = {version = "0.37", features = ["bundled", "column_decltype"]}
 lsp-types = "0.97"
 url = "2"
+linkify = "0.11"
 ignore = "0.4"
 futures = "0.3"
 uuid = {version = "1", features = ["v4"]}
