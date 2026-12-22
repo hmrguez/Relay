@@ -23,6 +23,7 @@ impl IdeAction for GitAction {
         use GitAction::*;
         let g = &mut ide.vcs;
         match self {
+            Pull(action) => action.perform(ide, w, cx),
             Toggle => {
                 g.visible = !g.visible;
                 g.console = false;
@@ -90,13 +91,7 @@ impl IdeAction for GitAction {
                     w.focus(&ide.vcs.message.focus_handle(cx));
                 }
             }
-            Next(next) => {
-                let n = g.diff.hunks.len();
-                if n > 0 {
-                    g.hunk = (g.hunk + if next { 1 } else { n - 1 }) % n;
-                    g.scroll_hunk()
-                }
-            }
+            Next(next) => ide.next_difference(next, w, cx),
             Check(p) => {
                 if !g.checked.remove(&p) {
                     g.checked.insert(p);

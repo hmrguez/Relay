@@ -10,6 +10,7 @@ pub(super) fn command(action: &A) -> &'static str {
         A::CycleFocus(_) => "layout-dashboard",
         A::Panel(Panel::Agents) | A::Sessions(SessionAction::Open(_)) => "agents",
         A::Panel(Panel::Files) | A::Explorer(ExplorerAction::Toggle(_)) => "folder",
+        A::Panel(Panel::Pulls) => "pull-request",
         A::Panel(Panel::Commit) => "commit",
         A::Panel(Panel::Hidden) => "panel-left-close",
         A::Explorer(ExplorerAction::Reveal) => "target",
@@ -106,6 +107,7 @@ pub(super) fn picker(mode: &Picker) -> &'static str {
 fn git_action(action: &GitAction) -> &'static str {
     use GitAction::*;
     match action {
+        Pull(_) => "pull-request",
         Toggle | Filter(_) | More => "git-log",
         History(_) => "file-history",
         Branches | Menu(_) => "branch",

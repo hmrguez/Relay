@@ -2,6 +2,7 @@ use super::*;
 impl Ide {
     fn sidebar(&self, panel: Panel, height: f32, w: &Window, cx: &Cx) -> Div {
         match panel {
+            Panel::Pulls => self.pull_panel(cx),
             Panel::Commit => self.commit_panel(height, cx),
             Panel::Files => self.project_panel(w, cx),
             _ => self.agent_panel(cx),

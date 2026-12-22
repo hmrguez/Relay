@@ -1,4 +1,6 @@
+use super::pulls::pr;
 use super::*;
+use vcs::pulls::{Action as P, Tab};
 mod rows;
 impl Ide {
     pub(in crate::app::ui) fn diff_view(&self, cx: &Cx) -> Div {
@@ -38,14 +40,49 @@ impl Ide {
                         A::Git(GitAction::Next(true)),
                         cx,
                     ))
-                    .when(!path.is_empty() && self.root.join(&path).is_file(), |d| {
-                        d.child(tool(
-                            "external-link",
-                            "Open File",
-                            A::Editor(EditorAction::Open(self.root.join(&path), None)),
+                    .when_some(g.pull_source(), |d, source| {
+                        d.child(tool_with_hint(
+                            "chevron-left",
+                            "Previous File",
+                            pr(P::Step(false)),
+                            "[".into(),
+                            cx,
+                        ))
+                        .child(tool_with_hint(
+                            "chevron-right",
+                            "Next File",
+                            pr(P::Step(true)),
+                            "]".into(),
+                            cx,
+                        ))
+                        .child(
+                            click("pr-id", pr(P::Tab(Tab::Files)), cx)
+                                .px(px(5.))
+                                .h(px(26.))
+                                .gap(px(4.))
+                                .text_color(tone(LINK))
+                                .child(format!("#{}", source.number)),
+                        )
+                        .child(tool(
+                            "messages",
+                            "Pull Request Discussion",
+                            pr(P::Tab(Tab::Comments)),
                             cx,
                         ))
                     })
+                    .when(
+                        g.pull_source().is_none()
+                            && !path.is_empty()
+                            && self.root.join(&path).is_file(),
+                        |d| {
+                            d.child(tool(
+                                "external-link",
+                                "Open File",
+                                A::Editor(EditorAction::Open(self.root.join(&path), None)),
+                                cx,
+                            ))
+                        },
+                    )
                     .child(spacer())
                     .child(dim(format!(
                         "{} / {}",

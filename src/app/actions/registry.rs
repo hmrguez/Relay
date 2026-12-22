@@ -108,6 +108,7 @@ shortcuts! {
         Close "close" => "Close editor", A::Editor(EditorAction::Close), "cmd-w";
     ]
     "Git" => [
+        Pulls "pull_requests" => "Pull requests", A::Panel(Panel::Pulls), "cmd-shift-p";
         CommitAlt "commit_alt" => "Commit panel (alternate)", A::Panel(Panel::Commit), "cmd-k";
         CommitMessage "commit_message" => "Commit from message field", A::Git(GitAction::Commit(false)), "cmd-enter";
         LogAlt "log_alt" => "Git log (alternate)", A::Git(GitAction::Toggle), "cmd-9";

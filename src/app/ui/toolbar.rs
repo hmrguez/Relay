@@ -16,8 +16,8 @@ impl Ide {
         let choose = prefs.only_agent.is_none();
         let right =
             213. + if choose { 23. } else { 0. } + if self.zoom.is_some() { 31. } else { 0. };
-        // Frame, eight tool slots, dividers and inter-group spacing.
-        let available = f32::from(w.viewport_size().width) - 377.;
+        // Frame, nine tool slots, dividers and inter-group spacing.
+        let available = f32::from(w.viewport_size().width) - 408.;
         let run_spacing = 3. + 5.; // Extra left padding and gap before the chevron.
         let spare = (available - right - 265. - run_spacing).max(0.);
         let run_width = label_width(run, w).min(112.).min(spare);
@@ -55,7 +55,7 @@ impl Ide {
         let mut tool = |icon, tip, a: A, cx: &Cx| {
             let selected = match &a {
                 A::Panel(panel) => Some(*panel == self.panel),
-                A::Review => Some(self.page == Page::Review),
+                A::Review => Some(self.page == Page::Review && self.vcs.pull_source().is_none()),
                 A::Sessions(SessionAction::Split) => Some(self.split_visible()),
                 A::Git(GitAction::Toggle) => Some(self.vcs.visible),
                 A::Terminal(ShellAction::Toggle) => Some(self.shells.visible),
@@ -159,6 +159,12 @@ impl Ide {
             )
             .child(tool("folder", "Project", A::Panel(Panel::Files), cx))
             .child(tool("commit", "Commit", A::Panel(Panel::Commit), cx))
+            .child(tool(
+                "pull-request",
+                "Pull Requests",
+                A::Panel(Panel::Pulls),
+                cx,
+            ))
             .child(divider())
             .child(tool("review", "Review Code", A::Review, cx))
             .child(tool(

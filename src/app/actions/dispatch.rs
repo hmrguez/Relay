@@ -33,7 +33,9 @@ impl IdeCommand {
             | Sql(DatabaseAction::Open(_))
             | Sql(DatabaseAction::Preview(_) | DatabaseAction::OpenConsole(_))
             | Data(SourceAction::Open(_) | SourceAction::Folder(_) | SourceAction::Console)
-            | Git(GitAction::Diff(..) | GitAction::CompareFile(..)) => area != Area::Workspace,
+            | Git(GitAction::Diff(..) | GitAction::CompareFile(..) | GitAction::Pull(_)) => {
+                area != Area::Workspace
+            }
             _ => false,
         }
     }
@@ -112,7 +114,9 @@ impl Ide {
 
     fn toggle_panel(&mut self, p: Panel, w: &mut Window, cx: &mut Cx) {
         self.panel = if p == self.panel { Panel::Hidden } else { p };
-        if self.panel == Panel::Files {
+        if self.panel == Panel::Pulls {
+            self.open_pulls(w, cx)
+        } else if self.panel == Panel::Files {
             w.focus(&self.files.focus)
         } else if self.panel == Panel::Commit {
             self.git_refresh(false, cx);

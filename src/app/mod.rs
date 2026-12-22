@@ -48,6 +48,7 @@ type TreeEntry = (PathBuf, usize, bool);
 type Field = Entity<InputState>;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Panel {
+    Pulls,
     Commit,
     Files,
     Agents,

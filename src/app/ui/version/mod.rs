@@ -4,6 +4,7 @@ pub(in crate::app) mod branches;
 mod commit;
 mod diff;
 mod log;
+mod pulls;
 fn text_field(f: &Field) -> Div {
     row()
         .h(px(31.))

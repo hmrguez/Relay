@@ -104,6 +104,7 @@ pub fn install(cx: &mut App) {
             "Git",
             vec![
                 item("Commit…", ActionId::Commit),
+                item("Pull Requests", ActionId::Pulls),
                 item("Review Code", ActionId::Review),
                 item("Git Log", ActionId::Log),
                 item("Branches…", ActionId::Branches),

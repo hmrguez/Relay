@@ -15,7 +15,16 @@ impl Vcs {
         } else {
             &self.diff.hunks
         };
-        hunks.get(self.hunk).map(|&row| {
+        let target = self.line_target.and_then(|(i, left)| {
+            if !self.unified {
+                return Some(i);
+            }
+            self.diff
+                .unified
+                .iter()
+                .position(|&(j, l)| j == i && (l == left || !self.diff.rows[i].changed))
+        });
+        target.or_else(|| hunks.get(self.hunk).copied()).map(|row| {
             let view = if self.unified {
                 &self.diff.compact_unified
             } else {
@@ -125,6 +134,25 @@ impl Vcs {
         if jump || (previous > viewport + 0.5 && bottom > viewport && bottom <= previous + 0.5) {
             self.scroll
                 .scroll_to_item_strict(index, ScrollStrategy::Center);
+        }
+    }
+}
+
+impl Ide {
+    pub(super) fn next_difference(&mut self, next: bool, w: &mut Window, cx: &mut Cx) {
+        let g = &mut self.vcs;
+        let n = g.diff.hunks.len();
+        if g.pull_source().is_some() && (n == 0 || if next { g.hunk + 1 >= n } else { g.hunk == 0 })
+        {
+            if g.diff.message != "Reading changes…" {
+                self.step_pull_file(next, !next, w, cx);
+            }
+            return;
+        }
+        if n > 0 {
+            g.line_target = None;
+            g.hunk = (g.hunk + if next { 1 } else { n - 1 }) % n;
+            g.scroll_hunk();
         }
     }
 }

@@ -50,6 +50,9 @@ Use the arrow keys and Return in the Project tree and search results. Left colla
 | Shortcut | Action |
 | --- | --- |
 | ⇧⌘R | Review changes |
+| ⇧⌘P | Toggle GitHub pull requests |
+| J / K | Next or previous difference across pull request files |
+| [ / ] | Previous or next pull request file |
 | ⌘K | Toggle the Commit panel |
 | ⌘9 | Toggle Git Log |
 | ⇧⌘K | Review the push confirmation |

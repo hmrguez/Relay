@@ -13,6 +13,16 @@ Press **⌘4** or **⇧⌘R**. Relay opens the Commit panel and shows the first 
 - Scroll with the arrow keys, Page Up, Page Down, Home, and End. Escape returns from the diff.
 - Use the open-file arrow to edit the source or jump to a definition.
 
+## Review GitHub pull requests
+
+Install [GitHub CLI](https://cli.github.com/) and run `gh auth login` for github.com. Open **Git → Pull Requests** (⇧⌘P). Relay uses the current project’s GitHub repository. The refresh button reloads the list or the open review on demand.
+
+- Choose **All**, **Mine**, **Assigned**, or **Requested**. Filter loaded results by title, author, branch or number. Use ↑ and ↓ and press Return to open a PR.
+- Use **J** and **K** to move between differences, including across files. Use **[** and **]** to switch files. Check off viewed files locally for this review. Escape returns to the list.
+- Open **Discussion** for the description, reviews, comments and inline threads. Click a thread’s location to jump to the line or click a comment icon in the diff to read its thread. Outdated comments remain available in Discussion.
+
+Relay compares the merge base with the PR head, using local Git objects when available. It reads missing file contents through `gh` without switching branches or touching local edits.
+
 ## Choose what goes into a commit
 
 | Control | Effect |

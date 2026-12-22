@@ -1,10 +1,12 @@
 use super::*;
 use std::cell::OnceCell;
 mod log;
+pub mod pulls;
 use git::{Change, Commit, Diff, Filter, Operation as Op, Repo};
 pub use log::{BranchRow, GraphRow, RefGroup};
 #[derive(Clone, PartialEq)]
 pub enum GitAction {
+    Pull(pulls::Action),
     Toggle,
     Refresh,
     Console(bool),
@@ -34,6 +36,7 @@ pub enum GitAction {
     CloseMenu,
 }
 pub struct Vcs {
+    pub pulls: pulls::Pulls,
     pub repo: Repo,
     branch_rows: OnceCell<Vec<BranchRow>>,
     pub log: Vec<Commit>,
@@ -58,6 +61,7 @@ pub struct Vcs {
     pub scroll: UniformListScrollHandle,
     pub wrapped: Option<ListState>,
     reveal_hunk: bool,
+    line_target: Option<(usize, bool)>,
     pub unified: bool,
     manual_layout: bool,
     pub horizontal: horizontal::Horizontal,
@@ -96,6 +100,7 @@ impl Vcs {
             .detach()
         }
         Self {
+            pulls: pulls::Pulls::new(w, cx),
             repo: Default::default(),
             branch_rows: Default::default(),
             log: vec![],
@@ -120,6 +125,7 @@ impl Vcs {
             scroll: Default::default(),
             wrapped: None,
             reveal_hunk: false,
+            line_target: None,
             unified: false,
             manual_layout: false,
             horizontal: Default::default(),

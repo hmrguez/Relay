@@ -50,7 +50,8 @@ impl Ide {
                         g.details += 1;
                     }
                 }
-                if review {
+                if review && v.panel == Panel::Commit {
+                    g.revision = None;
                     if let Some(c) = g.repo.changes.first().cloned() {
                         v.show_diff(c.path, None, cx)
                     } else {
@@ -91,6 +92,7 @@ impl Ide {
         preserve: bool,
         cx: &mut Cx,
     ) {
+        self.vcs.line_target = None;
         self.vcs.revision = hash.clone();
         self.vcs.diff_id += 1;
         let id = (self.load_id, self.vcs.diff_id);
@@ -125,6 +127,7 @@ impl Ide {
                 }
                 v.vcs.diff = Arc::new(d);
                 if !preserve {
+                    v.vcs.finish_pull_jump();
                     v.vcs.scroll_hunk();
                 } else {
                     v.vcs.hunk = v.vcs.hunk.min(v.vcs.diff.hunks.len().saturating_sub(1))

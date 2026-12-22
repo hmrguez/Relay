@@ -11,6 +11,19 @@ impl Ide {
         let x = g.horizontal.offset();
         let text_width = g.horizontal.longest.ceil();
         let weak = cx.weak_entity();
+        let pull = g.pull_source().is_some();
+        let active = g.diff.hunks.get(g.hunk).copied();
+        let mut threads = HashMap::new();
+        if pull && let Some(review) = &g.pulls.review {
+            for (i, t) in review.discussion.review_threads.iter().enumerate() {
+                if t.path == diff.path
+                    && !t.is_outdated
+                    && let Some(line) = t.line
+                {
+                    threads.insert((t.diff_side == "LEFT", line), i);
+                }
+            }
+        }
         let render = move |index: usize| {
             let (index, hidden) = if expanded {
                 (index, 0)
@@ -72,14 +85,48 @@ impl Ide {
                 if let Some(line_data) = v {
                     let text = StyledText::new(line_data.text.clone())
                         .with_highlights(line_data.styles.clone());
+                    let number = line_data.number;
+                    let thread = threads
+                        .get(&(left, number))
+                        .or_else(|| {
+                            if unified && !l.changed {
+                                threads.get(&(true, l.a.as_ref()?.number))
+                            } else {
+                                None
+                            }
+                        })
+                        .copied();
+                    let gutter = div()
+                        .w(LINE_NUMBER)
+                        .h(px(22.))
+                        .flex_none()
+                        .text_right()
+                        .when(pull && active == Some(i), |d| {
+                            d.border_l_2().border_color(tone(LINK))
+                        })
+                        .map(|d| {
+                            if let Some(t) = thread {
+                                let weak = weak.clone();
+                                d.child(
+                                    row()
+                                        .id((if left { "old-line" } else { "new-line" }, number))
+                                        .size_full()
+                                        .justify_center()
+                                        .cursor_pointer()
+                                        .bg(tone(SELECTED))
+                                        .child(icon("messages").text_color(tone(LINK)))
+                                        .tooltip(|w, cx| Tooltip::new("Show thread").build(w, cx))
+                                        .on_click(move |_, w, cx| {
+                                            let _ = weak
+                                                .update(cx, |v, cx| v.act(pr(P::Thread(t)), w, cx));
+                                        }),
+                                )
+                            } else {
+                                d.pr(px(6.)).child(dim(number.to_string()))
+                            }
+                        });
                     line = line
-                        .child(
-                            dim(line_data.number.to_string())
-                                .w(LINE_NUMBER)
-                                .pr(px(6.))
-                                .text_right()
-                                .flex_none(),
-                        )
+                        .child(gutter)
                         .when(unified, |d| {
                             d.child(div().w(MARKER).flex_none().child(if !l.changed {
                                 " "

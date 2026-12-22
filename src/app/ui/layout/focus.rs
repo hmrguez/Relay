@@ -17,7 +17,9 @@ impl Ide {
         let handle = match area {
             Area::Sidebar if self.panel == Panel::Files => Some(self.files.focus.clone()),
             Area::Sidebar if self.panel == Panel::Commit => Some(self.vcs.message.focus_handle(cx)),
-            Area::Sidebar if self.panel == Panel::Agents => Some(self.sidebar_focus.clone()),
+            Area::Sidebar if matches!(self.panel, Panel::Agents | Panel::Pulls) => {
+                Some(self.sidebar_focus.clone())
+            }
             Area::Data if self.console.visible => Some(self.console.focus.clone()),
             Area::Git if self.vcs.visible => Some(self.vcs.log_focus.clone()),
             Area::Shell if self.shells.visible => self

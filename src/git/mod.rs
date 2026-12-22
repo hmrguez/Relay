@@ -1,6 +1,7 @@
 mod diff;
 mod history;
 mod operation;
+pub mod pulls;
 mod status;
 #[cfg(test)]
 mod tests;
