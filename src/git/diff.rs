@@ -1,7 +1,7 @@
-mod highlight;
+mod source;
 use super::git;
 use anyhow::{Result, ensure};
-use highlight::{SourceLine, highlighted};
+use source::{SourceLine, highlighted};
 use std::{path::Path, time::Duration};
 #[derive(Default)]
 pub struct Diff {
