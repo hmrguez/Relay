@@ -1,6 +1,8 @@
 mod activity;
 mod composer;
+mod controls;
 pub(super) use composer::Composer;
+pub(super) use controls::ClaudePanel;
 mod transcript;
 use super::*;
 #[derive(Default)]
@@ -205,7 +207,7 @@ impl Ide {
                     chat.activity = Default::default();
                     if let Some(draft) = &mut chat.composer {
                         draft.status(chat.activity);
-                        draft.panel = None;
+                        draft.open(None);
                         draft.screen = Default::default();
                     }
                     chat.thread_prefix = None;

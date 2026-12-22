@@ -5,7 +5,8 @@ pub(in crate::app) struct Composer {
     pub(in crate::app) input: Field,
     pub(in crate::app) screen: ClaudeScreen,
     pub(in crate::app) started: Option<Instant>,
-    pub(in crate::app) panel: Option<&'static str>,
+    pub(in crate::app) panel: Option<ClaudePanel>,
+    entered_menu: bool,
     waiting: bool,
     elapsed: u64,
 }
@@ -25,9 +26,15 @@ impl Composer {
             screen: Default::default(),
             started: None,
             panel: None,
+            entered_menu: false,
             waiting: false,
             elapsed: 0,
         }
+    }
+
+    pub(super) fn open(&mut self, panel: Option<ClaudePanel>) {
+        self.panel = panel;
+        self.entered_menu = false;
     }
 
     pub(super) fn status(&mut self, status: Activity) {
@@ -87,8 +94,15 @@ impl Ide {
             draft.waiting = false;
             draft.started = None;
         }
-        if draft.panel == Some("Review request") && chat.activity != Activity::Blocked {
-            draft.panel = None;
+        // Claude's menus don't emit an activity transition. Wait for the
+        // prompt to leave and return, so an initial idle frame can't close it.
+        if draft.panel.and_then(ClaudePanel::command).is_some() && !screen.ready {
+            draft.entered_menu = true;
+        }
+        if (draft.panel == Some(ClaudePanel::Request) && chat.activity != Activity::Blocked)
+            || (draft.entered_menu && screen.ready)
+        {
+            draft.open(None);
             if term.focus.is_focused(w) {
                 w.focus(&draft.input.focus_handle(cx));
             }
@@ -165,10 +179,15 @@ impl Ide {
             return;
         }
         self.status.clear();
-        draft.started = Some(Instant::now());
-        draft.waiting = true;
         draft.input.update(cx, |f, cx| f.set_value("", w, cx));
-        w.focus(&draft.input.focus_handle(cx));
+        if let Some(panel) = ClaudePanel::from_prompt(&prompt) {
+            draft.open(Some(panel));
+            w.focus(&chat.terminal.as_ref().unwrap().read(cx).focus);
+        } else {
+            draft.started = Some(Instant::now());
+            draft.waiting = true;
+            w.focus(&draft.input.focus_handle(cx));
+        }
         if let Some(list) = &chat.transcript.list {
             list.scroll_to(ListOffset {
                 item_ix: list.item_count(),
@@ -189,27 +208,6 @@ impl Ide {
             && let Some(t) = &chat.terminal
         {
             t.read(cx).interrupt_claude();
-        }
-    }
-
-    pub(in crate::app) fn live_panel(
-        &mut self,
-        title: Option<&'static str>,
-        w: &mut Window,
-        cx: &mut Cx,
-    ) {
-        let Some(id) = self.visible_chat().map(str::to_owned) else {
-            return;
-        };
-        let Some(chat) = self.sessions.chats.iter_mut().find(|c| c.info.id == id) else {
-            return;
-        };
-        if let Some(draft) = &mut chat.composer {
-            draft.panel = title;
-            if let Some(focus) = self.session_focus(&id, cx) {
-                w.focus(&focus);
-            }
-            cx.notify();
         }
     }
 }

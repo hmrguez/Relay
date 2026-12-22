@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::ui::markdown::reading::WIDTH;
-use sessions::{Chat, Composer};
+use sessions::{Chat, ClaudePanel, Composer};
 use terminal::Activity;
 
 impl Ide {
@@ -39,17 +39,17 @@ impl Ide {
                 }
             }));
         let (label, title) = if blocked {
-            ("Review request".to_owned(), "Review request")
+            ("Review request".to_owned(), ClaudePanel::Request)
         } else if busy {
             let progress = draft.screen.progress.unwrap_or("Working");
             let elapsed = draft.started.map_or(0, |start| start.elapsed().as_secs());
-            (format!("{progress} · {elapsed}s"), "Live activity")
+            (format!("{progress} · {elapsed}s"), ClaudePanel::Activity)
         } else if chat.activity == Activity::Error {
-            ("View error".into(), "Claude Code")
+            ("View error".into(), ClaudePanel::Terminal)
         } else if !draft.screen.ready {
-            ("Check terminal".into(), "Claude Code")
+            ("Check terminal".into(), ClaudePanel::Terminal)
         } else {
-            ("This computer".into(), "Claude Code")
+            ("This computer".into(), ClaudePanel::Terminal)
         };
         let context = button_control(row().id("claude-live"))
             .debug_selector(|| "claude-live".into())
@@ -97,6 +97,34 @@ impl Ide {
                 draft.screen.mode.unwrap_or("Claude Code").into(),
                 false,
             ))
+            .children([ClaudePanel::Usage, ClaudePanel::Model].map(|panel| {
+                let enabled = !busy && !blocked;
+                let label = panel.title();
+                let command = panel.command().unwrap();
+                button_control(row().id(command))
+                    .debug_selector(move || command.to_string())
+                    .h(px(26.))
+                    .px(px(5.))
+                    .rounded(px(7.))
+                    .flex_none()
+                    .gap(px(4.))
+                    .child(label)
+                    .when(panel == ClaudePanel::Model, |d| d.child(down()))
+                    .when(enabled, |d| {
+                        d.cursor_pointer().hover(|d| d.bg(tone(SELECTED))).on_click(
+                            cx.listener(move |v, _, w, cx| v.live_panel(Some(panel), w, cx)),
+                        )
+                    })
+                    .when(!enabled, |d| d.opacity(0.5))
+                    .tooltip(move |w, cx| {
+                        Tooltip::new(if enabled {
+                            command
+                        } else {
+                            "Available when Claude is idle"
+                        })
+                        .build(w, cx)
+                    })
+            }))
             .child(send);
         let field = div()
             .min_h_0()
@@ -143,7 +171,7 @@ impl Ide {
     pub(in crate::app::ui) fn claude_panel(&self, cx: &Cx) -> Option<Div> {
         let id = self.visible_chat()?;
         let chat = self.sessions.chats.iter().find(|c| c.info.id == id)?;
-        let title = chat.draft(cx)?.panel?;
+        let title = chat.draft(cx)?.panel?.title();
         let term = chat.terminal.clone()?;
         Some(
             backdrop().child(
