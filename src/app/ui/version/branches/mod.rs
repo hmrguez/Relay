@@ -133,8 +133,9 @@ fn vertical_step(i: usize, count: usize, quick: usize, down: bool) -> usize {
 }
 
 impl BranchMenu {
-    pub(crate) fn collapse_local(&mut self) {
-        self.folded.insert("Local".into());
+    pub(crate) fn collapse_default_groups(&mut self) {
+        self.folded
+            .extend(["Local", "Remote", "Tags"].map(String::from));
     }
     pub(crate) fn reset(&mut self) {
         self.hovered = None;

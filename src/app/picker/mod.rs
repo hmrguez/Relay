@@ -53,7 +53,7 @@ impl Ide {
         self.picker.anchor = None;
         self.picker.branches.reset();
         if mode == Picker::Branches {
-            self.picker.branches.collapse_local();
+            self.picker.branches.collapse_default_groups();
         }
         if let Picker::WorkingFiles(base) = &mode {
             self.working_files(base.clone(), cx);

@@ -133,19 +133,28 @@ fn compact_actions_share_a_single_row_and_keep_their_commands() {
 fn search_reveals_nested_branches_and_keeps_actions_scoped() {
     let repo = git::Repo {
         branch: "main".into(),
+        recent: vec!["main".into()],
         locals: vec!["main".into(), "ui/review".into()],
+        remotes: vec!["origin/staging".into()],
         tags: vec!["v1".into()],
         ..Default::default()
     };
     let mut menu = super::BranchMenu::default();
-    menu.collapse_local();
-    let visible = |q| {
+    menu.collapse_default_groups();
+    let visible = |q, name| {
         entries(&repo, &menu.folded, q)
             .iter()
-            .any(|e| matches!(&e.kind,Kind::Ref(r) if r=="ui/review"))
+            .any(|e| matches!(&e.kind, Kind::Ref(r) if r == name))
     };
-    assert!(!visible(""));
-    assert!(visible("review"));
+    assert!(visible("", "main"));
+    for (query, name) in [
+        ("review", "ui/review"),
+        ("staging", "origin/staging"),
+        ("v1", "v1"),
+    ] {
+        assert!(!visible("", name));
+        assert!(visible(query, name));
+    }
     menu.folded.remove("Local");
     assert!(
         entries(&repo, &menu.folded, "")
