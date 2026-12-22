@@ -17,8 +17,9 @@ pub struct Diff {
     pub hunks: Vec<usize>,
     pub message: String,
 }
-// Keep three unchanged lines around each edit. The second value is
-// the number of hidden lines represented by a fold marker.
+const CONTEXT_LINES: usize = 3;
+
+// Each row records a source index and the number of lines hidden there.
 fn compact_rows(changes: impl Iterator<Item = bool>) -> Vec<(usize, usize)> {
     let mut result = vec![];
     let mut start = 0;
@@ -28,8 +29,12 @@ fn compact_rows(changes: impl Iterator<Item = bool>) -> Vec<(usize, usize)> {
         if !changed {
             continue;
         }
-        let a = if start == 0 { 0 } else { (start + 3).min(i) };
-        let b = i.saturating_sub(3);
+        let a = if start == 0 {
+            0
+        } else {
+            (start + CONTEXT_LINES).min(i)
+        };
+        let b = i.saturating_sub(CONTEXT_LINES);
         if a + 1 < b {
             result.extend((start..a).map(|p| (p, 0)));
             result.push((a, b - a));
@@ -38,10 +43,10 @@ fn compact_rows(changes: impl Iterator<Item = bool>) -> Vec<(usize, usize)> {
         result.extend((start..=i).map(|p| (p, 0)));
         start = i + 1;
     }
-    let end = if start == 0 || start + 4 >= n {
+    let end = if start == 0 || start + CONTEXT_LINES + 1 >= n {
         n
     } else {
-        start + 3
+        start + CONTEXT_LINES
     };
     result.extend((start..end).map(|p| (p, 0)));
     if end < n {
@@ -174,6 +179,15 @@ mod syntax_tests {
         assert_eq!(&folded[7..9], &[(7, 20), (27, 0)]);
         assert!(folded.contains(&(30, 0)));
         assert_eq!(folded.last(), Some(&(34, 6)));
+    }
+    #[test]
+    fn avoid_folding_a_single_line_between_edits() {
+        let between = |gap| compact_rows((0..gap + 2).map(|i| i == 0 || i == gap + 1));
+        let single = between(7);
+        assert_eq!(single, (0..9).map(|i| (i, 0)).collect::<Vec<_>>());
+
+        let separated = between(8);
+        assert_eq!(&separated[3..6], &[(3, 0), (4, 2), (6, 0)]);
     }
     #[test]
     fn both_revisions_have_token_colors() -> Result<()> {
