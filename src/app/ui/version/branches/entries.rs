@@ -139,7 +139,11 @@ fn append_tree(rows: &mut Vec<Entry>, repo: &git::Repo, folded: &HashSet<String>
                 },
                 kind: Kind::Ref(b.clone()),
                 level: level.min(6),
-                detail: repo.upstreams.get(b).cloned().unwrap_or_default(),
+                detail: if group == "Recent" {
+                    String::new()
+                } else {
+                    repo.upstreams.get(b).cloned().unwrap_or_default()
+                },
             });
         }
     }

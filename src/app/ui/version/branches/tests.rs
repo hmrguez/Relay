@@ -44,6 +44,7 @@ fn exact_remote_branch_beats_partial_local_matches_and_commands() {
 fn search_simplifies_labels_without_changing_refs_or_the_browse_tree() {
     let repo = git::Repo {
         branch: "ui/fix".into(),
+        recent: vec!["ui/fix".into()],
         locals: vec!["ui/fix".into()],
         upstreams: [("ui/fix".into(), "origin/ui/fix".into())].into(),
         remotes: ["origin/ui/fix", "origin/ui/fix-all", "fork/ui/fix-more"]
@@ -67,10 +68,9 @@ fn search_simplifies_labels_without_changing_refs_or_the_browse_tree() {
     assert!(rows.iter().all(|e| e.detail.is_empty()));
     assert!(matches!(&rows[1].kind, Kind::Ref(b) if b == "origin/ui/fix-all"));
     let tree = entries(&repo, &Default::default(), "");
-    assert!(
-        tree.iter()
-            .any(|e| e.label == "fix" && e.detail == "origin/ui/fix")
-    );
+    let row = |label: &str| tree.iter().find(|e| e.label == label).unwrap();
+    assert!(row("ui/fix").detail.is_empty());
+    assert_eq!(row("fix").detail, "origin/ui/fix");
     assert!(
         tree.iter()
             .any(|e| matches!(&e.kind, Kind::Ref(b) if b == "origin/ui/fix"))
