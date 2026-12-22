@@ -3,7 +3,7 @@ use gpui::{AppContext, px, size};
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use std::io::Write;
 
-fn open_session(
+pub(super) fn open_session(
     cx: &mut TestAppContext,
 ) -> (tempfile::TempDir, Entity<Ide>, &mut VisualTestContext) {
     cx.update(|cx| {

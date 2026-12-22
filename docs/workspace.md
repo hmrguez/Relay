@@ -55,12 +55,14 @@ RELAY_CODEX="$(command -v codex)" dist/Relay.app/Contents/MacOS/Relay "/path/to/
 ```
 
 1. Open a file with **⌘P**. Press **⌥⇧Return** and choose an agent if prompted. The terminal starts in the project folder.
-2. Press **⌘5** to see the file and session together. Use the paperclip in the session header to insert the file path. In the source editor, Relay also includes the line number. Check the prompt before pressing Return.
+2. Press **⌘5** to see the file and session together. Use the paperclip in the session header to attach the current file. In the source editor, Relay also includes the line number. Check the prompt before pressing Return.
 3. Use **⌘1** to switch sessions, **⌘7** for a local shell, or **⌘4** to [review the working tree](git.md).
 
 ### Read replies as Markdown
 
 With **Settings → Sessions → Markdown in agent terminals** enabled, Claude Code opens with a multiline composer. Press **Return** to send and **Shift-Return** to add a line. Each open Claude session keeps its own draft in memory.
+
+Click **+** to choose files, drag files onto the composer, or paste a screenshot or files copied in Finder with **⌘V**. Click a file chip to remove it. Relay sends local `@` file references with your prompt. Pasted images use temporary files that Relay keeps available until you leave the project or quit. Claude may ask to read files outside the project.
 
 The strip above the prompt shows live activity. Click it for the running terminal, including tool output. **Stop** or **Escape** interrupts the current turn. When **Review request** appears, click it to inspect and answer Claude’s own permission prompt or question. If the strip says **Check terminal**, open it to handle startup, sign-in or a pending terminal draft. Relay only sends to a recognized empty Claude prompt.
 
@@ -68,7 +70,7 @@ Choose **Model** or **Usage** while idle to open Claude’s interactive menu ove
 
 Click the terminal icon in the header for the full CLI or the book to return to Markdown. Codex keeps its terminal below the conversation and expands it for requests, errors, short panes or missing replies. Use the copy icon beside a message to copy its original Markdown.
 
-The conversation reads the local session log, so live output can appear in the terminal first. It shows up to 200 recent messages, starting with the last 8 MiB of the log. Images and HTML appear as text. Use the full terminal for older history, attachments, or CLI features the conversation omits.
+The conversation reads the local session log, so live output can appear in the terminal first. It shows up to 200 recent messages, starting with the last 8 MiB of the log. Images and HTML appear as text. Use the full terminal for older history or CLI features the conversation omits.
 
 Sessions keep running as you navigate. They share the same files, branch, and Git index. To work on independent changes, use separate checkouts or worktrees. Switching projects or quitting Relay ends the running terminals.
 

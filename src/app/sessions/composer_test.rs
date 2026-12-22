@@ -1,0 +1,107 @@
+use super::{Page, transcript_test::open_session};
+use gpui::{ClipboardItem, Image, ImageFormat, Modifiers, TestAppContext, VisualTestContext, px};
+use std::fs;
+
+fn click(cx: &mut VisualTestContext, id: &'static str) {
+    let point = cx.debug_bounds(id).expect(id).center();
+    cx.simulate_mouse_move(point, None, Modifiers::default());
+    cx.simulate_click(point, Modifiers::default());
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn files_survive_controls_and_send_once_in_a_narrow_split(cx: &mut TestAppContext) {
+    let (root, ide, cx) = open_session(cx);
+    let path = root.path().join("Route sample.md");
+    fs::write(&path, "content").unwrap();
+    let (term, input, rx) = cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            let chat = &v.sessions.chats[0];
+            let input = chat.draft(cx).unwrap().input.clone();
+            let term = chat.terminal.clone().unwrap();
+            let rx = term.update(cx, |t, _| t.capture_input());
+            v.sessions.split = true;
+            v.settings.session_width = 250.;
+            v.page = Page::Review;
+            v.attach_files(&input, &[path.clone(), path.clone()], Some(7), w, cx);
+            (term, input, rx)
+        })
+    });
+    cx.run_until_parked();
+    let chip = cx.debug_bounds("remove-attachment-0").unwrap();
+    assert!(chip.bottom() <= cx.debug_bounds("claude-input").unwrap().top());
+    let add = cx.debug_bounds("attach-files").unwrap();
+    let send = cx.debug_bounds("send-prompt").unwrap();
+    assert!(
+        send.right() <= px(1000.) && add.left() >= px(740.),
+        "{add:?} {send:?}"
+    );
+    assert!(cx.debug_bounds("/model").unwrap().right() <= send.left());
+
+    cx.simulate_keystrokes("c h e c k enter");
+    assert!(rx.try_recv().is_err(), "no writes before Claude is ready");
+    let display = |cx: &mut VisualTestContext, text: &str| {
+        cx.update(|w, cx| {
+            ide.update(cx, |v, cx| {
+                term.read(cx).simulate_output(text.as_bytes());
+                v.refresh_claude(w, cx);
+            })
+        });
+        cx.run_until_parked();
+    };
+    let ready = "\x1b[2J\x1b[H\x1b[?25h\x1b[?2004h❯ ";
+    display(cx, ready);
+    for command in ["/model", "/usage"] {
+        click(cx, command);
+        assert_eq!(
+            rx.try_recv().unwrap(),
+            format!("\x1b[200~{command}\x1b[201~\r")
+        );
+        display(cx, "\x1b[?25l\x1b[2J\x1b[HMenu");
+        assert!(cx.update(|w, cx| term.read(cx).focus.is_focused(w)));
+        display(cx, ready);
+        assert_eq!(cx.update(|_, cx| input.read(cx).value()).as_ref(), "check");
+    }
+    cx.simulate_keystrokes("enter enter");
+    assert_eq!(
+        rx.try_recv().unwrap(),
+        "\x1b[200~check\n@\"Route sample.md\" (line 7)\x1b[201~\r"
+    );
+    assert!(rx.try_recv().is_err());
+    cx.simulate_keystrokes("escape");
+    assert_eq!(rx.try_recv().unwrap(), "\x1b");
+}
+
+#[gpui::test]
+fn clipboard_text_and_images_have_separate_lifetimes(cx: &mut TestAppContext) {
+    let (_root, ide, cx) = open_session(cx);
+    let input = cx.update(|_, cx| {
+        ide.read(cx).sessions.chats[0]
+            .draft(cx)
+            .unwrap()
+            .input
+            .clone()
+    });
+    cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("Inspect".into())));
+    cx.simulate_keystrokes("cmd-v");
+    cx.update(|_, cx| {
+        assert_eq!(input.read(cx).value().as_ref(), "Inspect");
+        cx.write_to_clipboard(ClipboardItem::new_image(&Image::from_bytes(
+            ImageFormat::Png,
+            vec![1, 2, 3],
+        )));
+    });
+    cx.simulate_keystrokes("cmd-v");
+    cx.run_until_parked();
+    let path = cx.update(|_, cx| {
+        let chat = &ide.read(cx).sessions.chats[0];
+        chat.draft(cx).unwrap().attachments.files[0].path.clone()
+    });
+    assert_eq!(fs::read(&path).unwrap(), vec![1, 2, 3]);
+    click(cx, "remove-attachment-0");
+    assert!(!path.exists());
+    assert_eq!(
+        cx.update(|_, cx| input.read(cx).value()).as_ref(),
+        "Inspect"
+    );
+}

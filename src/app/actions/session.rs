@@ -115,30 +115,31 @@ impl IdeAction for SessionAction {
             Attach => {
                 if let Page::File(p) = &ide.page
                     && let Some(id) = &ide.sessions.last_agent
-                    && let Some(t) = ide.terminal(id)
+                    && let Some(t) = ide.terminal(id).cloned()
                 {
                     let line = ide
                         .editor
                         .raw_buffer(p)
-                        .map(|b| format!(":{}", b.input.read(cx).cursor_position().line + 1))
-                        .unwrap_or_default();
-                    let path = format!(
-                        "@{}{line} ",
-                        p.strip_prefix(&ide.root).unwrap_or(p).display()
-                    );
-                    if let Some(draft) = ide
+                        .map(|b| b.input.read(cx).cursor_position().line + 1);
+                    let input = ide
                         .sessions
                         .chats
                         .iter()
                         .find(|c| &c.info.id == id)
                         .and_then(|c| c.draft(cx))
-                    {
-                        draft.input.update(cx, |f, cx| f.replace(path, w, cx));
+                        .map(|d| d.input.clone());
+                    ide.sessions.split = true;
+                    if let Some(input) = input {
+                        let file = p.clone();
+                        ide.attach_files(&input, std::slice::from_ref(&file), line, w, cx);
                     } else {
-                        t.read(cx).paste(path);
+                        let line = line.map(|n| format!(":{n}")).unwrap_or_default();
+                        t.read(cx).paste(format!(
+                            "@{}{line} ",
+                            p.strip_prefix(&ide.root).unwrap_or(p).display()
+                        ));
+                        w.focus(&t.read(cx).focus);
                     }
-                    w.focus(&ide.session_focus(id, cx).unwrap());
-                    ide.sessions.split = true
                 } else {
                     ide.status = "Open a file and an agent session first".into()
                 }

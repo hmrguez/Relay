@@ -110,3 +110,14 @@ fn click_terminal_link(cx: &mut TestAppContext) {
     cx.simulate_click(at, m);
     assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
 }
+
+impl Terminal {
+    pub(crate) fn capture_input(&mut self) -> std::sync::mpsc::Receiver<String> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.process.input = tx;
+        rx
+    }
+    pub(crate) fn simulate_output(&self, bytes: &[u8]) {
+        self.process.parser.lock().unwrap().process(bytes);
+    }
+}

@@ -1,3 +1,4 @@
+mod attachments;
 mod composer;
 mod indicator;
 mod transcript;

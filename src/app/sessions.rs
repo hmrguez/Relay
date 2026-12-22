@@ -1,4 +1,5 @@
 mod activity;
+mod attachments;
 mod composer;
 mod controls;
 pub(super) use composer::Composer;
@@ -243,3 +244,6 @@ mod tests;
 
 #[cfg(test)]
 mod transcript_test;
+
+#[cfg(test)]
+mod composer_test;

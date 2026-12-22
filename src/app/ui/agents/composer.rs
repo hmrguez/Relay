@@ -8,7 +8,10 @@ impl Ide {
         let busy = chat.busy();
         let blocked = chat.activity == Activity::Blocked;
         let compact = height < 220.;
-        let can_send = !blocked && !draft.input.read(cx).value().trim().is_empty();
+        let can_send = !blocked
+            && draft.attachments.preparing == 0
+            && (!draft.attachments.files.is_empty()
+                || !draft.input.read(cx).value().trim().is_empty());
         let action = if busy && !blocked {
             "Stop response"
         } else {
@@ -93,6 +96,7 @@ impl Ide {
         let controls = row()
             .gap(px(5.))
             .flex_none()
+            .child(self.add_files(draft, cx))
             .child(fitted(
                 draft.screen.mode.unwrap_or("Claude Code").into(),
                 false,
@@ -126,7 +130,17 @@ impl Ide {
                     })
             }))
             .child(send);
+        let paste = draft.input.clone();
         let field = div()
+            .capture_action(
+                cx.listener(move |v, _: &gpui_component::input::Paste, w, cx| {
+                    if v.paste_attachment(paste.clone(), w, cx) {
+                        cx.stop_propagation();
+                    } else {
+                        cx.propagate();
+                    }
+                }),
+            )
             .min_h_0()
             .overflow_hidden()
             .px(px(4.))
@@ -140,13 +154,20 @@ impl Ide {
                     .text_size(px(14.))
                     .line_height(px(20.)),
             );
+        let input = draft.input.clone();
         let body = col()
+            .id("claude-drop")
+            .drag_over::<ExternalPaths>(|s, _, _, _| s.border_color(tone(LINK)).bg(tone(SELECTION)))
+            .on_drop(cx.listener(move |v, paths: &ExternalPaths, w, cx| {
+                v.attach_files(&input, paths.paths(), None, w, cx)
+            }))
             .rounded(px(18.))
             .border_1()
             .border_color(tone(EDGE))
             .bg(tone(MENU))
             .gap(px(6.))
             .p(px(9.))
+            .children(self.attachment_row(draft, cx))
             .child(field)
             .child(controls);
         col()

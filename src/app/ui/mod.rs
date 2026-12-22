@@ -130,7 +130,16 @@ impl Render for Ide {
                             .id("status")
                             .absolute()
                             .right(px(19.))
-                            .bottom(px(19.))
+                            .when_else(
+                                self.visible_chat().is_some_and(|id| {
+                                    self.sessions
+                                        .chats
+                                        .iter()
+                                        .any(|c| c.info.id == id && c.draft(cx).is_some())
+                                }),
+                                |d| d.top(px(100.)),
+                                |d| d.bottom(px(19.)),
+                            )
                             .max_w(relative(0.65))
                             .px(px(12.))
                             .py(px(8.))

@@ -2,6 +2,7 @@ use super::*;
 use terminal::{Activity, ClaudeScreen};
 
 pub(in crate::app) struct Composer {
+    pub(in crate::app) attachments: attachments::Attachments,
     pub(in crate::app) input: Field,
     pub(in crate::app) screen: ClaudeScreen,
     pub(in crate::app) started: Option<Instant>,
@@ -23,6 +24,7 @@ impl Composer {
             .detach();
         Self {
             input,
+            attachments: Default::default(),
             screen: Default::default(),
             started: None,
             panel: None,
@@ -168,22 +170,31 @@ impl Ide {
         if draft.panel.is_some() {
             return;
         }
-        let prompt = draft.input.read(cx).value();
-        if prompt.trim().is_empty() {
+        let text = draft.input.read(cx).value();
+        let panel = ClaudePanel::from_prompt(&text);
+        if text.trim().is_empty()
+            && draft.attachments.files.is_empty()
+            && draft.attachments.preparing == 0
+        {
             return;
         }
-        let term = chat.terminal.as_ref().unwrap().read(cx);
-        if let Err(e) = term.submit_claude(&prompt) {
+        let term = chat.terminal.as_ref().unwrap();
+        let prompt = match panel {
+            Some(_) => Ok(text.trim().to_owned()),
+            None => draft.attachments.prompt(&self.root, &text),
+        };
+        if let Err(e) = prompt.and_then(|prompt| term.read(cx).submit_claude(&prompt)) {
             self.status = e.to_string();
             cx.notify();
             return;
         }
         self.status.clear();
         draft.input.update(cx, |f, cx| f.set_value("", w, cx));
-        if let Some(panel) = ClaudePanel::from_prompt(&prompt) {
+        if let Some(panel) = panel {
             draft.open(Some(panel));
-            w.focus(&chat.terminal.as_ref().unwrap().read(cx).focus);
+            w.focus(&term.read(cx).focus);
         } else {
+            draft.attachments.submitted();
             draft.started = Some(Instant::now());
             draft.waiting = true;
             w.focus(&draft.input.focus_handle(cx));
