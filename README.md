@@ -37,7 +37,7 @@ The first build installs the pinned TypeScript tools, compiles the Rust app, and
 1. Press **⌘O** to open a local Git repository. Press **⌘P** to find a file.
 2. Press **⌥⇧Return** to choose an [installed agent](docs/workspace.md#connect-an-agent). Press **⌘5** to split the editor and session. The **+** button inserts the current path and line into your prompt.
 3. Ask the agent for a small change, or edit the file yourself. Relay autosaves after about a second of inactivity.
-4. Press **⌘4** to review the working tree against `HEAD`. Check the files you want to commit, enter a message, and press **⌘Return** in the message field.
+4. Press **⌘4** to [review the working tree](docs/git.md#read-the-diff) against `HEAD`. Check the files you want to commit, enter a message, and press **⌘Return** in the message field.
 
 > [!IMPORTANT]
 > All sessions in a project share one checkout. The diff includes your edits, changes from every agent, and untracked files.
@@ -55,7 +55,7 @@ The screenshots use Waypoint, a sample transit project with fictional sessions a
 
 - [Workspace and sessions](docs/workspace.md) covers CLI setup, history, file previews, language servers, and autosave.
 - [Keyboard shortcuts and settings](docs/shortcuts.md) covers navigation, pane layout, themes, and custom bindings.
-- [Git review](docs/git.md) explains file selection, staging, rollback, and branch operations.
+- [Git review](docs/git.md) covers [choosing files for a commit](docs/git.md#choose-what-goes-into-a-commit), staging, rollback, and branch operations.
 - [Data tools](docs/data.md) covers connections, credentials, query limits, and writes.
 
 ## Development
