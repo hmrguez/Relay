@@ -89,6 +89,16 @@ fn settings_search_reveals_rows_reset_and_cancel_are_local(cx: &mut TestAppConte
     cx.simulate_resize(size(px(800.), px(540.)));
     cx.run_until_parked();
     click(cx, "switch-Terminal on startup");
+    cx.update(|w, cx| {
+        let o = &ide.read(cx).options;
+        assert!(o.draft.open_shell);
+        assert!(
+            o.focus.is_focused(w),
+            "clicking a switch took keyboard focus"
+        );
+    });
+    cx.simulate_keystrokes("shift-tab");
+    cx.update(|w, cx| assert!(ide.read(cx).options.close_focus.is_focused(w)));
     click(cx, "nav-Editor");
     click(cx, "plus-Font size");
     cx.update(|_, cx| {

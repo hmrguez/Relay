@@ -152,7 +152,7 @@ impl Ide {
                     )
                 })
                 .child(
-                    keyboard_control(row().id("save-and-run"))
+                    button_control(row().id("save-and-run"))
                         .cursor_pointer()
                         .rounded(px(7.))
                         .on_click(cx.listener(move |v, _, w, cx| {

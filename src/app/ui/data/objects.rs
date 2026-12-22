@@ -56,7 +56,7 @@ impl Ide {
                     .child(div().truncate().flex_1().child(name))
                     .child(dim(size.clone()).text_size(px(12.)))
                     .child(
-                        keyboard_control(row().id(("copy-uri", i)))
+                        button_control(row().id(("copy-uri", i)))
                             .size(px(26.))
                             .justify_center()
                             .rounded(px(7.))

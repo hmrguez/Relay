@@ -88,7 +88,7 @@ impl Dialog {
                     .child("Cancel"),
             )
             .child(
-                keyboard_control(row().id("accept-dialog"))
+                button_control(row().id("accept-dialog"))
                     .cursor_pointer()
                     .rounded(px(7.))
                     .active(|d| d.opacity(0.7))

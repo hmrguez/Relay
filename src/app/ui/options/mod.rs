@@ -34,7 +34,7 @@ fn plain_control(
     cx: &Cx,
     action: impl Fn(&mut Ide, &mut Window, &mut Cx) + 'static,
 ) -> Stateful<Div> {
-    keyboard_control(row().id(id))
+    button_control(row().id(id))
         .cursor_pointer()
         .rounded(px(7.))
         .on_click(cx.listener(move |v, _, w, cx| {

@@ -100,8 +100,12 @@ pub(super) fn keyboard_control(d: Stateful<Div>) -> Stateful<Div> {
     d.tab_index(0)
         .focus(|d| d.visible().border_1().border_color(tone(LINK)))
 }
+pub(super) fn button_control(d: Stateful<Div>) -> Stateful<Div> {
+    // Keep GPUI's mouse-down focus transfer from stealing keyboard focus on click.
+    keyboard_control(d).on_any_mouse_down(|_, w, _| w.prevent_default())
+}
 pub(super) fn click(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
-    keyboard_control(list_item(id, action, cx))
+    button_control(list_item(id, action, cx))
 }
 // Arrow-key lists have a single focus stop, independent of their length.
 pub(super) fn list_item(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
@@ -129,7 +133,7 @@ pub(super) fn primary_button(
     action: A,
     cx: &Cx,
 ) -> Stateful<Div> {
-    primary(keyboard_control(action_item(id, action, cx))).child(label)
+    primary(button_control(action_item(id, action, cx))).child(label)
 }
 fn action_item(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
     row()

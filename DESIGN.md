@@ -137,7 +137,7 @@ Clip panel contents to 12-point corners. Use smaller curves for controls (7 poin
 
 ## Components
 
-- **Toolbar and buttons.** Number the central tools from left to right with ⌘1 through ⌘8. Show the action and available shortcut on hover. Outline focused controls with the link color. Use raised, bordered buttons for routine commands and an accent fill for Save changes.
+- **Toolbar and buttons.** Number the central tools from left to right with ⌘1 through ⌘8. Show the action and available shortcut on hover. Use hover and pressed styles for pointer feedback. Reserve the link-colored button outline for keyboard focus. Use raised, bordered buttons for routine commands and an accent fill for Save changes.
 - **Navigation.** Indent the project tree 15 points per level. Fit custom file glyphs in 16-point slots and use the same colors in search, Git and object lists. Use the hover fill for the open file and the selected fill for the keyboard cursor.
 - **Search.** Give Git filters an outlined field. In a picker, integrate the field into the top row. Anchor compact menus to the triggering control. Keep the Git ref tree visible beside the selected branch’s action menu.
 - **Settings.** Pair a searchable side index with grouped rows and right-aligned values. Keep padding inside each General row so the hover fill reaches both edges. Preview color changes before saving.
