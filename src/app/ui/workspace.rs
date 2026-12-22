@@ -89,7 +89,12 @@ impl Ide {
                 .child(icon("chevron-right").size(px(12.)))
                 .child(heading("Workspace"))
                 .child(spacer())
-                .child(tool("history", "Recent Files", A::Pick(Picker::Recent), cx)),
+                .child(tool(
+                    "history",
+                    "Recent Files and Sessions",
+                    A::Pick(Picker::Recent),
+                    cx,
+                )),
         }
     }
     pub(in crate::app::ui) fn home(&self, width: f32, w: &Window, cx: &Cx) -> Div {

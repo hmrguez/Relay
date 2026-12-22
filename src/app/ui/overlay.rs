@@ -5,7 +5,7 @@ impl Ide {
             Picker::Runs => return self.run_picker(w, cx),
             Picker::Files => "Go to File",
             Picker::FileActions => "Editor Actions",
-            Picker::Recent => "Recent Files",
+            Picker::Recent => "Recent Files and Sessions",
             Picker::Line => "Go to Line or Column",
             Picker::NewFile => "New File · path from project root",
             Picker::Text => "Find in Files",

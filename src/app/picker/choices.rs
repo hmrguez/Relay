@@ -151,7 +151,7 @@ impl Ide {
                 }
                 rows
             }
-            Picker::Recent => self.settings.recent.iter().map(file).collect(),
+            Picker::Recent => self.recent_choices(prefs, file),
             Picker::Agents => [(Agent::Codex, "Codex"), (Agent::Claude, "Claude Code")]
                 .into_iter()
                 .filter(|(agent, _)| prefs.agent_enabled(*agent))
@@ -162,17 +162,7 @@ impl Ide {
             Picker::Sessions => self
                 .sessions
                 .history(prefs)
-                .map(|(_, c)| {
-                    (
-                        self.title(&c.info.id),
-                        if prefs.only_agent.is_none() {
-                            c.info.agent.label().into()
-                        } else {
-                            String::new()
-                        },
-                        Sessions(SessionAction::Open(c.info.id.clone())),
-                    )
-                })
+                .map(|(_, c)| self.session_choice(&c.info, prefs.only_agent.is_none()))
                 .collect(),
             Picker::Session(id) => {
                 let mut rows = vec![

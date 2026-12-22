@@ -1,6 +1,7 @@
 use super::*;
 mod choices;
 mod data;
+mod recent;
 mod state;
 pub(super) use state::PickerState;
 mod git_choices;

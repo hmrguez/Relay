@@ -89,7 +89,7 @@ shortcuts! {
     "Editor and navigation" => [
         Open "open" => "Go to file", A::Pick(Picker::Files), "cmd-shift-o";
         OpenAlt "open_alt" => "Go to file (alternate)", A::Pick(Picker::Files), "cmd-p";
-        Recent "recent" => "Recent files", A::Pick(Picker::Recent), "cmd-e";
+        Recent "recent" => "Recent files and sessions", A::Pick(Picker::Recent), "cmd-e";
         ToggleWrap "toggle_wrap" => "Toggle text wrapping", A::ToggleWrap, "";
         TogglePreview "toggle_preview" => "Toggle file preview", A::Editor(EditorAction::TogglePreview), "";
         Find "find" => "Find in editor", A::Editor(EditorAction::Find), "cmd-f";

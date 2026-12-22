@@ -157,17 +157,15 @@ impl Ide {
         })
     }
     pub(super) fn title(&self, id: &str) -> String {
+        let info = self.sessions.chats.iter().find(|c| c.info.id == id);
+        self.session_title(id, info.map(|c| &c.info.title))
+    }
+    pub(super) fn session_title(&self, id: &str, fallback: Option<&String>) -> String {
         self.settings
             .names
             .get(id)
+            .or(fallback)
             .cloned()
-            .or_else(|| {
-                self.sessions
-                    .chats
-                    .iter()
-                    .find(|c| c.info.id == id)
-                    .map(|c| c.info.title.clone())
-            })
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "New Session".into())
     }

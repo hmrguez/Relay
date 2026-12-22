@@ -32,7 +32,7 @@ To run a specific configuration or package script, press **⌥⌘R** and click t
 | Shortcut | Action |
 | --- | --- |
 | Double Shift, ⇧⌘O or ⌘P | Search files by path |
-| ⌘E | Open recent files |
+| ⌘E | Open recent files and sessions |
 | ⌘F / ⇧⌘F | Find in the editor or across files |
 | ⌘I | Show documentation at the caret or pin an open tooltip |
 | ⌘B or ⌘-click | Go to definition |
