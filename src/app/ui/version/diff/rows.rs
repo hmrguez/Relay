@@ -1,4 +1,6 @@
 use super::*;
+use gpui_component::scroll::{Scrollbar, ScrollbarShow};
+use vcs::horizontal::{BAR_HEIGHT, FONT_SIZE, INSET, LINE_NUMBER, MARKER};
 impl Ide {
     pub(super) fn diff_rows(&self, cx: &Cx) -> Div {
         let g = &self.vcs;
@@ -6,7 +8,8 @@ impl Ide {
         let unified = g.unified;
         let expanded = g.expanded;
         let wrap = g.wrapped.is_some();
-        let x = g.x;
+        let x = g.horizontal.offset();
+        let text_width = g.horizontal.longest.ceil();
         let weak = cx.weak_entity();
         let render = move |index: usize| {
             let (index, hidden) = if expanded {
@@ -72,25 +75,25 @@ impl Ide {
                     line = line
                         .child(
                             dim(line_data.number.to_string())
-                                .w(px(43.))
+                                .w(LINE_NUMBER)
                                 .pr(px(6.))
                                 .text_right()
                                 .flex_none(),
                         )
                         .when(unified, |d| {
-                            d.child(if !l.changed {
+                            d.child(div().w(MARKER).flex_none().child(if !l.changed {
                                 " "
                             } else if left {
                                 "−"
                             } else {
                                 "+"
-                            })
+                            }))
                         })
                         .child(if wrap {
                             div()
                                 .min_w_0()
                                 .flex_1()
-                                .px(px(5.))
+                                .px(INSET)
                                 .whitespace_normal()
                                 .child(text)
                         } else {
@@ -103,8 +106,9 @@ impl Ide {
                                 .child(
                                     div()
                                         .absolute()
-                                        .left(px(5. - x))
-                                        .w(px((line_data.text.len() as f32 * 14.).max(50.)))
+                                        .left(INSET + x)
+                                        .debug_selector(move || format!("diff-text-{index}-{left}"))
+                                        .w(text_width)
                                         .child(text),
                                 )
                         });
@@ -138,16 +142,32 @@ impl Ide {
         };
         col()
             .flex_1()
+            .text_size(FONT_SIZE)
             .font_family(Theme::global(cx).mono_font_family.clone())
             .text_color(tone(CODE))
             .on_scroll_wheel(cx.listener(|v, e: &ScrollWheelEvent, _, cx| {
-                let dx = f32::from(e.delta.pixel_delta(px(22.)).x);
-                if dx != 0. && v.vcs.horizontal_limit > 0. {
-                    v.vcs.pan_horizontal(-dx);
+                let dx = e.delta.pixel_delta(px(22.)).x;
+                if dx != px(0.) && v.vcs.horizontal.overflowing() {
+                    v.vcs.horizontal.pan(dx);
                     cx.notify()
                 }
             }))
             .child(list)
+            .when(g.horizontal.overflowing(), |d| {
+                d.child(
+                    div()
+                        .relative()
+                        .w_full()
+                        .h(px(BAR_HEIGHT))
+                        .flex_none()
+                        .debug_selector(|| "diff-horizontal-scrollbar".into())
+                        .child(
+                            Scrollbar::horizontal(&g.horizontal.handle)
+                                .scroll_size(size(g.horizontal.content_width, px(BAR_HEIGHT)))
+                                .scrollbar_show(ScrollbarShow::Always),
+                        ),
+                )
+            })
     }
 }
 fn fold_seam() -> impl IntoElement {

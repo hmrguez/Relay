@@ -13,9 +13,25 @@ pub struct Diff {
     pub unified_hunks: Vec<usize>,
     pub compact: Vec<(usize, usize)>,
     pub compact_unified: Vec<(usize, usize)>,
-    pub max_width: usize,
     pub hunks: Vec<usize>,
     pub message: String,
+}
+impl Diff {
+    // Split and unified modes show the same text, in a different order.
+    pub fn visible_lines(&self, expanded: bool) -> impl Iterator<Item = &str> {
+        let count = if expanded {
+            self.rows.len()
+        } else {
+            self.compact.len()
+        };
+        (0..count)
+            .filter_map(move |i| {
+                let (index, hidden) = if expanded { (i, 0) } else { self.compact[i] };
+                (hidden == 0).then(|| &self.rows[index])
+            })
+            .flat_map(|row| row.a.iter().chain(row.b.iter().filter(|_| row.changed)))
+            .map(|line| line.text.as_str())
+    }
 }
 // Keep three unchanged lines around each edit. The second value is
 // the number of hidden lines represented by a fold marker.
@@ -120,13 +136,6 @@ pub fn diff(
     );
     let mut old = highlighted(&before, path, theme);
     let mut new = highlighted(&after, path, theme);
-    d.max_width = old
-        .iter()
-        .chain(&new)
-        .flatten()
-        .map(|v| v.text.len())
-        .max()
-        .unwrap_or(0);
     let delta = similar::TextDiff::configure()
         .timeout(Duration::from_millis(300))
         .diff_lines(&before, &after);

@@ -91,7 +91,7 @@ impl Ide {
                             d.child(header(&diff.left)).child(header(&diff.right))
                         }
                     })
-                    .when(g.horizontal_limit > 0., |d| {
+                    .when(g.horizontal.overflowing(), |d| {
                         d.child(
                             row()
                                 .id("pan-hint")

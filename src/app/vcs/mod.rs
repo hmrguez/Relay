@@ -60,9 +60,8 @@ pub struct Vcs {
     reveal_hunk: bool,
     pub unified: bool,
     manual_layout: bool,
-    pub horizontal_limit: f32,
+    pub horizontal: horizontal::Horizontal,
     pub expanded: bool,
-    pub x: f32,
     pub menu: Option<Point<Pixels>>,
     pub menu_index: usize,
     pub range: (usize, usize),
@@ -123,9 +122,8 @@ impl Vcs {
             reveal_hunk: false,
             unified: false,
             manual_layout: false,
-            horizontal_limit: 0.,
+            horizontal: Default::default(),
             expanded: cx.global::<Preferences>().behavior.expand_diff,
-            x: 0.,
             menu: None,
             menu_index: 0,
             range: (1, 1),
@@ -163,5 +161,6 @@ impl Vcs {
 }
 mod actions;
 mod changes;
+pub(super) mod horizontal;
 mod operations;
 mod review;

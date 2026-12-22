@@ -165,8 +165,7 @@ impl Ide {
         cx: &Cx,
     ) -> Div {
         if self.page == Page::Review {
-            self.vcs
-                .fit_review(top, width, cx.global::<Preferences>().behavior);
+            self.vcs.fit_review(top, width, w, cx);
         }
         match &self.page {
             Page::Empty if !self.ready => panel()

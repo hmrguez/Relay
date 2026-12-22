@@ -121,7 +121,7 @@ impl Ide {
                 if !preserve {
                     v.vcs.scroll = Default::default();
                     v.vcs.hunk = 0;
-                    v.vcs.x = 0.;
+                    v.vcs.horizontal.reset();
                 }
                 v.vcs.diff = Arc::new(d);
                 if !preserve {

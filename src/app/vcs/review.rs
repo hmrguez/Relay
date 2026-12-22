@@ -28,9 +28,6 @@ impl Vcs {
             }
         })
     }
-    pub fn pan_horizontal(&mut self, dx: f32) {
-        self.x = (self.x + dx).clamp(0., self.horizontal_limit);
-    }
     pub fn pan_review(&mut self, key: &str) {
         if let Some(list) = &self.wrapped {
             let page = (list.viewport_bounds().size.height - px(22.)).max(px(22.));
@@ -58,8 +55,8 @@ impl Vcs {
             "pagedown" => offset.y -= page,
             "home" => offset.y = px(0.),
             "end" => offset.y = -handle.max_offset().height,
-            "left" => return self.pan_horizontal(-32.),
-            "right" => return self.pan_horizontal(32.),
+            "left" => return self.horizontal.pan(px(32.)),
+            "right" => return self.horizontal.pan(px(-32.)),
             _ => return,
         }
         handle.set_offset(offset);
@@ -69,20 +66,25 @@ impl Vcs {
         self.reveal_hunk = true;
     }
 
-    pub fn fit_review(&mut self, height: f32, width: f32, prefs: preferences::Behavior) {
+    pub fn fit_review(&mut self, height: f32, width: f32, w: &Window, cx: &App) {
+        let prefs = cx.global::<Preferences>().behavior;
         let compact = width < prefs.unified_width.into();
         if !self.manual_layout && compact != self.unified {
             self.unified = compact;
-            self.x = 0.;
+            self.horizontal.reset();
             self.scroll_hunk();
         }
+        self.fit_horizontal(width, w, cx);
         let jump = std::mem::take(&mut self.reveal_hunk);
-        let viewport = height - 42. - 33. - 2.;
+        let bar = if self.horizontal.overflowing() {
+            horizontal::BAR_HEIGHT
+        } else {
+            0.
+        };
+        let viewport = height - 42. - 33. - 2. - bar;
         let handle = self.scroll.0.borrow().base_handle.clone();
         let hunk = self.hunk_index();
         if prefs.wrap_diff {
-            self.horizontal_limit = 0.;
-            self.x = 0.;
             let count = self.row_count();
             let list = self.wrapped.get_or_insert_with(|| {
                 let list = ListState::new(count, ListAlignment::Top, px(2000.));
@@ -116,13 +118,6 @@ impl Vcs {
             self.scroll
                 .scroll_to_item_strict(list.logical_scroll_top().item_ix, ScrollStrategy::Top);
         }
-        let usable = if self.unified {
-            width - 60.
-        } else {
-            width / 2. - 50.
-        };
-        self.horizontal_limit = (self.diff.max_width as f32 * 8. - usable).max(0.);
-        self.x = self.x.min(self.horizontal_limit);
         let Some(index) = hunk else { return };
         // Keep a visible change in sight when a bottom panel opens.
         let bottom = (index + 1) as f32 * 22. + f32::from(handle.offset().y);

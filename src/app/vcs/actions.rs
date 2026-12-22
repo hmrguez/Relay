@@ -77,7 +77,7 @@ impl IdeAction for GitAction {
             ToggleDiff(on) => {
                 g.manual_layout = true;
                 g.unified = on;
-                g.x = 0.;
+                g.horizontal.reset();
                 g.scroll_hunk()
             }
             CommitFile => {
