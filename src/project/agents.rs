@@ -179,16 +179,18 @@ pub fn sessions(root: &Path, only: Option<Agent>) -> Vec<Session> {
     list.sort_by_key(|s| std::cmp::Reverse(s.time));
     list
 }
-fn claude(root: &Path) -> impl Iterator<Item = Session> {
-    let dir = std::env::var_os("CLAUDE_CONFIG_DIR")
+pub fn claude_dir(root: &Path) -> PathBuf {
+    std::env::var_os("CLAUDE_CONFIG_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| home().join(".claude"))
         .join("projects")
         .join(
             root.to_string_lossy()
                 .replace(|c: char| !c.is_ascii_alphanumeric(), "-"),
-        );
-    fs::read_dir(dir)
+        )
+}
+fn claude(root: &Path) -> impl Iterator<Item = Session> {
+    fs::read_dir(claude_dir(root))
         .into_iter()
         .flatten()
         .flatten()

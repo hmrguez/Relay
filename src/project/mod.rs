@@ -5,7 +5,7 @@ mod runs;
 mod settings;
 mod tree;
 
-pub use agents::{Agent, LogCursor, MAX_MESSAGES, Message, Session, sessions};
+pub use agents::{Agent, LogCursor, MAX_MESSAGES, Message, Session, claude_dir, sessions};
 pub use files::{SearchOptions, read, save, search};
 pub use preview::PreviewKind;
 pub use runs::{RunConfig, scripts};

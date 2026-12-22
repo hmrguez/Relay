@@ -31,8 +31,7 @@ impl Ide {
                 .sessions
                 .last_agent
                 .as_deref()
-                .and_then(|id| self.terminal(id))
-                .map(|t| t.read(cx).focus.clone()),
+                .and_then(|id| self.session_focus(id, cx)),
             _ => None,
         };
         w.focus(&handle.unwrap_or_else(|| self.page_handle(cx)));

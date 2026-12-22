@@ -64,13 +64,12 @@ impl Ide {
         let page = self.page_handle(cx);
         panes.push((self.workspace_focus.clone(), Some(page)));
         if self.split_visible()
-            && let Some(t) = self
+            && let Some(f) = self
                 .sessions
                 .last_agent
                 .as_deref()
-                .and_then(|id| self.terminal(id))
+                .and_then(|id| self.session_focus(id, cx))
         {
-            let f = t.read(cx).focus.clone();
             panes.push((self.split_focus.clone(), Some(f)));
         }
         if self.console.visible {

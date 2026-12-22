@@ -90,8 +90,7 @@ impl Ide {
             Page::DataSource => self.workspace_focus.clone(),
             Page::Review => self.workspace_focus.clone(),
             Page::Agent(id) => self
-                .terminal(id)
-                .map(|t| t.read(cx).focus.clone())
+                .session_focus(id, cx)
                 .unwrap_or(self.workspace_focus.clone()),
             Page::Empty => self.workspace_focus.clone(),
         }

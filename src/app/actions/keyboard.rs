@@ -19,7 +19,7 @@ impl Ide {
         }
         let k = key.key.as_str();
         let m = key.modifiers;
-        if self.branch_key(key, w, cx) {
+        if self.composer_key(key, w, cx) || self.branch_key(key, w, cx) {
             cx.notify();
         } else if let Some(form) = &self.data.form {
             match k {

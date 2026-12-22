@@ -48,10 +48,6 @@ fn open_session(
     (root, ide, cx)
 }
 
-fn height(cx: &mut VisualTestContext) -> gpui::Pixels {
-    cx.debug_bounds("agent-terminal").unwrap().size.height
-}
-
 #[gpui::test]
 fn markdown_and_terminal_share_the_same_session(cx: &mut TestAppContext) {
     let (_root, ide, cx) = open_session(cx);
@@ -72,7 +68,17 @@ fn markdown_and_terminal_share_the_same_session(cx: &mut TestAppContext) {
             .as_deref(),
         Some("## Summary\n\n**Done** with `cargo`.\n\n- [x] Tested")
     );
-    let dock = height(cx);
+    let at = cx.debug_bounds("claude-input").unwrap().center();
+    cx.simulate_click(at, Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.update(|w, cx| {
+        let v = ide.read(cx);
+        !v.overlay_active() && v.session_focus("session", cx).unwrap().is_focused(w)
+    }));
+    cx.simulate_keystrokes("r e v i e w");
+    cx.simulate_keystrokes("shift-enter");
+    cx.simulate_keystrokes("c h a n g e s");
+    cx.run_until_parked();
     let toggle = |cx: &mut VisualTestContext| {
         let at = cx.debug_bounds("toggle-transcript").unwrap().center();
         cx.simulate_mouse_move(at, None, Modifiers::default());
@@ -80,13 +86,13 @@ fn markdown_and_terminal_share_the_same_session(cx: &mut TestAppContext) {
         cx.run_until_parked();
     };
     toggle(cx);
-    assert!(height(cx) > dock);
+    assert!(cx.debug_bounds("agent-terminal").unwrap().size.height > px(400.));
     toggle(cx);
-    assert_eq!(height(cx), dock);
+    assert!(cx.update(|_, cx| ide.read(cx).sessions.chats[0].draft(cx).is_some()));
     cx.update(|w, cx| {
         ide.update(cx, |v, cx| {
             assert!(v.terminal("session") == Some(&term));
-            assert!(term.read(cx).focus.is_focused(w));
+            assert!(v.session_focus("session", cx).unwrap().is_focused(w));
             v.agent_event(
                 &term,
                 &terminal::AgentEvent::Status(terminal::Activity::Blocked),
@@ -96,26 +102,44 @@ fn markdown_and_terminal_share_the_same_session(cx: &mut TestAppContext) {
         });
     });
     cx.run_until_parked();
-    assert!(height(cx) > dock);
+    assert!(cx.update(|_, cx| ide.read(cx).sessions.chats[0].draft(cx).is_some()));
+    cx.simulate_keystrokes("enter");
+    cx.update(|_, cx| {
+        let v = ide.read(cx);
+        let draft = v.sessions.chats[0].draft(cx).unwrap();
+        assert_eq!(draft.input.read(cx).value().as_ref(), "review\nchanges");
+    });
+    let at = cx.debug_bounds("claude-live").unwrap().center();
+    cx.simulate_click(at, Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("return-chat").is_some());
     cx.update(|w, cx| {
         ide.update(cx, |v, cx| {
+            assert!(term.read(cx).focus.is_focused(w));
             v.agent_event(
                 &term,
                 &terminal::AgentEvent::Status(terminal::Activity::Working),
                 w,
                 cx,
             );
+            v.refresh_claude(w, cx);
         });
     });
     cx.run_until_parked();
-    assert_eq!(height(cx), dock);
+    assert!(cx.update(|w, cx| {
+        ide.read(cx)
+            .session_focus("session", cx)
+            .unwrap()
+            .is_focused(w)
+    }));
+    assert!(cx.update(|_, cx| ide.read(cx).sessions.chats[0].draft(cx).is_some()));
 }
 
 #[gpui::test]
 fn agent_markdown_setting_preserves_the_terminal_and_catches_up_on_save(cx: &mut TestAppContext) {
     let (root, ide, cx) = open_session(cx);
     let term = cx.update(|_, cx| ide.read(cx).terminal("session").unwrap().clone());
-    let dock = height(cx);
+
     let set_markdown = |cx: &mut VisualTestContext, enabled: bool| {
         cx.update(|w, cx| {
             ide.update(cx, |v, cx| {
@@ -144,7 +168,7 @@ fn agent_markdown_setting_preserves_the_terminal_and_catches_up_on_save(cx: &mut
         });
     };
     set_markdown(cx, false);
-    assert!(height(cx) > dock);
+    assert!(cx.debug_bounds("agent-terminal").unwrap().size.height > px(400.));
     let message = r#"{"type":"assistant","message":{"content":"While disabled"}}"#;
     writeln!(
         fs::OpenOptions::new()
@@ -162,6 +186,6 @@ fn agent_markdown_setting_preserves_the_terminal_and_catches_up_on_save(cx: &mut
     assert_eq!(count(cx), 2);
     set_markdown(cx, true);
     assert_eq!(count(cx), 3);
-    assert_eq!(height(cx), dock);
+    assert!(cx.update(|_, cx| ide.read(cx).sessions.chats[0].draft(cx).is_some()));
     assert!(cx.debug_bounds("toggle-transcript").is_some());
 }

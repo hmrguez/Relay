@@ -1,3 +1,4 @@
+mod composer;
 mod indicator;
 mod transcript;
 use super::*;
@@ -135,14 +136,10 @@ impl Ide {
     pub(in crate::app::ui) fn session_page(&self, id: &str, height: f32, cx: &Cx) -> Div {
         let chat = self.sessions.chats.iter().find(|c| c.info.id == id);
         let state = chat.map(|c| Indicator::for_chat(c, &self.settings, cx));
-        let dock = cx
-            .global::<Preferences>()
-            .behavior
-            .terminal_style()
-            .line_height
-            * 8.
-            + 21.;
-        let available = chat.filter(|c| c.has_transcript(cx) && height >= dock + 160.);
+        let style = cx.global::<Preferences>().behavior.terminal_style();
+        let dock = style.line_height * 8. + 21.;
+        let available = chat
+            .filter(|c| c.has_transcript(cx) && (c.composer.is_some() || height >= dock + 160.));
         let rich = available.filter(|c| !c.transcript.terminal_only);
         let top = strip()
             .id(("session-strip", self.picker.mode.is_some() as usize))
@@ -205,27 +202,35 @@ impl Ide {
         panel()
             .h_full()
             .child(top)
-            .when_some(rich, |d, c| d.child(self.conversation(c, cx)))
-            .when(rich.is_none() || term.is_some(), |panel| {
-                panel.child(
-                    div()
-                        .map(|d| {
-                            if rich.is_some() {
-                                d.flex_none()
-                                    .h(px(dock))
-                                    .border_t_1()
-                                    .border_color(tone(EDGE))
-                            } else {
-                                d.flex_1()
-                            }
-                        })
-                        .debug_selector(|| "agent-terminal".into())
-                        .min_h_0()
-                        .bg(tone(TERM_BG))
-                        .p(px(10.))
-                        .children(term.cloned()),
-                )
+            .when_some(rich, |d, c| {
+                d.child(self.conversation(c, cx))
+                    .when_some(c.draft(cx), |d, draft| {
+                        d.child(self.composer(c, draft, height, cx))
+                    })
             })
+            .when(
+                rich.is_none_or(|c| c.composer.is_none() && term.is_some()),
+                |panel| {
+                    panel.child(
+                        div()
+                            .map(|d| {
+                                if rich.is_some() {
+                                    d.flex_none()
+                                        .h(px(dock))
+                                        .border_t_1()
+                                        .border_color(tone(EDGE))
+                                } else {
+                                    d.flex_1()
+                                }
+                            })
+                            .debug_selector(|| "agent-terminal".into())
+                            .min_h_0()
+                            .bg(tone(TERM_BG))
+                            .p(px(10.))
+                            .children(term.cloned()),
+                    )
+                },
+            )
             .when(term.is_none_or(|t| t.read(cx).ended()), |d| {
                 d.child(
                     row()

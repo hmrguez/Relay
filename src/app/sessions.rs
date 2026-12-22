@@ -1,4 +1,6 @@
 mod activity;
+mod composer;
+pub(super) use composer::Composer;
 mod transcript;
 use super::*;
 #[derive(Default)]
@@ -35,6 +37,7 @@ pub(super) struct Chat {
     pub(super) info: Session,
     pub(super) terminal: Option<Entity<Terminal>>,
     pub(super) pending: bool,
+    pub(super) composer: Option<Composer>,
     pub(super) activity: terminal::Activity,
     pub(super) transcript: transcript::Transcript,
     pub(super) thread_prefix: Option<String>,
@@ -45,6 +48,7 @@ impl Chat {
             info,
             pending,
             terminal: None,
+            composer: None,
             activity: Default::default(),
             transcript: Default::default(),
             thread_prefix: None,
@@ -199,6 +203,11 @@ impl Ide {
                     cx.subscribe(&term, |_, _, _: &terminal::Exited, cx| cx.notify())
                         .detach();
                     chat.activity = Default::default();
+                    if let Some(draft) = &mut chat.composer {
+                        draft.status(chat.activity);
+                        draft.panel = None;
+                        draft.screen = Default::default();
+                    }
                     chat.thread_prefix = None;
                     chat.terminal = Some(term);
                 }
@@ -208,13 +217,16 @@ impl Ide {
                 }
             }
         }
+        if chat.info.agent == Agent::Claude && chat.composer.is_none() {
+            chat.composer = Some(Composer::new(w, cx));
+        }
         self.settings.agent = chat.info.agent;
         self.sessions.last_agent = Some(id.clone());
         if !(self.split_visible() && self.page == Page::Review) {
             self.panel = Panel::Agents;
         }
         if self.split_visible() {
-            w.focus(&self.terminal(&id).unwrap().read(cx).focus)
+            w.focus(&self.session_focus(&id, cx).unwrap())
         } else {
             self.visit(Page::Agent(id), cx);
             self.focus_page(w, cx)

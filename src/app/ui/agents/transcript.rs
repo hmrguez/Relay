@@ -4,6 +4,9 @@ use sessions::Chat;
 
 impl Ide {
     pub(super) fn conversation(&self, chat: &Chat, cx: &Cx) -> Div {
+        let Some(state) = &chat.transcript.list else {
+            return div().flex_1().min_h_0();
+        };
         let id = chat.info.id.clone();
         let render = cx.processor(move |ide, i: usize, w, cx| {
             let Some(chat) = ide.sessions.chats.iter().find(|c| c.info.id == id) else {
@@ -64,6 +67,6 @@ impl Ide {
             .flex_1()
             .min_h_0()
             .overflow_hidden()
-            .child(list(chat.transcript.list.clone().unwrap(), render).size_full())
+            .child(list(state.clone(), render).size_full())
     }
 }

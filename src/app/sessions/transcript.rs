@@ -55,11 +55,11 @@ impl Transcript {
 impl Chat {
     pub(in crate::app) fn has_transcript(&self, cx: &App) -> bool {
         cx.global::<Preferences>().behavior.agent_markdown
-            && !matches!(
-                self.activity,
-                terminal::Activity::Blocked | terminal::Activity::Error
-            )
-            && self.transcript.messages.iter().any(|m| !m.message.user)
+            && (self.composer.is_some()
+                || !matches!(
+                    self.activity,
+                    terminal::Activity::Blocked | terminal::Activity::Error
+                ) && self.transcript.messages.iter().any(|m| !m.message.user))
     }
 }
 
@@ -74,7 +74,10 @@ impl Ide {
         let Some(chat) = self.sessions.chats.iter_mut().find(|c| c.info.id == id) else {
             return;
         };
-        let Some(path) = chat.info.log.clone() else {
+        let Some(path) = chat.info.log.clone().or_else(|| {
+            (chat.pending && chat.info.agent == Agent::Claude)
+                .then(|| project::claude_dir(&self.root).join(format!("{id}.jsonl")))
+        }) else {
             return;
         };
         let agent = chat.info.agent;

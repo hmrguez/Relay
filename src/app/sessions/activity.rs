@@ -20,7 +20,7 @@ fn play_completion_sound() {
 
 impl Ide {
     // A selected row can remain selected while its terminal is hidden.
-    pub(super) fn visible_chat(&self) -> Option<&str> {
+    pub(in crate::app) fn visible_chat(&self) -> Option<&str> {
         if self.overlay_active() {
             return None;
         }
@@ -84,6 +84,9 @@ impl Ide {
             }
             AgentEvent::Status(status) => {
                 chat.activity = *status;
+                if let Some(draft) = &mut chat.composer {
+                    draft.status(*status);
+                }
                 let id = chat.info.id.clone();
                 let pending = chat.pending;
                 match status {

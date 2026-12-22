@@ -80,8 +80,8 @@ impl IdeAction for SessionAction {
             ToggleTranscript(id) => {
                 if let Some(chat) = ide.sessions.chats.iter_mut().find(|c| c.info.id == id) {
                     chat.transcript.terminal_only = !chat.transcript.terminal_only;
-                    if let Some(term) = &chat.terminal {
-                        w.focus(&term.read(cx).focus);
+                    if let Some(focus) = ide.session_focus(&id, cx) {
+                        w.focus(&focus);
                     }
                 }
             }
@@ -122,11 +122,22 @@ impl IdeAction for SessionAction {
                         .raw_buffer(p)
                         .map(|b| format!(":{}", b.input.read(cx).cursor_position().line + 1))
                         .unwrap_or_default();
-                    t.read(cx).paste(format!(
+                    let path = format!(
                         "@{}{line} ",
                         p.strip_prefix(&ide.root).unwrap_or(p).display()
-                    ));
-                    w.focus(&t.read(cx).focus);
+                    );
+                    if let Some(draft) = ide
+                        .sessions
+                        .chats
+                        .iter()
+                        .find(|c| &c.info.id == id)
+                        .and_then(|c| c.draft(cx))
+                    {
+                        draft.input.update(cx, |f, cx| f.replace(path, w, cx));
+                    } else {
+                        t.read(cx).paste(path);
+                    }
+                    w.focus(&ide.session_focus(id, cx).unwrap());
                     ide.sessions.split = true
                 } else {
                     ide.status = "Open a file and an agent session first".into()

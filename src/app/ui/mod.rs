@@ -156,6 +156,7 @@ impl Render for Ide {
                 },
             )
             .children(docs)
+            .children(self.claude_panel(cx))
             .when_some(self.data.form.as_ref(), |d, f| {
                 d.child(self.source_form(f, cx))
             })

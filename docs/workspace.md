@@ -60,9 +60,11 @@ RELAY_CODEX="$(command -v codex)" dist/Relay.app/Contents/MacOS/Relay "/path/to/
 
 ### Read replies as Markdown
 
-Once Codex or Claude Code saves a reply, Relay shows recent prompts and replies above the live terminal. Scroll over the conversation to read earlier replies. Use the copy icon beside a message to copy its original Markdown. Type prompts, use slash commands, and respond to approvals in the terminal below.
+With **Settings → Sessions → Markdown in agent terminals** enabled, Claude Code opens with a multiline composer. Press **Return** to send and **Shift-Return** to add a line. Each open Claude session keeps its own draft in memory.
 
-Click the terminal icon in the session header to see the full CLI, including tool output. Click the book icon to return to Markdown. Relay also expands the terminal when the agent reports a request for input or an error, when the pane is too short, or when no saved reply is available.
+The strip above the prompt shows live activity. Click it for the running terminal, including tool output. **Stop** or **Escape** interrupts the current turn. When **Review request** appears, click it to inspect and answer Claude’s own permission prompt or question. If the strip says **Check terminal**, open it to handle startup, sign-in or a pending terminal draft. Relay only sends to a recognized empty Claude prompt.
+
+Click the terminal icon in the header for the full CLI or the book to return to Markdown. Codex keeps its terminal below the conversation and expands it for requests, errors, short panes or missing replies. Use the copy icon beside a message to copy its original Markdown.
 
 The conversation reads the local session log, so live output can appear in the terminal first. It shows up to 200 recent messages, starting with the last 8 MiB of the log. Images and HTML appear as text. Use the full terminal for older history, attachments, or CLI features the conversation omits.
 

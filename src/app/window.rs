@@ -74,6 +74,7 @@ impl Ide {
                         refresh_ticks = (refresh_ticks + 1) % (5 * prefs.refresh_seconds);
                         reload_ticks = (reload_ticks + 1) % (5 * prefs.reload_seconds);
                         v.diagnostics(cx);
+                        v.refresh_claude(w, cx);
                         if w.is_window_active() {
                             v.highlight_jsx(cx);
                             v.mark_viewed(cx);
