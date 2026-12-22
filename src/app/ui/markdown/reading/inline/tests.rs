@@ -175,3 +175,17 @@ fn chat_formats_file_labels_but_only_activates_web_links() {
     assert_eq!(p.code.len(), 2);
     assert_eq!(p.links, [(p.code[1].clone(), "HTTPS://example.com".into())]);
 }
+
+#[test]
+fn wrapped_code_never_highlights_display_padding_by_itself() {
+    use super::paint::contains_code;
+    let p = chat("after `CRLF`, check the range").unwrap();
+    let span = &p.code[0];
+    let start = p.text.find("CRLF").unwrap();
+    let end = start + 4;
+    assert!(!contains_code(0..start, span));
+    assert!(!contains_code(end..p.text.len(), span));
+    assert!(contains_code(start..end, span));
+    assert!(contains_code(0..start + 1, span));
+    assert!(contains_code(end - 1..p.text.len(), span));
+}

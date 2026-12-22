@@ -1,5 +1,11 @@
 use super::*;
 
+// A narrow column can wrap just the leading or trailing display padding.
+pub(super) fn contains_code(line: Range<usize>, span: &Range<usize>) -> bool {
+    let pad = '\u{a0}'.len_utf8();
+    line.start.max(span.start + pad) < line.end.min(span.end - pad)
+}
+
 pub(super) fn background(
     layout: TextLayout,
     prose: Rc<Prose>,
@@ -45,7 +51,9 @@ pub(super) fn background(
                         if span.start >= end {
                             break;
                         }
-                        paint(span, height * 0.12, px(6.), HOVER);
+                        if contains_code(start..end, span) {
+                            paint(span, height * 0.12, px(6.), HOVER);
+                        }
                         if span.end > end {
                             break;
                         }
