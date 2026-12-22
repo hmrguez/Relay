@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay · Inbound calls · Review proposal</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#e7e7e9;--dim:#aaaab1;--line:#2b2b30;--link:#adb4ff;--warning:#eabb69;--mint:#74cfa4}
+body{margin:0;background:#0b0b0d;color:var(--ink);font:13px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{width:min(1210px,100%);margin:3vh auto;padding:12px}
+header,footer,.bar,nav,button,.between,.row{display:flex;align-items:center;gap:8px}
+header,footer,.between{justify-content:space-between}
+header{margin:0 6px 16px;flex-wrap:wrap}
+h1{font-size:17px;letter-spacing:-.25px;font-weight:550;margin:0}
+small,footer,nav,.bar{font-size:12px;color:var(--dim)}
+.layout{display:grid;grid-template-columns:310px minmax(0,1fr);gap:6px}
+aside,article{background:#121212;border:1px solid #212123;border-radius:12px;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+button,input{color:inherit;background:none;border:1px solid transparent;cursor:pointer;font:inherit;min-height:28px;padding:4px 8px;border-radius:7px;text-align:left}
+button:hover{background:#252527;color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--link)}
+button[aria-pressed=true],button.current{background:#323236;color:var(--ink)}
+button:disabled{opacity:.35;cursor:default}
+nav,.bar{padding:6px 9px;border-bottom:1px solid var(--line);min-height:42px}
+nav{gap:3px}
+#tree{padding:6px;position:relative;overflow:auto;flex:1}
+aside,article{height:clamp(620px,80vh,860px)}
+article{overflow:auto}
+#tree button{width:100%;font-size:12px;min-height:30px}
+#tree button small{margin-left:auto;font:11px ui-monospace,monospace;white-space:nowrap}
+#tree .group{font-size:13px;font-weight:550;margin-top:3px;min-height:36px}
+#tree .nested{padding-left:26px;color:var(--dim)}
+#tree .nested.current{color:var(--ink)}
+.number,a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline}
+.number{font-size:11px;font-variant-numeric:tabular-nums}
+.warn{color:var(--warning)}.add,.tick{color:var(--mint)}.del{color:#f18a87}
+#progress{border-top:1px solid var(--line);padding:11px 14px}
+.bar strong{font-weight:550;color:var(--ink)}
+.push{margin-left:auto}
+#path{background:#1b1b1d;min-height:33px;padding:7px 14px;font-size:12px;color:var(--dim);overflow-wrap:anywhere}
+section{padding:19px 21px}
+h2{font-size:20px;letter-spacing:-.4px;font-weight:550;line-height:1.28;margin:7px 0}
+p{margin:7px 0 16px;max-width:76ch;color:#c7c7cf}
+#trail{border-block:1px solid var(--line);padding:8px 0;margin:16px 0}
+#trail button,#siblings button{width:100%;display:grid;grid-template-columns:65px minmax(0,1fr) auto;align-items:baseline;gap:10px;padding:5px 7px}
+summary{cursor:pointer;color:var(--link);padding:4px 0 10px}
+#pairs{margin:0 0 14px}
+#pairs div{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:4px 0;flex-wrap:wrap}
+#pairs button{color:var(--link);font-size:12px}
+#pairs span{flex:1;min-width:145px}
+#trail button span,#siblings button span{overflow-wrap:anywhere}
+.mono{font:12px/1.65 "SF Mono",Menlo,monospace}
+#trail button small{font-size:11px}
+#siblings{padding:0 21px 14px}
+#siblings button{padding-block:4px}
+#scope{display:flex;gap:2px;margin:12px 0;align-items:center;height:8px}
+#scope i{height:5px;border-radius:1px;background:#434349;flex:1}
+#scope .highlight{height:8px;background:var(--link)}
+#search{width:calc(100% - 18px);margin:9px 9px 0;border-color:#39393d;background:#1b1b1d;cursor:text}
+[hidden]{display:none}
+footer{margin:12px 4px;flex-wrap:wrap}
+kbd{padding:1px 5px;border:1px solid #414146;border-radius:4px;color:#ccc}
+#position{white-space:nowrap}
+.wrap{flex-wrap:wrap}
+.ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reviewed{border-color:#414146;color:var(--ink)}
+@media(max-width:820px){
+main{margin:0}.layout{grid-template-columns:minmax(0,1fr)}
+aside{height:305px}article{height:auto}#progress{padding:6px 12px}
+.bar{gap:2px;flex-wrap:wrap}section{padding:14px}
+#trail button,#siblings button{grid-template-columns:52px minmax(0,1fr);gap:3px}
+#trail button small,#siblings button small{grid-column:2}
+}
+</style>
+<main>
+<header>
+<h1>Inbound calls in Cal AI &nbsp; <small><a href="https://github.com/calcom/cal.diy/pull/23890" target="_blank" rel="noopener">calcom/cal.diy #23890 ↗</a></small></h1>
+<div class="row"><small>74 files &nbsp; · &nbsp; 284 hunks &nbsp; · &nbsp;</small><span class="add">+2,981</span><span class="del">−1,681</span></div>
+</header>
+<div class="layout">
+<aside>
+<nav aria-label="Review order">
+<button id="groups">Groups</button><button id="files">Files · 74</button>
+<small class="push" id="mode"></small>
+</nav>
+<input hidden id="search" aria-label="Filter paths" placeholder="Filter paths">
+<div id="tree"></div>
+<small id="progress" aria-live="polite"></small>
+</aside>
+<article>
+<div class="bar">
+<button id="prev" title="Previous (K)" aria-label="Previous">↑</button>
+<button id="next" title="Next (J)" aria-label="Next">↓</button>
+<strong id="position"></strong>
+<button class="push" id="reviewed"></button>
+</div>
+<div id="path"></div>
+<section aria-live="polite">
+<div class="between wrap"><small id="tag" class="number"></small><small id="scopeCount"></small></div>
+<h2 id="question"></h2>
+<p id="reason"></p>
+<div id="pairs"></div>
+<div class="between wrap"><small>Source outline · select a location</small><a id="open" target="_blank" rel="noopener">Open source ↗</a></div>
+<div id="trail"></div>
+<div class="between"><strong id="fname"></strong><small id="stats"></small></div>
+<div id="scope"></div>
+<div class="between wrap"><small id="mapLegend"></small><button class="number" id="inspect">All hunks in file →</button></div>
+</section>
+<div id="siblings"></div>
+</article>
+</div>
+<footer><span><kbd>J</kbd> Next &nbsp; <kbd>K</kbd> Previous &nbsp; <kbd>G</kbd> Groups / Files</span><span>Design study · Real patch counts · Hand-curated groups and outlines · Local session only</span></footer>
+</main>
+<script>
+// Path, file status and [first changed line (negative for old side), additions, deletions, group].
+// Derived from the GitHub unified diff at head 9fdb9335. The assignment is illustrative.
+const files=[
+["apps/web/app/api/webhooks/retell-ai/__tests__/route.test.ts","M",[[-5,0,2,4],[82,9,6,4],[200,1,1,4],[259,1,1,4],[318,2,2,4],[369,1,1,4],[444,1,1,4],[498,1,1,4],[548,1,1,4],[600,1,1,4],[665,1,1,4],[699,1,1,4],[709,1,0,4],[718,1,1,4],[744,1,1,4],[760,2,2,4],[794,1,1,4],[815,2,2,4],[838,2,2,4],[865,1,1,4]]],
+["apps/web/app/api/webhooks/retell-ai/route.ts","M",[[12,1,0,4],[137,1,1,4],[150,3,2,4],[163,3,3,4]]],
+["apps/web/public/icons/sprite.svg","M",[[528,5,0,6]]],
+["apps/web/public/static/locales/en/common.json","M",[[313,2,0,6],[842,1,0,6],[3762,14,0,6]]],
+["packages/features/calAIPhone/AIPhoneServiceRegistry.test.ts","M",[[59,1,1,5],[288,1,1,5],[413,1,1,5]]],
+["packages/features/calAIPhone/interfaces/AIPhoneService.interface.ts","M",[[288,1,1,0],[304,16,0,0]]],
+["packages/features/calAIPhone/promptTemplates.ts","M",[[56,1,1,1]]],
+["packages/features/calAIPhone/providers/adapters/PrismaAgentRepositoryAdapter.ts","M",[[2,1,1,0],[16,6,3,0],[38,2,1,0],[47,2,1,0],[57,2,1,0],[66,14,5,0]]],
+["packages/features/calAIPhone/providers/adapters/PrismaPhoneNumberRepositoryAdapter.ts","M",[[2,1,0,0],[19,2,1,0],[28,4,2,0],[42,2,1,0],[53,1,0,0],[61,6,4,0],[83,14,1,0]]],
+["packages/features/calAIPhone/providers/interfaces/AgentRepositoryInterface.ts","M",[[71,6,1,0],[89,1,0,0]]],
+["packages/features/calAIPhone/providers/interfaces/PhoneNumberRepositoryInterface.ts","M",[[66,1,1,0],[77,10,0,0]]],
+["packages/features/calAIPhone/providers/retellAI/RetellAIPhoneServiceProvider.test.ts","M",[[45,1,1,5],[70,1,1,5],[97,1,1,5]]],
+["packages/features/calAIPhone/providers/retellAI/RetellAIPhoneServiceProvider.ts","M",[[213,1,1,0],[228,21,1,0]]],
+["packages/features/calAIPhone/providers/retellAI/RetellAIPhoneServiceProviderFactory.test.ts","M",[[28,1,1,5],[75,1,1,5]]],
+["packages/features/calAIPhone/providers/retellAI/RetellAIService.test.ts","M",[[-14,0,24,5],[83,1,1,5],[107,1,1,5],[171,1,1,5],[194,1,1,5],[545,1,1,5],[711,1,1,5],[792,2,2,5],[807,1,1,5],[-999,0,1,5],[983,1,1,5]]],
+["packages/features/calAIPhone/providers/retellAI/RetellAIService.ts","M",[[44,19,9,5],[154,1,1,5],[164,1,1,5],[178,14,0,0]]],
+["packages/features/calAIPhone/providers/retellAI/RetellAIServiceMapper.ts","M",[[105,1,1,1],[176,1,0,1]]],
+["packages/features/calAIPhone/providers/retellAI/RetellSDKClient.test.ts","M",[[221,1,1,5],[232,1,1,5]]],
+["packages/features/calAIPhone/providers/retellAI/RetellSDKClient.ts","M",[[98,1,1,5]]],
+["packages/features/calAIPhone/providers/retellAI/services/AIConfigurationService.ts","M",[[17,5,2,0],[41,3,3,0],[92,1,1,0],[114,1,1,0],[158,7,2,0]]],
+["packages/features/calAIPhone/providers/retellAI/services/AgentService.ts","M",[[1,2,0,5],[19,8,5,5],[53,1,1,5],[108,1,1,5],[168,1,1,5],[219,1,1,5],[235,1,1,5],[289,1,1,5],[314,1,1,5],[371,1,1,5],[394,1,1,5],[409,1,1,5],[433,1,1,5],[455,1,1,5],[471,1,1,5],[485,1,1,5],[493,1,1,5],[506,110,0,0],[642,1,1,5],[655,6,1,1],[674,2,2,1],[729,1,1,5],[760,1,1,5]]],
+["packages/features/calAIPhone/providers/retellAI/services/BillingService.ts","M",[[24,4,3,4],[116,2,2,4],[141,2,2,4],[158,1,1,4],[167,3,3,4]]],
+["packages/features/calAIPhone/providers/retellAI/services/CallService.ts","M",[[19,6,4,5],[56,1,1,5],[111,1,1,5],[198,1,1,5],[238,1,1,5],[311,1,1,5]]],
+["packages/features/calAIPhone/providers/retellAI/services/PhoneNumberService.ts","M",[[17,8,7,5],[50,2,2,5],[69,6,3,5],[90,1,1,5],[126,2,2,5],[157,1,1,5],[168,2,2,5],[186,1,1,5],[218,1,1,5],[253,2,2,5],[292,1,1,5],[303,1,1,5],[326,1,1,5],[348,1,1,5],[383,1,1,5]]],
+["packages/features/calAIPhone/providers/retellAI/services/README.md","M",[[25,1,1,5],[86,1,1,5]]],
+["packages/features/calAIPhone/providers/retellAI/services/VoiceService.ts","M",[[6,8,5,5],[33,1,1,5]]],
+["packages/features/calAIPhone/providers/retellAI/services/__tests__/AIConfigurationService.test.ts","M",[[14,3,1,5],[35,1,1,5],[45,1,1,5]]],
+["packages/features/calAIPhone/providers/retellAI/services/__tests__/BillingService.test.ts","M",[[51,4,1,4],[172,2,2,4],[300,3,3,4],[336,1,1,4]]],
+["packages/features/calAIPhone/providers/retellAI/services/__tests__/CallService.test.ts","M",[[39,4,1,5]]],
+["packages/features/calAIPhone/providers/retellAI/services/__tests__/PhoneNumberService.test.ts","M",[[23,6,6,5]]],
+["packages/features/calAIPhone/providers/retellAI/services/__tests__/test-utils.ts","M",[[94,1,1,5],[120,1,1,5]]],
+["packages/features/calAIPhone/providers/retellAI/types.ts","M",[[106,1,1,1],[116,1,0,1],[171,1,1,1],[185,1,1,1]]],
+["packages/features/ee/billing/api/webhook/_checkout.session.completed.ts","M",[[6,1,1,4],[103,2,1,4],[134,2,1,4],[149,1,1,4]]],
+["packages/features/ee/billing/api/webhook/_customer.subscription.deleted.ts","M",[[3,1,0,4],[16,2,1,4],[67,1,1,4]]],
+["packages/features/ee/billing/api/webhook/_customer.subscription.updated.ts","M",[[2,1,1,4],[17,2,1,4]]],
+["packages/features/ee/workflows/components/AgentConfigurationSheet.tsx","D",[[-1,0,1293,3]]],
+["packages/features/ee/workflows/components/VoiceSelectionDialog.tsx","M",[[4,1,7,3],[18,2,2,3],[32,7,1,3],[46,7,2,3],[86,5,5,3],[108,4,6,3],[133,1,3,3],[146,1,7,3],[169,1,1,3],[197,5,11,3]]],
+["packages/features/ee/workflows/components/WebCallDialog.tsx","M",[[457,1,2,3]]],
+["packages/features/ee/workflows/components/WorkflowDetailsPage.tsx","M",[[17,1,1,3],[-61,0,2,3],[97,3,8,3],[141,2,0,3],[205,3,0,3]]],
+["packages/features/ee/workflows/components/WorkflowStepContainer.tsx","M",[[73,1,1,3],[95,2,0,3],[162,2,0,3],[178,2,2,3],[217,5,2,3],[237,3,2,3],[855,1,1,3],[973,3,1,3],[1532,3,2,3],[1550,1,0,3],[1558,1,1,3],[1568,1,1,3]]],
+["packages/features/ee/workflows/components/agent-configuration/AgentConfigurationSheet.tsx","A",[[1,374,0,3]]],
+["packages/features/ee/workflows/components/agent-configuration/components/dialogs/BuyNumberDialog.tsx","A",[[1,134,0,3]]],
+["packages/features/ee/workflows/components/agent-configuration/components/dialogs/ConfirmationDialogs.tsx","A",[[1,93,0,3]]],
+["packages/features/ee/workflows/components/agent-configuration/components/dialogs/ImportNumberDialog.tsx","A",[[1,252,0,3]]],
+["packages/features/ee/workflows/components/agent-configuration/components/forms/AgentConfigForm.tsx","A",[[1,176,0,3]]],
+["packages/features/ee/workflows/components/agent-configuration/components/forms/LanguageSelector.tsx","A",[[1,37,0,3]]],
+["packages/features/ee/workflows/components/agent-configuration/components/forms/VoiceSelector.tsx","A",[[1,30,0,3]]],
+["packages/features/ee/workflows/components/agent-configuration/components/tabs/IncomingCallsTab.tsx","A",[[1,190,0,0]]],
+["packages/features/ee/workflows/components/agent-configuration/components/tabs/OutgoingCallsTab.tsx","A",[[1,35,0,3]]],
+["packages/features/ee/workflows/components/agent-configuration/components/tabs/PhoneNumberTab.tsx","A",[[1,350,0,3]]],
+["packages/features/ee/workflows/components/agent-configuration/hooks/useAgentForms.ts","A",[[1,74,0,3]]],
+["packages/features/ee/workflows/components/agent-configuration/hooks/usePhoneNumberActions.ts","A",[[1,40,0,3]]],
+["packages/features/ee/workflows/components/agent-configuration/types/schemas.ts","A",[[1,45,0,3]]],
+["packages/features/ee/workflows/components/agent-configuration/utils/constants.ts","A",[[1,38,0,3]]],
+["packages/features/ee/workflows/components/agent-configuration/utils/promptUtils.ts","A",[[1,40,0,1]]],
+["packages/features/ee/workflows/hooks/useAgentsData.ts","A",[[1,107,0,3]]],
+["packages/features/ee/workflows/pages/workflow.tsx","M",[[41,5,1,2]]],
+["packages/lib/server/repository/PrismaAgentRepository.ts","M",[[1,1,2,5],[11,1,0,1],[32,4,2,5],[48,2,2,5],[65,1,1,5],[103,1,0,1],[111,2,2,5],[142,1,0,1],[150,3,3,5],[164,1,0,1],[174,2,2,5],[183,1,0,1],[193,1,1,5],[248,1,0,1],[265,2,2,5],[308,1,0,1],[330,1,1,5],[368,1,0,1],[384,1,1,5],[392,1,1,5],[410,1,0,1],[436,1,1,5],[447,1,1,5],[457,1,1,5],[494,4,3,1],[526,1,0,1],[534,1,1,5],[542,1,1,5],[554,40,6,0]]],
+["packages/lib/server/repository/PrismaPhoneNumberRepository.ts","M",[[1,1,1,5],[27,4,2,5],[43,2,2,5],[66,2,2,5],[89,1,1,5],[142,1,1,5],[161,1,1,5],[190,4,4,5],[216,2,2,5],[239,1,1,5],[254,1,1,5],[276,1,1,5],[291,1,1,5],[313,1,1,5],[378,2,2,5],[436,8,5,5],[466,1,1,5],[479,1,1,5],[499,1,1,5],[517,1,1,5],[525,26,2,0]]],
+["packages/prisma/migrations/20251006103705_add_inbound_agent/migration.sql","A",[[1,20,0,0]]],
+["packages/prisma/schema.prisma","M",[[250,1,0,0],[1430,3,0,0],[2545,1,0,0],[2560,3,0,0],[2570,2,0,0]]],
+["packages/trpc/server/routers/viewer/aiVoiceAgent/_router.ts","M",[[10,2,0,0],[77,1,1,0],[95,20,0,0]]],
+["packages/trpc/server/routers/viewer/aiVoiceAgent/create.handler.ts","M",[[25,1,1,5]]],
+["packages/trpc/server/routers/viewer/aiVoiceAgent/setupInboundAgent.handler.ts","A",[[1,53,0,0]]],
+["packages/trpc/server/routers/viewer/aiVoiceAgent/setupInboundAgent.schema.ts","A",[[1,9,0,0]]],
+["packages/trpc/server/routers/viewer/aiVoiceAgent/testCall.handler.ts","M",[[5,1,1,5],[30,2,1,5]]],
+["packages/trpc/server/routers/viewer/aiVoiceAgent/updateInboundAgentEventType.handler.ts","A",[[1,71,0,1]]],
+["packages/trpc/server/routers/viewer/aiVoiceAgent/updateInboundAgentEventType.schema.ts","A",[[1,9,0,1]]],
+["packages/trpc/server/routers/viewer/phoneNumber/list.handler.ts","M",[[2,1,0,0],[15,2,1,0]]],
+["packages/trpc/server/routers/viewer/workflows/delete.handler.ts","M",[[6,1,0,2],[26,1,0,2],[61,5,0,2],[110,1,1,2],[123,13,2,2]]],
+["packages/trpc/server/routers/viewer/workflows/update.handler.ts","M",[[443,16,0,2],[478,1,0,0]]],
+["packages/trpc/server/routers/viewer/workflows/update.schema.ts","M",[[29,1,0,2]]],
+["packages/ui/components/icon/icon-list.mjs","M",[[104,1,0,6]]],
+["packages/ui/components/icon/icon-names.ts","M",[[111,1,0,6]]]
+]
+const matches=[[19,2],[19,3],[20,2],[20,3],[20,4],[20,5],[20,6],[20,7],[20,8],[20,9],[20,10],[20,11],[20,12],[20,14],[20,15],[20,18],[20,21],[20,22],[21,3],[22,1],[22,2],[22,3],[22,4],[22,5],[23,3],[23,5],[23,7],[23,8],[23,10],[23,11],[23,12],[23,13],[23,14]]
+// Destination, unique matched lines, start of the longest matching run on each side, run length.
+const moves=[[40,209,1176,257,118],[43,189,987,125,33],[44,114,565,101,74],[41,87,844,45,65],[49,84,698,159,15],[42,64,283,24,31],[53,37,75,2,37],[52,34,114,5,17],[51,17,226,11,11],[54,10,52,5,10],[50,5,211,39,5],[45,5,495,25,5]]
+const groups=[
+ ['Provision an inbound agent','What survives a failed setup?',
+  'Start with the new service method. It links the workflow and updates the external number before it checks the final database write. If two requests overlap, what cleans up the losing attempt?',
+  [[20,506,'createInboundAgent · new method'],[20,524,'Check team access, then look up the number'],[20,574,'Configure the provider and create the agent'],[57,573,'Attach the agent to a workflow step'],[20,589,'Update the provider’s phone number'],[58,533,'Write only if the number has no inbound agent'],[20,604,'Return a conflict if another request won'],[59,17,'Check the unique constraint on the workflow step'],[63,27,'Trace the caller back to the setup mutation']]],
+ ['Change the event type','Do tools, prompt and stored ID stay in sync?',
+  'Follow one selection from the incoming calls tab to two provider updates and persistence. Compare it with the separate prompt rewrite inside the service.',
+  [[47,68,'Start the event type mutation'],[66,40,'Replace the event placeholder'],[66,43,'Update the provider tools'],[66,50,'Save the new prompt'],[20,655,'Apply the service’s prompt substitution'],[66,58,'Store the selected event type'],[57,590,'Write the ID in the agent repository']]],
+ ['Remove an agent','What happens when cleanup fails?',
+  'Compare removing a step with deleting the whole workflow. Trace the failure paths for remote deletion and the database relationship.',
+  [[70,443,'Remove the old step’s inbound agent'],[70,452,'Collect an external deletion error'],[69,129,'Compare the workflow deletion path'],[59,20,'Check the foreign key deletion behavior']]],
+ ['Split the configuration UI','Which form and agent does Save target?',
+  'A 1,293-line component disappeared. Compare the old submit path with the new tab-specific handlers. Then inspect the extracted hooks, dialogs and remaining deleted code.',
+  [[35,-334,'Old sheet · one agent update handler'],[40,79,'Select an agent from the active tab'],[40,81,'Initialize separate inbound and outbound forms'],[40,94,'Submit the outbound form'],[40,111,'Submit the inbound form'],[40,215,'Dispatch Save by active tab'],[47,53,'Write the created agent ID into form state'],[39,237,'Follow the workflow step’s agent selection']]],
+ ['Webhook and billing','Which account is charged?',
+  'The webhook mixes punctuation edits and new repository instances. Follow both lookups before treating any of the edits as mechanical. Compare the subscription handlers and their tests.',
+  [[1,154,'Trace the web call’s agent lookup'],[1,172,'Inspect the number lookup'],[32,103,'Find the agent at checkout'],[32,134,'Create the number in the repository'],[33,16,'Look up a deleted subscription'],[34,17,'Look up an updated subscription']]],
+ ['Rewire service dependencies','What changed beyond the receiver?',
+  '33 one-line replacements across five services only insert “deps.” after “this.” in the patch. Check the constructor and bindings first. The outbound rename and new setup method need their own review.',
+  [[20,19,'Replace constructor parameters with dependencies'],[20,53,'Representative · getAgent through deps'],[20,455,'Exception · rename outbound creation'],[20,493,'Exception · use the outbound workflow link'],[20,506,'Related · create an inbound agent'],[20,655,'Related · rewrite the prompt'],[14,-14,'Compare the removed repository mocks']]],
+ ['Icons and copy','Do the labels describe the new actions?',
+  'Inspect the English strings alongside the icon assets. These files remain individually reachable.',
+  [[3,313,'Review the new interface text'],[2,528,'Inspect the sprite update'],[72,104,'Check the icon list'],[73,111,'Check the exported name']]]
+]
+const $=id=>document.getElementById(id)
+const hunks=files.flatMap(([path,status,hs],file)=>hs.map(([line,a,d,group],index)=>({file,line,a,d,group,index})))
+const list=file=>hunks.filter(h=>h.file===file)
+const path=file=>files[file][0]
+const name=file=>path(file).split('/').pop()
+const locate=(file,n)=>list(file).filter(h=>Math.sign(n)===Math.sign(h.line)&&Math.abs(h.line)<=Math.abs(n)).at(-1)||list(file)[0]
+const label=n=>(n<0?'−L':'L')+Math.abs(n)
+const changes=hs=>'+'+hs.reduce((s,h)=>s+h.a,0)+'  −'+hs.reduce((s,h)=>s+h.d,0)
+const count=g=>hunks.filter(h=>h.group===g)
+const checked=new Set()
+let group=0, selected=locate(20,506), line=506, mode='groups', detailed=false
+function button(parent,cls,fn,...items){
+ const b=document.createElement('button');b.className=cls;b.onclick=fn
+ for(const [txt,style,tag='span'] of items){
+   const el=document.createElement(tag);el.className=style;el.textContent=txt;b.append(el)
+ }
+ parent.append(b);return b
+}
+function select(h,n=h.line){
+ selected=h;line=n
+ if(mode==='files')group=h.group
+ draw()
+}
+function start(g){group=g;mode='groups';detailed=false;const [f,n]=groups[g][3][0];select(locate(f,n),n);document.querySelector('article').scrollTop=0}
+function toggle(){
+ mode=mode==='groups'?'files':'groups'
+ group=selected.group;detailed=false;$('search').value='';draw()
+}
+const filtered=()=>hunks.filter(h=>path(h.file).toLowerCase().includes($('search').value.toLowerCase()))
+function route(){return mode==='files'?filtered():detailed?count(group):groups}
+function step(n){
+ const r=route()
+ if(r===groups){if(groups[group+n])start(group+n);return}
+ const i=r.indexOf(selected)
+ if(r[i+n]) select(r[i+n])
+}
+function drawTree(){
+ const tree=$('tree');tree.replaceChildren()
+ const byGroup=mode==='groups'
+ $('files').setAttribute('aria-pressed',!byGroup)
+ $('groups').setAttribute('aria-pressed',byGroup)
+ $('search').hidden=byGroup
+ $('mode').textContent=byGroup?'First pass':'Patch order'
+ if(byGroup)groups.forEach(([title,,,stops],g)=>{
+   const current=group===g
+   button(tree,'group'+(current?' current':''),()=>start(g),[String(g+1).padStart(2,'0'),'number'],[title,''],[count(g).length,'','small'])
+   if(!current)return
+   const anchors=new Set()
+   for(const [f,n] of stops){
+     if(anchors.has(f))continue
+     anchors.add(f)
+     const b=button(tree,'nested'+(selected.file===f?' current':''),()=>{detailed=false;select(locate(f,n),n)},[name(f),'ellipsis'],[label(n),'','small'])
+     b.title=path(f)
+   }
+   button(tree,'nested number',()=>{detailed=!detailed;if(detailed)select(count(g)[0]);else start(g)},[detailed?'Return to first pass':'Inspect all '+count(g).length+' hunks →','number'])
+   if(detailed)for(const h of count(g))hunkRow(tree,h)
+ })
+ else{
+   const ids=new Set(filtered().map(h=>h.file))
+   if(!ids.size)tree.textContent='No matching paths'
+   for(const f of ids){
+     const current=f===selected.file
+     const b=button(tree,current?'current':'',()=>select(current?selected:list(f)[0],current?line:list(f)[0].line),[files[f][1],files[f][1]==='D'?'del':'number'],[name(f),'ellipsis'],[changes(list(f)),'','small'])
+     b.title=path(f)
+     if(current)list(f).forEach(h=>hunkRow(tree,h))
+   }
+ }
+ const cursor=tree.querySelector('.anchor')||tree.querySelector('.nested.current')||tree.querySelector('.current')
+ if(cursor && (cursor.offsetTop<tree.scrollTop||cursor.offsetTop+32>tree.scrollTop+tree.clientHeight))tree.scrollTop=cursor.offsetTop-70
+}
+function hunkRow(parent,h){
+ button(parent,'nested'+(selected===h?' current anchor':''),()=>select(h),[label(h.line),'mono'],[groups[h.group][0],'ellipsis'],[checked.has(h)?'✓':changes([h]),checked.has(h)?'tick':'','small'])
+}
+function draw(){
+ drawTree()
+ const [title,question,reason,stops]=groups[group]
+ const f=selected.file, hs=list(f), r=route(), i=r===groups?group:r.indexOf(selected)
+ $('position').textContent=(r===groups?'Group ':'Hunk ')+(i+1)+' / '+r.length
+ $('prev').disabled=i<=0;$('next').disabled=i>=r.length-1
+ $('reviewed').textContent=checked.has(selected)?'✓ Hunk checked':'Check hunk'
+ $('reviewed').setAttribute('aria-pressed',checked.has(selected))
+ $('progress').textContent=checked.size+' / '+hunks.length+' hunks checked · '+(hunks.length-checked.size)+' remaining'
+ $('path').textContent=path(f)+'  ·  '+label(line)
+ $('tag').textContent=String(group+1).padStart(2,'0')+'   /   '+title
+ const owned=count(group)
+ $('scopeCount').textContent=owned.length+' hunks  ·  '+changes(owned)
+ $('question').textContent=question
+ $('reason').textContent=reason
+ const pairs=$('pairs')
+ const show=pairs.querySelector('details')?.open
+ pairs.replaceChildren()
+ if(group===3){
+   const detail=document.createElement('details'), summary=document.createElement('summary')
+   summary.textContent='Trace 855 matching lines into 12 files'
+   detail.open=!!show
+   const note=document.createElement('p')
+   note.textContent='438 old and 1,160 new lines remain unmatched across the split. Each row links the longest matching run. Matching text may include comments or behave differently in a new scope.'
+   detail.append(summary,note)
+   for(const [to,total,oldLine,newLine,length] of moves){
+     const row=document.createElement('div'), target=document.createElement('span')
+     target.textContent=name(to)+' · '+total
+     row.append(target)
+     button(row,'',()=>{detailed=false;select(locate(35,-oldLine),-oldLine)},['Old L'+oldLine,''])
+     button(row,'',()=>{detailed=false;select(locate(to,newLine),newLine)},['→ New L'+newLine,''])
+     row.append(length+' lines')
+     detail.append(row)
+   }
+   pairs.append(detail)
+ }
+ const sha=line<0?'c13aa69565a1027252a1bd187bd61d803e1a405f':'9fdb9335c2f533c95d02cfd8c2a030f10b867313'
+ $('open').href='https://github.com/calcom/cal.diy/blob/'+sha+'/'+path(f)+'#L'+Math.abs(line)
+ $('open').textContent='Open '+label(line)+' on GitHub ↗'
+ const trail=$('trail');trail.replaceChildren()
+ const outline=stops.slice()
+ if(!stops.some(([file,n])=>file===f&&n===line))outline.unshift([f,line,'Selected hunk · '+changes([selected])])
+ for(const [file,n,detail] of outline){
+   button(trail,file===f&&line===n?'current':'',()=>{detailed=false;select(locate(file,n),n)},[label(n),'mono number'],[detail,''],[name(file),'','small'])
+ }
+ $('fname').textContent=name(f);$('fname').className='ellipsis'
+ $('stats').textContent=hs.length+' '+(hs.length===1?'hunk':'hunks')+' · '+changes(hs)
+ $('scope').replaceChildren()
+ hs.forEach(h=>{const el=document.createElement('i');if(selected===h)el.className='highlight';el.title=label(h.line);$('scope').append(el)})
+ $('mapLegend').textContent='Hunk '+(selected.index+1)+' of '+hs.length+' · '+changes([selected])+' · '+(line<0?'base':'head')
+ $('inspect').textContent=mode==='groups'?'All hunks in file →':'Show owning group →'
+ const rest=$('siblings');rest.replaceChildren()
+ const related=[...new Set(hs.map(h=>h.group))].filter(g=>g!==group)
+ for(const g of related){
+   const subset=hs.filter(h=>h.group===g)
+   button(rest,'',()=>{mode='groups';group=g;detailed=false;select(subset[0])},['Also in file','number'],[groups[g][0],''],[subset.length+(subset.length===1?' hunk':' hunks'),'','small'])
+ }
+ if(group===5){
+   const expand=document.createElement('details'), summary=document.createElement('summary')
+   summary.textContent='Compare 33 receiver changes in 5 services'
+   expand.append(summary);rest.append(expand)
+   for(const [file,index] of matches){
+     const h=list(file)[index]
+     button(expand,'',()=>{mode='files';$('search').value='';select(h)},[label(h.line),'mono number'],[name(file),''],['+1 −1','','small'])
+   }
+ }
+}
+$('groups').onclick=()=>{if(mode!=='groups')toggle();else start(group)}
+$('files').onclick=()=>{if(mode!=='files')toggle()}
+$('inspect').onclick=toggle
+$('search').oninput=()=>{const r=filtered();if(r.length&&!r.includes(selected))select(r[0]);else draw()}
+$('reviewed').onclick=()=>{if(!checked.delete(selected))checked.add(selected);draw()}
+$('prev').onclick=()=>step(-1)
+$('next').onclick=()=>step(1)
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT'||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return
+ if(e.key==='g')toggle()
+ if(['j','k'].includes(e.key))step(e.key==='j'?1:-1)
+})
+draw()
+</script>
+</html>
