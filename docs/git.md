@@ -2,7 +2,7 @@
 
 [Relay](../README.md) · [Workspace](workspace.md) · [Shortcuts](shortcuts.md) · [Data tools](data.md)
 
-## Read the diff
+## Review a local diff
 
 Press **⌘4** or **⇧⌘R**. Relay opens the Commit panel and shows the first changed file. Select a file to compare the working copy with `HEAD`. The count beside **Commit** includes tracked and untracked changes, even when some files are below the fold. Drag the divider above the message editor to resize it. Double-click to restore automatic sizing.
 
@@ -25,7 +25,7 @@ For example, if you staged a configuration file earlier and now want to commit o
 
 Enter a message and press **⌘Return** in the message field. Press **⇧⌘K** to review the push confirmation. Relay uses your installed Git, identity, hooks, and upstream configuration. Use **⌘7** for conflicts or interactive authentication.
 
-## Explore history
+## Explore commit history
 
 Click the commit timeline icon (two connected dots beside three lines) or press **⌘6** to open **Git Log**. Select a commit, then a filename to compare it with its first parent. Right-click a branch or commit for additional actions. Text and hash searches filter loaded results. Use **Load Older Commits** to go beyond the first 500.
 
