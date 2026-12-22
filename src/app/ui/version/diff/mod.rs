@@ -53,6 +53,7 @@ impl Ide {
                         diff.hunks.len()
                     )))
                     .child(spacer())
+                    .child(wrap_tool(g.wrapped.is_some(), cx))
                     .child(tool(
                         if unified { "split" } else { "unified" },
                         if unified {
@@ -112,3 +113,6 @@ impl Ide {
         view.child(self.diff_rows(cx))
     }
 }
+
+#[cfg(test)]
+mod tests;

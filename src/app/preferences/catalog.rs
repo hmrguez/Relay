@@ -35,7 +35,6 @@ impl Section {
         (Self::Data, "Data", "db"),
         (Self::Keys, "Shortcuts", "keyboard"),
     ];
-
     pub fn label(self) -> &'static str {
         Self::ALL.iter().find(|s| s.0 == self).unwrap().1
     }
@@ -229,6 +228,7 @@ catalog! {
         tab_width: u16 = 150, " pt" [80, 100, 120, 150, 180, 220, 260] => "Tab title width", "Maximum space for a terminal or run name.";
     }
     Git "Code review" {
+        wrap_diff: bool = false => "Wrap diff lines", "Wrap long lines in both unified and side-by-side diffs.";
         unified_width: u16 = 640, " pt" [0, 480, 560, 640, 720, 840, 960, 1200, 1600] => "Unified diff threshold", "Switch to a single column below this width. Zero keeps split view.";
         expand_diff: bool = false => "Show unchanged lines", "Start with the full file instead of folding unchanged regions.";
     }

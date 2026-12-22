@@ -13,6 +13,7 @@ impl Behavior {
 impl Ide {
     fn wrap_setting<'a>(&self, behavior: &'a mut Behavior) -> Option<&'a mut bool> {
         match (&self.page, &self.editor.preview) {
+            (Page::Review, _) => Some(&mut behavior.wrap_diff),
             (Page::File(_), None) => Some(&mut behavior.soft_wrap),
             (Page::File(_), Some(editor::Preview::Markdown(_))) => {
                 Some(&mut behavior.wrap_markdown)

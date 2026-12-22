@@ -56,6 +56,8 @@ pub struct Vcs {
     pub revision: Option<git::Revision>,
     pub hunk: usize,
     pub scroll: UniformListScrollHandle,
+    pub wrapped: Option<ListState>,
+    reveal_hunk: bool,
     pub unified: bool,
     manual_layout: bool,
     pub horizontal_limit: f32,
@@ -117,6 +119,8 @@ impl Vcs {
             revision: None,
             hunk: 0,
             scroll: Default::default(),
+            wrapped: None,
+            reveal_hunk: false,
             unified: false,
             manual_layout: false,
             horizontal_limit: 0.,
@@ -132,79 +136,6 @@ impl Vcs {
             details: 0,
             diff_id: 0,
             draft: String::new(),
-        }
-    }
-    fn hunk_index(&self) -> Option<usize> {
-        let hunks = if self.unified {
-            &self.diff.unified_hunks
-        } else {
-            &self.diff.hunks
-        };
-        hunks.get(self.hunk).map(|&row| {
-            let view = if self.unified {
-                &self.diff.compact_unified
-            } else {
-                &self.diff.compact
-            };
-            if self.expanded {
-                row
-            } else {
-                view.partition_point(|(i, _)| *i < row)
-            }
-        })
-    }
-    pub fn pan_horizontal(&mut self, dx: f32) {
-        self.x = (self.x + dx).clamp(0., self.horizontal_limit);
-    }
-    pub fn pan_review(&mut self, key: &str) {
-        let handle = self.scroll.0.borrow().base_handle.clone();
-        let mut offset = handle.offset();
-        let page = (handle.bounds().size.height - px(22.)).max(px(22.));
-        match key {
-            "up" => offset.y += px(22.),
-            "down" => offset.y -= px(22.),
-            "pageup" => offset.y += page,
-            "pagedown" => offset.y -= page,
-            "home" => offset.y = px(0.),
-            "end" => offset.y = -handle.max_offset().height,
-            "left" => return self.pan_horizontal(-32.),
-            "right" => return self.pan_horizontal(32.),
-            _ => return,
-        }
-        handle.set_offset(offset);
-    }
-    fn scroll_hunk(&self) {
-        if let Some(index) = self.hunk_index() {
-            self.scroll
-                .scroll_to_item_strict(index, ScrollStrategy::Center);
-        }
-    }
-
-    // Keep the selected change in sight when the shell, log or agent takes
-    // vertical space. Leave the user's scroll position alone elsewhere.
-    pub fn fit_review(&mut self, height: f32, width: f32, threshold: f32) {
-        let compact = width < threshold;
-        if !self.manual_layout && compact != self.unified {
-            self.unified = compact;
-            self.x = 0.;
-            self.scroll_hunk();
-        }
-        let usable = if self.unified {
-            width - 60.
-        } else {
-            width / 2. - 50.
-        };
-        self.horizontal_limit = (self.diff.max_width as f32 * 8. - usable).max(0.);
-        self.x = self.x.min(self.horizontal_limit);
-        let Some(index) = self.hunk_index() else {
-            return;
-        };
-        let handle = self.scroll.0.borrow().base_handle.clone();
-        let bottom = (index + 1) as f32 * 22. + f32::from(handle.offset().y);
-        let previous = f32::from(handle.bounds().size.height);
-        let viewport = height - 42. - 33. - 2.;
-        if previous > viewport + 0.5 && bottom > viewport && bottom <= previous + 0.5 {
-            self.scroll_hunk();
         }
     }
     pub fn current(&self) -> Option<&Commit> {
@@ -233,3 +164,4 @@ impl Vcs {
 mod actions;
 mod changes;
 mod operations;
+mod review;
