@@ -9,11 +9,14 @@ Press **⌘4** or **⇧⌘R**. Relay opens the Commit panel and shows the first 
 ![Relay comparing two revisions of the sample departure board, with three files checked for commit](screenshots/review.png)
 
 - Narrow panes open in unified view. The layout button switches between split and unified views and keeps your choice as you resize the pane. A ↔ in the revision bar means you can scroll horizontally. Both revisions use the editor's syntax highlighting.
-- Move between differences with the toolbar arrows. Click a wavy divider to reveal hidden lines, or use the paired chevrons to expand or collapse all unchanged lines.
+- Use **Next Difference** and **Previous Difference** in the toolbar to move between edits in the current file.
+- Click a wavy divider to read the lines between edits. Use the paired chevrons to expand or collapse all unchanged lines.
 - Scroll with the arrow keys, Page Up, Page Down, Home, and End. Escape returns from the diff.
 - Use the open-file arrow to edit the source or jump to a definition.
 
 ## Choose what goes into a commit
+
+Use the checkbox to include a file in this commit. The plus and minus controls change what Git has staged.
 
 | Control | Effect |
 | --- | --- |
@@ -29,7 +32,7 @@ Enter a message and press **⌘Return** in the message field. Press **⇧⌘K** 
 
 Click the commit timeline icon (two connected dots beside three lines) or press **⌘6** to open **Git Log**. Select a commit, then a filename to compare it with its first parent. Right-click a branch or commit for additional actions. Text and hash searches filter loaded results. Use **Load Older Commits** to go beyond the first 500.
 
-For a file or selection, right-click in the editor or press **⌃.**. History uses committed line numbers, which can differ from the current buffer. **Console** shows Git output and selected-line blame.
+To see the history of a particular function, select its lines in the editor and press **⌃.** or right-click. History uses committed line numbers, which can differ from the current buffer. **Console** shows Git output and selected-line blame.
 
 ## Switch or compare branches
 
