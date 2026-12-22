@@ -1,4 +1,10 @@
 use std::path::Path;
+
+#[cfg(test)]
+mod tests;
+
+const TAB_SPACES: &str = "    ";
+
 pub struct SourceLine {
     pub number: usize,
     pub text: String,
@@ -12,7 +18,7 @@ pub(super) fn highlighted(
     theme: &gpui_component::highlighter::HighlightTheme,
 ) -> Vec<Option<SourceLine>> {
     use gpui_component::{highlighter::SyntaxHighlighter, input::Rope};
-    let text = text.replace('\t', "    ");
+    let text = text.replace('\t', TAB_SPACES);
     let mut syntax = SyntaxHighlighter::new(crate::language::for_path(Path::new(path)).syntax);
     let source = Rope::from(text.as_str());
     syntax.update(None, &source);
@@ -38,6 +44,7 @@ pub(super) fn highlighted(
                     styles.push((start - offset..stop - offset, *style))
                 }
             }
+            // Offsets into the full revision include the original line ending.
             offset += raw.len();
             Some(SourceLine {
                 number: i + 1,
