@@ -1,4 +1,5 @@
 use super::*;
+use vcs::horizontal::COMMENT_BUTTON;
 use vcs::pulls::Editor;
 pub(super) fn fold_seam() -> impl IntoElement {
     canvas(
@@ -44,37 +45,35 @@ pub(super) fn gutter_button(
         .group("pr-line")
         .debug_selector(move || format!("pr-line-{left}-{number}"))
         .size_full()
-        .relative()
-        .justify_end()
+        .justify_between()
+        .pl(px(2.))
         .pr(px(6.))
         .cursor_pointer()
         .map(|d| {
             let trigger = row()
-                .debug_selector(move || format!("pr-trigger-{left}-{number}"))
-                .size(px(16.))
+                .size(COMMENT_BUTTON)
+                .flex_none()
                 .justify_center()
-                .rounded(px(4.));
+                .rounded(px(5.));
             if thread.is_some() || pending {
-                d.child(trigger.child(
-                    icon("messages").size(px(13.)).text_color(tone(if pending {
-                        WARNING
-                    } else {
-                        LINK
-                    })),
-                ))
+                d.child(
+                    trigger
+                        .debug_selector(move || format!("pr-trigger-{left}-{number}"))
+                        .bg(tone(if pending { WARNING } else { LINK }))
+                        .group_hover("pr-line", |d| d.opacity(0.85))
+                        .child(icon("messages").text_color(tone(BG))),
+                )
             } else {
-                d.child(dim(number.to_string()).group_hover("pr-line", |d| d.invisible()))
-                    .child(
-                        trigger
-                            .absolute()
-                            .right(px(6.))
-                            .bg(tone(ACCENT))
-                            .invisible()
-                            .group_hover("pr-line", |d| d.visible())
-                            .child(icon("plus").size(px(12.)).text_color(tone(ON_ACCENT))),
-                    )
+                d.child(
+                    trigger
+                        .bg(tone(ACCENT))
+                        .invisible()
+                        .group_hover("pr-line", |d| d.visible())
+                        .child(icon("plus").size(px(13.)).text_color(tone(ON_ACCENT))),
+                )
             }
         })
+        .child(dim(number.to_string()).debug_selector(move || format!("pr-number-{left}-{number}")))
         .when(show_tooltips, |d| {
             d.tooltip(move |w, cx| Tooltip::new(tip).build(w, cx))
         })

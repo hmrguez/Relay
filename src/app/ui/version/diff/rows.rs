@@ -1,7 +1,7 @@
 use super::gutter::{fold_seam, gutter_button};
 use super::*;
 use gpui_component::scroll::{Scrollbar, ScrollbarShow};
-use vcs::horizontal::{BAR_HEIGHT, FONT_SIZE, INSET, LINE_NUMBER, MARKER};
+use vcs::horizontal::{BAR_HEIGHT, FONT_SIZE, INSET, MARKER};
 impl Ide {
     pub(super) fn diff_rows(&self, cx: &Cx) -> Div {
         let g = &self.vcs;
@@ -13,6 +13,7 @@ impl Ide {
         let text_width = g.horizontal.longest.ceil();
         let weak = cx.weak_entity();
         let pull = g.pull_source().is_some();
+        let gutter_width = g.gutter_width();
         let show_tooltips = !self.overlay_active();
         let active = g.diff.hunks.get(g.hunk).copied();
         let mut threads = HashMap::new();
@@ -111,12 +112,16 @@ impl Ide {
                         })
                         .copied();
                     let gutter = div()
-                        .w(LINE_NUMBER)
+                        .w(gutter_width)
                         .h(px(22.))
                         .flex_none()
                         .text_right()
-                        .when(pull && active == Some(i), |d| {
-                            d.border_l_2().border_color(tone(LINK))
+                        .when(pull, |d| {
+                            d.border_l_2().border_color(tone(if active == Some(i) {
+                                LINK
+                            } else {
+                                bg
+                            }))
                         })
                         .map(|d| {
                             if pull && (l.changed || thread.is_some()) {

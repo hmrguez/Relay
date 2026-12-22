@@ -21,7 +21,9 @@ Install [GitHub CLI](https://cli.github.com/) and run `gh auth login` for github
 - Use **J** and **K** to move between differences, including across files. Use **[** and **]** to switch files. Check off viewed files locally for this review. Escape returns to the list.
 - Open **Discussion** for the description, reviews, comments and inline threads. Relay renders Markdown in a read-only preview. Select text to copy it, or use the copy button on a code block. Click a thread’s location to jump to the line or click a comment icon in the diff to read its thread. Outdated comments remain available in Discussion.
 
-Click a changed line number on either side to open a floating comment box. **Done**, **⌘Return**, Escape, and clicking outside all keep your draft locally. **Discard** removes it. Click a comment icon to read the thread and reply without leaving the diff. **Post reply** sends the reply immediately.
+Click a changed line number or the **+** that appears beside it on hover to open a floating comment box. **Done**, **⌘Return**, Escape, and clicking outside all keep your draft locally. **Discard** removes it.
+
+Filled speech bubbles appear beside the line numbers. Click an amber bubble to edit a pending comment or a link-colored bubble to read a thread and reply without leaving the diff. **Post reply** sends the reply immediately.
 
 Choose **Review & submit…** from the comment box or **Review…** from the file list to check pending comments and add a summary. For someone else’s PR, select **Comment**, **Approve**, or **Request changes**. Only **Submit review** sends the summary and pending comments to GitHub.
 

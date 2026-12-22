@@ -53,8 +53,11 @@ fn gutter_thread_opens_a_reply_without_switching_tabs(cx: &mut TestAppContext) {
     click(cx, "pr-file-0");
     let gutter = cx.debug_bounds("pr-line-true-10").unwrap();
     let trigger = cx.debug_bounds("pr-trigger-true-10").unwrap();
-    assert_eq!(trigger.size, size(px(16.), px(16.)));
-    assert!(gutter.size.width > trigger.size.width);
+    let number = cx.debug_bounds("pr-number-true-10").unwrap();
+    assert_eq!(trigger.size, size(px(20.), px(20.)));
+    assert_eq!(trigger.center().y, gutter.center().y);
+    assert!(trigger.right() + px(4.) <= number.left());
+    assert!(number.size.width > px(0.) && number.right() < gutter.right());
     click(cx, "pr-trigger-true-10");
     assert!(cx.debug_bounds("pr-thread").is_some());
     cx.simulate_keystrokes("h i");
@@ -70,6 +73,29 @@ fn gutter_thread_opens_a_reply_without_switching_tabs(cx: &mut TestAppContext) {
             "hi"
         );
     });
+}
+
+#[gpui::test]
+fn pending_badge_keeps_the_number_in_place_in_both_layouts(cx: &mut TestAppContext) {
+    let (_dir, ide, cx) = setup(cx);
+    click(cx, "pr-file-0");
+    let number = cx.debug_bounds("pr-number-false-1").unwrap();
+    click(cx, "pr-number-false-1");
+    cx.simulate_keystrokes("n o t e cmd-enter");
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds("pr-number-false-1"), Some(number));
+    for (width, unified) in [(1400., false), (700., true)] {
+        cx.simulate_resize(size(px(width), px(640.)));
+        cx.run_until_parked();
+        assert_eq!(cx.update(|_, cx| ide.read(cx).vcs.unified), unified);
+        let badge = cx.debug_bounds("pr-trigger-false-1").unwrap();
+        let number = cx.debug_bounds("pr-number-false-1").unwrap();
+        assert!(badge.right() + px(4.) <= number.left());
+        click(cx, "pr-trigger-false-1");
+        assert!(cx.update(|_, cx| matches!(ide.read(cx).vcs.pulls.editor, Some(Editor::Line(_)))));
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+    }
 }
 
 #[gpui::test]
