@@ -1,5 +1,8 @@
 use super::*;
+use std::cell::OnceCell;
+mod log;
 use git::{Change, Commit, Diff, Filter, Operation as Op, Repo};
+pub use log::{BranchRow, GraphRow, RefGroup};
 #[derive(Clone, PartialEq)]
 pub enum GitAction {
     Toggle,
@@ -32,7 +35,9 @@ pub enum GitAction {
 }
 pub struct Vcs {
     pub repo: Repo,
+    branch_rows: OnceCell<Vec<BranchRow>>,
     pub log: Vec<Commit>,
+    commit_rows: log::CommitRows,
     pub files: Vec<Change>,
     pub selected: Option<usize>,
     pub filter: Filter,
@@ -61,7 +66,7 @@ pub struct Vcs {
     pub range: (usize, usize),
     pub error: String,
     pub log_focus: FocusHandle,
-    pub log_scroll: ScrollHandle,
+    pub log_scroll: UniformListScrollHandle,
     version: u64,
     details: u64,
     diff_id: u64,
@@ -77,12 +82,23 @@ impl Vcs {
                 .placeholder("Commit Message")
         });
         for field in [&search, &branch_search, &message] {
-            cx.subscribe(field, |_, _, _: &InputEvent, cx| cx.notify())
-                .detach()
+            cx.subscribe(field, |ide, field, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    if field == ide.vcs.branch_search {
+                        ide.vcs.branch_rows.take();
+                    } else if field == ide.vcs.search {
+                        ide.vcs.commit_rows = Default::default();
+                    }
+                }
+                cx.notify()
+            })
+            .detach()
         }
         Self {
             repo: Default::default(),
+            branch_rows: Default::default(),
             log: vec![],
+            commit_rows: Default::default(),
             files: vec![],
             selected: None,
             filter: Default::default(),
@@ -111,7 +127,7 @@ impl Vcs {
             range: (1, 1),
             error: String::new(),
             log_focus: cx.focus_handle(),
-            log_scroll: ScrollHandle::new(),
+            log_scroll: UniformListScrollHandle::new(),
             version: 0,
             details: 0,
             diff_id: 0,
@@ -193,21 +209,6 @@ impl Vcs {
     }
     pub fn current(&self) -> Option<&Commit> {
         self.selected.and_then(|i| self.log.get(i))
-    }
-    pub fn matching(&self, cx: &App) -> Vec<usize> {
-        let q = self.search.read(cx).value().to_lowercase();
-        self.log
-            .iter()
-            .enumerate()
-            .filter(|(_, r)| {
-                q.is_empty()
-                    || r.subject.to_lowercase().contains(&q)
-                    || r.hash.starts_with(&q)
-                    || r.author.to_lowercase().contains(&q)
-                    || r.body.to_lowercase().contains(&q)
-            })
-            .map(|(i, _)| i)
-            .collect()
     }
     pub fn menu_items(&self) -> Vec<(String, IdeCommand)> {
         use IdeCommand as A;

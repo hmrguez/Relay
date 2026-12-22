@@ -1,9 +1,10 @@
 use super::*;
 
 const STROKE: Pixels = px(1.);
+const LANE_WIDTH: Pixels = px(13.);
 
 fn lane_x(lane: usize) -> Pixels {
-    px((lane * 13 + 11) as f32)
+    LANE_WIDTH * lane + px(11.)
 }
 
 fn lane_center(bounds: Bounds<Pixels>, lane: usize, scale: f32) -> Point<Pixels> {
@@ -15,36 +16,21 @@ fn lane_center(bounds: Bounds<Pixels>, lane: usize, scale: f32) -> Point<Pixels>
     )
 }
 
-fn graph(row: &git::Commit, lanes: &mut Vec<String>) -> Canvas<()> {
-    let lane = lanes
-        .iter()
-        .position(|v| v == &row.hash)
-        .unwrap_or(lanes.len());
-    let incoming = lanes.len();
-    if lane < lanes.len() {
-        lanes.remove(lane);
-    }
-    let mut inserted = 0;
-    for parent in &row.parents {
-        if !lanes.contains(parent) {
-            lanes.insert(lane + inserted, parent.clone());
-            inserted += 1;
-        }
-    }
-    let mut outgoing = vec![];
-    for (i, p) in lanes.iter().enumerate() {
-        if row.parents.contains(p) {
-            outgoing.push((lane, i));
-        }
-        if i < lane || i >= lane + inserted {
-            outgoing.push((if i < lane { i } else { i - inserted + 1 }, i))
-        }
-    }
+fn graph(row: &git::Commit, layout: &vcs::GraphRow) -> Canvas<()> {
+    let vcs::GraphRow {
+        lane,
+        incoming,
+        outgoing,
+        inserted,
+        existing_parents,
+    } = layout.clone();
     let colors = [LANE1, LANE2, LANE3, LANE4, LANE5];
     let has_refs = !row.refs.is_empty();
     canvas(
         |_, _, _| (),
         move |bounds, _, w, _| {
+            let width = w.content_mask().bounds.right() - bounds.left();
+            let visible = (width / LANE_WIDTH).ceil() as usize + 1;
             let scale = w.scale_factor();
             let center = |i| lane_center(bounds, i, scale);
             let color = |i: usize| tone(colors[i % colors.len()]);
@@ -56,12 +42,23 @@ fn graph(row: &git::Commit, lanes: &mut Vec<String>) -> Canvas<()> {
                     w.paint_path(path, color(i));
                 }
             };
-            for i in 0..incoming {
+            for i in 0..incoming.min(visible) {
                 let mid = center(i);
                 connect(point(mid.x, bounds.top()), mid, i);
             }
-            for (a, b) in outgoing {
-                connect(center(a), point(center(b).x, bounds.bottom()), b);
+            let mut down = |a, b| connect(center(a), point(center(b).x, bounds.bottom()), b);
+            for b in existing_parents {
+                down(lane, b);
+            }
+            for b in 0..outgoing.min(visible + inserted) {
+                let from = if b < lane {
+                    b
+                } else if b < lane + inserted {
+                    lane
+                } else {
+                    b - inserted + 1
+                };
+                down(from, b);
             }
 
             let circle = |diameter: Pixels, bg| {
@@ -79,7 +76,7 @@ fn graph(row: &git::Commit, lanes: &mut Vec<String>) -> Canvas<()> {
         },
     )
     .flex_none()
-    .w(lane_x(lanes.len().max(lane + 1)))
+    .w(lane_x(outgoing.max(lane + 1)))
     .h_full()
 }
 
@@ -121,100 +118,109 @@ impl Ide {
                     cx,
                 ))
             });
-        let mut list = col()
-            .id("log-list")
-            .track_scroll(&g.log_scroll)
-            .flex_1()
-            .overflow_y_scroll()
-            .px(px(4.))
-            .bg(tone(BG));
-        let mut lanes = vec![];
         let matches = g.matching(cx);
-        if matches.is_empty() {
-            list = list.child(
-                dim(if g.error.is_empty() {
-                    "No commits".into()
-                } else {
-                    g.error.clone()
-                })
-                .p(px(10.)),
-            )
-        }
-        for i in matches {
-            let r = &g.log[i];
-            let hash = r.hash.clone();
-            let msg = format!(
-                "{}  {}  {}  {}  {}",
-                hash, r.subject, r.author, r.date, r.refs
-            );
-            let prefs = &cx.global::<Preferences>().behavior;
-            list = list.child(
-                list_item(("commit-row", i), A::Git(GitAction::Select(i)), cx)
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(move |v, _, w, cx| {
-                            v.pointer_action(A::Pick(Picker::GitRevision(hash.clone())), w, cx)
-                        }),
-                    )
-                    .h(px(24.))
-                    .pr(px(6.))
-                    .gap(px(8.))
-                    .flex_none()
-                    .when(g.selected == Some(i), |d| d.bg(tone(SELECTED)))
-                    .when(prefs.log_graph, |d| d.child(graph(r, &mut lanes)))
-                    .child(fitted(r.subject.clone(), false))
-                    .when(width > 570. && !r.refs.is_empty(), |d| {
-                        d.child(
-                            icon(if r.refs.contains("tag: ") {
-                                "tag"
-                            } else {
-                                "branch"
-                            })
-                            .size(px(13.))
-                            .text_color(tone(WARNING)),
-                        )
-                        .child(
-                            row()
-                                .w(px(95.))
-                                .flex_none()
-                                .text_color(tone(MUTED))
-                                .text_size(px(11.))
-                                .child(fitted(r.refs.clone(), true)),
-                        )
-                    })
-                    .when(prefs.log_author, |d| {
-                        d.child(
-                            row()
-                                .w(px(76.))
-                                .flex_none()
-                                .child(fitted(r.author.clone(), false)),
-                        )
-                    })
-                    .when(prefs.log_date && width > 570., |d| {
-                        d.child(
-                            row()
-                                .w(px(129.))
-                                .flex_none()
-                                .child(fitted(r.date.clone(), false)),
-                        )
-                    })
-                    .map(|d| self.full_label(d, msg)),
-            );
-        }
-        if g.log.len() >= f.limit.max(500) {
-            list = list.child(
-                click("older", A::Git(GitAction::More), cx)
-                    .h(px(31.))
-                    .flex_none()
-                    .child("Load Older Commits…"),
-            )
-        }
+        let older = g.log.len() >= f.limit.max(500);
+        let count = matches.len().max(1) + usize::from(older);
+        let list = uniform_list(
+            "log-list",
+            count,
+            cx.processor(move |v, range: std::ops::Range<usize>, _, cx| {
+                range.map(|pos| v.commit_row(pos, width, cx)).collect()
+            }),
+        )
+        .track_scroll(g.log_scroll.clone())
+        .flex_1()
+        .w_full();
         col()
             .flex_1()
             .h_full()
             .overflow_hidden()
             .child(tools)
-            .child(list)
+            .child(col().flex_1().px(px(4.)).bg(tone(BG)).child(list))
+    }
+
+    fn commit_row(&self, pos: usize, width: f32, cx: &Cx) -> AnyElement {
+        let g = &self.vcs;
+        let Some(&i) = g.matching(cx).get(pos) else {
+            if pos == 0 {
+                return row()
+                    .debug_selector(|| "log-empty".into())
+                    .h(px(24.))
+                    .pl(px(10.))
+                    .child(dim(if g.error.is_empty() {
+                        "No commits".into()
+                    } else {
+                        g.error.clone()
+                    }))
+                    .into_any_element();
+            }
+            return click("older", A::Git(GitAction::More), cx)
+                .debug_selector(|| "log-older".into())
+                .w_full()
+                .h(px(24.))
+                .child("Load Older Commits…")
+                .into_any_element();
+        };
+        let r = &g.log[i];
+        let hash = r.hash.clone();
+        let msg = format!(
+            "{}  {}  {}  {}  {}",
+            hash, r.subject, r.author, r.date, r.refs
+        );
+        let prefs = &cx.global::<Preferences>().behavior;
+        list_item(("commit-row", i), A::Git(GitAction::Select(i)), cx)
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |v, _, w, cx| {
+                    v.pointer_action(A::Pick(Picker::GitRevision(hash.clone())), w, cx)
+                }),
+            )
+            .w_full()
+            .h(px(24.))
+            .pr(px(6.))
+            .gap(px(8.))
+            .flex_none()
+            .when(g.selected == Some(i), |d| d.bg(tone(SELECTED)))
+            .when(prefs.log_graph, |d| d.child(graph(r, &g.graph(cx)[pos])))
+            .child(fitted(r.subject.clone(), false))
+            .debug_selector(move || format!("log-commit-{i}"))
+            .when(width > 570. && !r.refs.is_empty(), |d| {
+                d.child(
+                    icon(if r.refs.contains("tag: ") {
+                        "tag"
+                    } else {
+                        "branch"
+                    })
+                    .size(px(13.))
+                    .text_color(tone(WARNING)),
+                )
+                .child(
+                    row()
+                        .w(px(95.))
+                        .flex_none()
+                        .text_color(tone(MUTED))
+                        .text_size(px(11.))
+                        .child(fitted(r.refs.clone(), true)),
+                )
+            })
+            .when(prefs.log_author, |d| {
+                d.child(
+                    row()
+                        .w(px(76.))
+                        .flex_none()
+                        .child(fitted(r.author.clone(), false)),
+                )
+            })
+            .when(prefs.log_date && width > 570., |d| {
+                d.child(
+                    row()
+                        .w(px(129.))
+                        .flex_none()
+                        .child(fitted(r.date.clone(), false)),
+                )
+            })
+            .map(|d| self.full_label(d, msg))
+            .into_any_element()
     }
 }
 

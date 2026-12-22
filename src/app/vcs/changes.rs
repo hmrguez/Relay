@@ -33,6 +33,7 @@ impl Ide {
                             .retain(|p| repo.changes.iter().any(|c| &c.path == p));
                         v.branch = repo.branch.clone();
                         g.repo = repo;
+                        g.branch_rows.take();
                     }
                     Err(e) => g.error = e.to_string(),
                 }
@@ -42,6 +43,7 @@ impl Ide {
                         g.error = e.to_string();
                         vec![]
                     });
+                    g.commit_rows = Default::default();
                     g.selected = selected.and_then(|h| g.log.iter().position(|r| r.hash == h));
                     if g.selected.is_none() {
                         g.files.clear();

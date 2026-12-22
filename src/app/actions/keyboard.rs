@@ -108,7 +108,10 @@ impl Ide {
             && !m.platform
         {
             let indices = self.vcs.matching(cx);
-            let current = indices.iter().position(|i| Some(*i) == self.vcs.selected);
+            let current = self
+                .vcs
+                .selected
+                .and_then(|i| indices.binary_search(&i).ok());
             if k == "enter" {
                 if let (Some(row), Some(c)) = (self.vcs.current(), self.vcs.files.first()) {
                     GitAction::Diff(c.path.clone(), Some(row.hash.clone())).perform(self, w, cx)
@@ -122,7 +125,9 @@ impl Ide {
                     }
                 });
                 if let Some(i) = indices.get(p) {
-                    self.vcs.log_scroll.scroll_to_item(p);
+                    self.vcs
+                        .log_scroll
+                        .scroll_to_item(p, gpui::ScrollStrategy::Center);
                     GitAction::Select(*i).perform(self, w, cx)
                 }
             }

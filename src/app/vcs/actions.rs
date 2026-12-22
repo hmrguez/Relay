@@ -53,7 +53,7 @@ impl IdeAction for GitAction {
                 g.filter = f;
                 g.selected = None;
                 g.files.clear();
-                g.log_scroll = ScrollHandle::new();
+                g.log_scroll = UniformListScrollHandle::new();
                 w.focus(&g.log_focus);
                 ide.git_refresh(false, cx)
             }
