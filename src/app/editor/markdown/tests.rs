@@ -1,4 +1,48 @@
 use super::*;
+
+#[test]
+fn frontmatter_is_one_literal_block_and_preserves_source() {
+    for (marker, fields) in [
+        (
+            "---",
+            "title: café\r\ntags:\r\n  - **one**\r\nsummary: |\r\n  # text",
+        ),
+        ("+++", "title = \"café\""),
+        ("---", ""),
+    ] {
+        let source =
+            format!("{marker}  \r\n{fields}\r\n{marker}\r\n# Title\r\n\r\n---\r\n\r\nBody");
+        let mut doc = Document::parse(&source);
+        assert_eq!(doc.source(), source);
+        assert_eq!(doc.blocks.len(), 4);
+        assert_eq!(doc.blocks[0].kind, Kind::Metadata);
+        assert_eq!(doc.blocks[0].body, fields);
+        assert_eq!(doc.blocks[1].kind, Kind::Heading(1));
+        assert_eq!(doc.blocks[2].kind, Kind::Divider);
+        doc.blocks[1].body = "Updated".into();
+        assert_eq!(doc.source(), source.replace("# Title", "# Updated"));
+    }
+}
+
+#[test]
+fn frontmatter_requires_a_pair_of_fences_at_the_start_of_a_file() {
+    for source in [
+        "---",
+        "---\ntitle: open\n",
+        "---\n\n# Title\n+++",
+        "Intro\n\n---\n\nBody\n\n---",
+    ] {
+        let doc = Document::parse(source);
+        assert_eq!(doc.source(), source);
+        assert!(doc.blocks.iter().any(|b| b.kind == Kind::Divider));
+        assert!(!doc.blocks.iter().any(|b| b.kind == Kind::Metadata));
+    }
+    assert_eq!(
+        Document::message("---\ntitle: chat\n---")[0].kind,
+        Kind::Divider
+    );
+}
+
 #[test]
 fn block_edits_preserve_unrelated_source() {
     let s = "# 🦀\r\n\r\n* [X] café\r\n* next\r\n\r\n```rs\r\nfn main() {}\r\n```\r\n";

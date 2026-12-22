@@ -16,6 +16,9 @@ impl Markdown {
             return vec![];
         };
         let block = &self.doc.blocks[edit.index];
+        if block.kind == Metadata {
+            return vec![("×", "Delete", Delete)];
+        }
         let query = block
             .body
             .strip_prefix('/')
@@ -98,24 +101,22 @@ impl Markdown {
             return false;
         }
         let i = e.index;
+        let kind = self.doc.blocks[i].kind;
+        let multiline = kind.literal() || kind == Other;
         let input = e.input.clone();
         let k = key.key.as_str();
         let m = key.modifiers;
         if m.platform && !m.alt && !m.control {
             match k {
                 "z" => self.restore(m.shift, w, cx),
-                "b" => self.format_inline("**", w, cx),
-                "i" => self.format_inline("*", w, cx),
+                "b" if kind != Metadata => self.format_inline("**", w, cx),
+                "i" if kind != Metadata => self.format_inline("*", w, cx),
                 _ => return false,
             }
             return true;
         }
         if k == "enter" && m.shift && !m.control && !m.alt && !m.platform {
-            let hard_break = if matches!(self.doc.blocks[i].kind, Code | Other) {
-                ""
-            } else {
-                "  "
-            };
+            let hard_break = if multiline { "" } else { "  " };
             let line = format!("{hard_break}{}", self.doc.nl);
             input.update(cx, |s, cx| s.replace_text_in_range(None, &line, w, cx));
             return true;
@@ -145,7 +146,6 @@ impl Markdown {
         if cursor > block.body.len() || !block.body.is_char_boundary(cursor) {
             return false;
         }
-        let kind = block.kind;
         let len = block.body.len();
         if k == "backspace"
             && cursor == 0
@@ -169,7 +169,7 @@ impl Markdown {
             "down" if i + 1 < self.doc.blocks.len() && !block.body[cursor..].contains('\n') => {
                 self.edit(i + 1, 0, w, cx)
             }
-            "enter" if !matches!(kind, Code | Other) => {
+            "enter" if !multiline => {
                 if len == 0 && (kind.list() || kind == Quote) {
                     self.choose(Turn(Text), w, cx);
                 } else {
@@ -198,10 +198,10 @@ impl Markdown {
                     self.edit(i + 1, 0, w, cx);
                 }
             }
-            "backspace" if cursor == 0 && !matches!(kind, Code | Other) => {
+            "backspace" if cursor == 0 && !multiline => {
                 if kind != Text {
                     self.choose(Turn(Text), w, cx);
-                } else if i > 0 {
+                } else if i > 0 && self.doc.blocks[i - 1].kind != Metadata {
                     let offset = self.doc.blocks[i - 1].body.len();
                     let body = self.doc.blocks.remove(i).body;
                     self.doc.blocks[i - 1].body.push_str(&body);

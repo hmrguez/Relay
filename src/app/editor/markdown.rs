@@ -9,11 +9,16 @@ pub enum Kind {
     Task(bool),
     Quote,
     Code,
+    Metadata,
     Divider,
     Other,
 }
 
 impl Kind {
+    pub fn literal(self) -> bool {
+        matches!(self, Self::Code | Self::Metadata)
+    }
+
     pub fn list(self) -> bool {
         matches!(self, Self::Bullet | Self::Number | Self::Task(_))
     }
@@ -75,25 +80,25 @@ impl Block {
                 start = 2;
                 Kind::Quote
             }
+            Node::Yaml(_) | Node::Toml(_) => {
+                let first = source.find(['\r', '\n']).unwrap();
+                start = first + 1 + usize::from(source[first..].starts_with("\r\n"));
+                let (content, _) = source.rsplit_once(['\r', '\n']).unwrap();
+                end = content.trim_end_matches('\r').len().max(start);
+                Kind::Metadata
+            }
             Node::Code(_) if source.starts_with("```") || source.starts_with("~~~") => {
                 let Some((head, rest)) = source.split_once('\n') else {
                     return block;
                 };
-                let last = rest.rsplit('\n').next().unwrap();
+                let Some((body, last)) = rest.rsplit_once('\n') else {
+                    return block;
+                };
                 if !last.trim().starts_with(&head[..3]) {
                     return block;
                 }
                 start = head.len() + 1;
-                end = source.len() - last.len();
-                if end == start {
-                    return block;
-                }
-                if end > start {
-                    end -= 1;
-                    if source[..end].ends_with('\r') {
-                        end -= 1;
-                    }
-                }
+                end = start + body.trim_end_matches('\r').len();
                 Kind::Code
             }
             Node::ListItem(_) if !source.contains('\n') => {
@@ -147,6 +152,16 @@ pub struct Document {
 
 impl Document {
     pub fn parse(text: &str) -> Self {
+        let mut options = ParseOptions::gfm();
+        options.constructs.frontmatter = true;
+        Self::parse_with(text, &options)
+    }
+
+    pub fn message(text: &str) -> Vec<Block> {
+        Self::parse_with(text, &ParseOptions::gfm()).blocks
+    }
+
+    fn parse_with(text: &str, options: &ParseOptions) -> Self {
         let mut blocks = vec![];
         let mut cursor = 0;
         let mut push = |node: &Node| {
@@ -158,7 +173,7 @@ impl Document {
             blocks.push(block);
             cursor = b;
         };
-        if let Ok(Node::Root(root)) = to_mdast(text, &ParseOptions::gfm()) {
+        if let Ok(Node::Root(root)) = to_mdast(text, options) {
             for node in &root.children {
                 if let Node::List(list) = node {
                     for item in &list.children {

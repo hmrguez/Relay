@@ -67,14 +67,21 @@ impl Markdown {
         cx.notify();
     }
 
+    fn is_title(&self, i: usize) -> bool {
+        self.doc.blocks[i].kind == Kind::Heading(1)
+            && (i == 0 || (i == 1 && self.doc.blocks[0].kind == Kind::Metadata))
+    }
+
     fn edit(&mut self, i: usize, offset: usize, w: &mut Window, cx: &mut ContextMd) {
         let block = &self.doc.blocks[i];
         let input = cx.new(|cx| {
             InputState::new(w, cx)
                 .auto_grow(1, 60)
                 .soft_wrap(wrap_preview(cx))
-                .placeholder(if i == 0 && block.kind == Kind::Heading(1) {
+                .placeholder(if self.is_title(i) {
                     "Untitled"
+                } else if block.kind == Kind::Metadata {
+                    "Metadata"
                 } else {
                     "Type '/' for commands"
                 })
@@ -91,7 +98,14 @@ impl Markdown {
                     v.slash = (b.body.is_empty() || v.slash)
                         && body.starts_with('/')
                         && !body.contains('\n')
-                        && b.kind != Kind::Code;
+                        && !b.kind.literal();
+                    // Adjacent fences share a newline until the first field is added.
+                    if b.kind == Kind::Metadata
+                        && !body.is_empty()
+                        && !b.suffix.starts_with(['\r', '\n'])
+                    {
+                        b.suffix.insert_str(0, v.doc.nl);
+                    }
                     b.body = body.to_string();
                     v.menu = v.slash.then_some(0);
                     if let Some(kind) = commands::shortcut(&body)

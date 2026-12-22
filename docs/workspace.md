@@ -113,6 +113,8 @@ The editor reads UTF-8 files up to 5 MB. File search respects ignore rules and i
 
 Click a paragraph, heading, or list item to edit it in place. Inline Markdown marks appear while you edit the block. **Raw** shows the entire source, and **Preview** returns to the document. Both views use the same file and autosave rules.
 
+If a file starts with YAML front matter between two `---` lines or TOML front matter between two `+++` lines, click **Metadata** to edit the fields. Relay keeps the delimiters in the source.
+
 - Type `/` at the start of an empty block and filter by name, such as `/todo` or `/code`. Use the arrows and Return to choose a block type.
 - Press Return to start another block and Shift-Return for a line break. Return continues a list. Press it again on an empty item to leave the list.
 - Hover beside a block and click **+** to add one below. Drag the six-dot handle to reorder blocks, or click it to change the type, duplicate, or delete.

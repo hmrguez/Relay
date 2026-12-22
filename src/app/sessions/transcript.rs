@@ -9,7 +9,7 @@ pub(in crate::app) struct Turn {
 
 impl From<project::Message> for Turn {
     fn from(message: project::Message) -> Self {
-        let blocks = Document::parse(&message.text).blocks;
+        let blocks = Document::message(&message.text);
         Self { message, blocks }
     }
 }

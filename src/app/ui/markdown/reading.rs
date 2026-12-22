@@ -21,7 +21,7 @@ pub(super) fn type_size(kind: Kind, title: bool, compact: bool) -> (f32, f32) {
         Kind::Heading(2) => (17.5, 25.),
         Kind::Heading(3) => (16., 24.),
         Kind::Heading(_) => (15., 24.),
-        Kind::Code => (12.5, 20.),
+        Kind::Code | Kind::Metadata => (12.5, 20.),
         _ => (14., 23.),
     }
 }
@@ -34,7 +34,7 @@ pub(super) fn gap(blocks: &[Block], i: usize) -> f32 {
     }
     let prev = blocks[i - 1].kind;
     let next = blocks[i].kind;
-    let framed = |k| matches!(k, Kind::Code | Kind::Quote | Kind::Other | Kind::Divider);
+    let framed = |k: Kind| k.literal() || matches!(k, Kind::Quote | Kind::Other | Kind::Divider);
     match (prev, next) {
         (a, b) if a.list() && b.list() => 2.,
         (_, Kind::Heading(_)) => 16.,
@@ -90,6 +90,36 @@ pub(super) fn check(done: bool) -> Stateful<Div> {
 pub(super) fn body(block: &Block, origin: Origin, w: &mut Window, cx: &mut App) -> Div {
     match block.kind {
         Kind::Code => return code::panel(block, origin, w, cx),
+        Kind::Metadata => {
+            return col()
+                .debug_selector(|| "metadata".into())
+                .w_full()
+                .px(px(16.))
+                .py(px(12.))
+                .gap(px(6.))
+                .bg(tone(RAISED))
+                .border_1()
+                .border_color(tone(LINE))
+                .rounded(px(12.))
+                .child(
+                    div()
+                        .text_color(tone(MUTED))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child("Metadata"),
+                )
+                .when(!block.body.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .id("metadata-body")
+                            .w_full()
+                            .font_family(Theme::global(cx).mono_font_family.clone())
+                            .when(!wrap_preview(cx), |d| {
+                                d.overflow_x_scroll().whitespace_nowrap()
+                            })
+                            .child(block.body.clone()),
+                    )
+                });
+        }
         Kind::Divider => return div().py(px(11.)).child(div().h(px(1.)).bg(tone(EDGE))),
         Kind::Other if block.body.contains('|') => {
             if let Some(view) = table::render(&block.body, origin, w, cx) {
