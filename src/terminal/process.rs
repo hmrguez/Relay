@@ -23,6 +23,7 @@ pub(super) enum Kind {
     Shell,
     Run,
     Agent(Agent),
+    ClaudeComposer,
 }
 pub(super) struct Replies {
     input: mpsc::Sender<String>,
@@ -145,6 +146,10 @@ impl Process {
         cmd.cwd(root);
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
+        if matches!(kind, Kind::ClaudeComposer) {
+            // A predicted follow-up at the cursor looks like an unsent draft.
+            cmd.env("CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION", "false");
+        }
         cmd.env_remove("CLAUDECODE");
         cmd.env_remove("CODEX_THREAD_ID");
         let mut reader = pair.master.try_clone_reader()?;
@@ -172,6 +177,7 @@ impl Process {
                 input: input.clone(),
                 reports: Reports {
                     agent: match kind {
+                        Kind::ClaudeComposer => Some(Agent::Claude),
                         Kind::Agent(agent) => Some(agent),
                         _ => None,
                     },

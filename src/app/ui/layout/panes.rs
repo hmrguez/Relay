@@ -154,10 +154,17 @@ impl Ide {
                 )
             } else {
                 work = work.flex_col();
+                // Keep one editable line, attachment chips and the activity
+                // strip visible together even at the smallest stacked size.
+                let composer = self
+                    .sessions
+                    .chats
+                    .iter()
+                    .any(|c| &c.info.id == id && c.draft(cx).is_some());
                 let n = extent(
                     self.settings.session_height,
                     top * (f32::from(prefs.stack_percent) / 100.),
-                    130.,
+                    if composer { 190. } else { 130. },
                     top - 136.,
                 );
                 work_height -= (n + GAP) * split_fraction;

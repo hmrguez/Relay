@@ -37,14 +37,19 @@ impl EventEmitter<AgentEvent> for Terminal {}
 impl Terminal {
     pub fn spawn_agent(
         root: &Path,
-        agent: crate::project::Agent,
-        id: &str,
+        session: &crate::project::Session,
         resume: bool,
+        markdown: bool,
         cx: &mut App,
     ) -> anyhow::Result<Entity<Self>> {
-        let (program, args) = agent.command(id, resume);
+        let (program, args) = session.agent.command(&session.id, resume);
+        let kind = if markdown && session.agent == crate::project::Agent::Claude {
+            Kind::ClaudeComposer
+        } else {
+            Kind::Agent(session.agent)
+        };
         Ok(Self::with_process(
-            Process::start(root, &program, &args, Kind::Agent(agent))?,
+            Process::start(root, &program, &args, kind)?,
             cx,
         ))
     }

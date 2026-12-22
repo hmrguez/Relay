@@ -60,7 +60,7 @@ RELAY_CODEX="$(command -v codex)" dist/Relay.app/Contents/MacOS/Relay "/path/to/
 
 ### Read replies as Markdown
 
-With **Settings → Sessions → Markdown in agent terminals** enabled, Claude Code opens with a multiline composer. Press **Return** to send and **Shift-Return** to add a line. Each open Claude session keeps its own draft in memory.
+With **Settings → Sessions → Markdown in agent terminals** enabled, Claude Code opens with a multiline composer. Press **Return** to send and **Shift-Return** to add a line. Each open Claude session keeps its own draft in memory. Relay turns off CLI prompt suggestions for Claude processes launched in Markdown mode so predictions cannot be mistaken for an existing draft. Your saved Claude settings stay unchanged.
 
 Click **+** to choose files, drag files onto the composer, or paste a screenshot or files copied in Finder with **⌘V**. Click a file chip to remove it. Relay sends local `@` file references with your prompt. Pasted images use temporary files that Relay keeps available until you leave the project or quit. Claude may ask to read files outside the project.
 

@@ -200,7 +200,8 @@ impl Ide {
             if chat.pending {
                 chat.info.created = utils::now();
             }
-            match Terminal::spawn_agent(&self.root, chat.info.agent, &id, !chat.pending, cx) {
+            let rich = cx.global::<Preferences>().behavior.agent_markdown;
+            match Terminal::spawn_agent(&self.root, &chat.info, !chat.pending, rich, cx) {
                 Ok(term) => {
                     cx.subscribe_in(&term, w, Self::agent_event).detach();
                     cx.subscribe(&term, |_, _, _: &terminal::Exited, cx| cx.notify())

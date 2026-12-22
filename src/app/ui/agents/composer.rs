@@ -12,7 +12,7 @@ impl Ide {
             && draft.attachments.preparing == 0
             && (!draft.attachments.files.is_empty()
                 || !draft.input.read(cx).value().trim().is_empty());
-        let action = if busy && !blocked {
+        let action = if busy {
             "Stop response"
         } else {
             "Send message"
@@ -142,7 +142,8 @@ impl Ide {
                 }),
             )
             .min_h_0()
-            .overflow_hidden()
+            .id("draft-scroll")
+            .overflow_y_scroll()
             .px(px(4.))
             .debug_selector(|| "claude-input".into())
             .child(
@@ -208,7 +209,7 @@ impl Ide {
                             .child(agent(Agent::Claude))
                             .child(heading(title))
                             .child(spacer())
-                            .when(chat.busy() && chat.activity != Activity::Blocked, |d| {
+                            .when(chat.busy(), |d| {
                                 d.child(
                                     button_control(row().id("interrupt"))
                                         .cursor_pointer()

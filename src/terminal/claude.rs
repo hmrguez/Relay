@@ -14,7 +14,7 @@ impl ClaudeScreen {
     // copy tool arguments, reasoning, partial ANSI output or command results.
     fn read(screen: &Screen) -> Self {
         let (row, col) = screen.cursor_position();
-        let (rows, width) = screen.size();
+        let (_, width) = screen.size();
         let mut state = Self::default();
         let mut tool = None;
         for (i, line) in screen.rows(0, width).enumerate() {
@@ -29,7 +29,8 @@ impl ClaudeScreen {
                 let prompt = prompt.trim();
                 state.ready = prompt.is_empty() || prompt.starts_with("Try \"");
             }
-            if i + 6 >= usize::from(rows)
+            // The PTY may retain blank lines below the prompt after a resize.
+            if i.abs_diff(usize::from(row)) <= 5
                 && (line.starts_with("esc to interrupt")
                     || line.contains("(esc to interrupt")
                     || line.contains("· esc to interrupt")
@@ -41,8 +42,10 @@ impl ClaudeScreen {
                     "Working"
                 });
             }
-            if let Some(label) = line.strip_prefix('⏺').or_else(|| line.strip_prefix('●')) {
-                tool = match label.trim().split('(').next().unwrap_or_default() {
+            if let Some(label) = line.strip_prefix('⏺').or_else(|| line.strip_prefix('●'))
+                && let Some((name, _)) = label.split_once('(')
+            {
+                tool = match name.trim() {
                     "Bash" => Some("Running a command"),
                     "Read" => Some("Reading a file"),
                     "Edit" | "Update" | "Write" => Some("Editing a file"),
@@ -126,7 +129,7 @@ mod tests {
         assert!(!feed("\x1b[?25l").ready);
         assert!(!feed("\x1b[?25h\x1b[Kdraft\r\x1b[2C").ready);
         assert!(!feed("\r\x1b[K   ❯ 1. Yes").ready);
-        let live = feed("\x1b[20;1H⏺ Bash(secret)\r\n✻ Working… (esc to interrupt)\r\n❯ ");
+        let live = feed("\x1b[10;1H⏺ Bash(secret)\r\n✻ Working… (esc to interrupt)\r\n❯ ");
         assert_eq!(live.progress, Some("Running a command"));
         assert!(live.ready);
     }

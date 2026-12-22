@@ -59,6 +59,9 @@ impl Chat {
         .flatten()
     }
     pub(in crate::app) fn busy(&self) -> bool {
+        if self.activity == Activity::Blocked {
+            return false;
+        }
         self.activity == Activity::Working
             || self
                 .composer

@@ -105,3 +105,31 @@ fn clipboard_text_and_images_have_separate_lifetimes(cx: &mut TestAppContext) {
         "Inspect"
     );
 }
+
+#[gpui::test]
+fn short_stack_keeps_a_line_and_approval_visible(cx: &mut TestAppContext) {
+    let (root, ide, cx) = open_session(cx);
+    let path = root.path().join("notes.md");
+    fs::write(&path, "content").unwrap();
+    cx.simulate_resize(gpui::size(px(800.), px(540.)));
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            let input = v.sessions.chats[0].draft(cx).unwrap().input.clone();
+            v.sessions.split = true;
+            v.settings.session_height = 130.;
+            v.page = Page::Review;
+            v.sessions.chats[0].activity = super::terminal::Activity::Blocked;
+            v.attach_files(&input, &[path], None, w, cx);
+        })
+    });
+    cx.run_until_parked();
+    let live = cx.debug_bounds("claude-live").unwrap();
+    let chip = cx.debug_bounds("remove-attachment-0").unwrap();
+    let prompt = cx.debug_bounds("claude-input").unwrap();
+    let send = cx.debug_bounds("send-prompt").unwrap();
+    assert!(live.bottom() <= chip.top() && chip.bottom() <= prompt.top());
+    assert!(
+        prompt.size.height >= px(20.) && prompt.bottom() <= send.top() && send.bottom() <= px(540.),
+        "{prompt:?} {send:?}"
+    );
+}
