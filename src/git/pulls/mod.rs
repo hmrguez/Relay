@@ -9,10 +9,12 @@ use std::{
 
 mod discussion;
 mod files;
+mod stack;
 mod submit;
 pub use discussion::read as discussion;
 pub use discussion::{Comment, Discussion, Thread};
 pub use files::Source;
+pub use stack::Stack;
 pub use submit::{Anchor, Decision, Submission};
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -27,6 +29,12 @@ pub enum Scope {
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Pull {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    is_cross_repository: bool,
+    #[serde(skip)]
+    pub stack: Option<Stack>,
     pub number: u64,
     pub title: String,
     pub is_draft: bool,
@@ -101,7 +109,7 @@ pub fn list(root: &Path, scope: Scope, limit: usize) -> Result<Vec<Pull>> {
         "--limit",
         &count,
         "--json",
-        "number,title,author,isDraft,url,baseRefOid,headRefOid,baseRefName,headRefName",
+        "id,number,title,author,isDraft,url,baseRefOid,headRefOid,baseRefName,headRefName,isCrossRepository",
     ];
     match scope {
         Scope::All => (),
@@ -109,7 +117,9 @@ pub fn list(root: &Path, scope: Scope, limit: usize) -> Result<Vec<Pull>> {
         Scope::Assigned => args.extend(["--assignee", "@me"]),
         Scope::Requested => args.extend(["--search", "review-requested:@me"]),
     }
-    Ok(serde_json::from_slice(&gh(root, &args, None)?)?)
+    let mut rows: Vec<Pull> = serde_json::from_slice(&gh(root, &args, None)?)?;
+    stack::populate(root, &mut rows);
+    Ok(rows)
 }
 
 impl Pull {

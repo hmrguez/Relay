@@ -14,6 +14,13 @@ impl Ide {
             g.pull_source().map(|s| s.number)
         };
         let unified = g.unified;
+        // Keep stack navigation available with the sidebar closed or on the PR list.
+        let stack = g
+            .pulls
+            .current()
+            .filter(|p| Some(p.number) == pull_number)
+            .filter(|_| self.panel != Panel::Pulls || g.pulls.browsing || self.zoom.is_some())
+            .and_then(|p| p.stack.as_ref());
         let expanded = g.expanded;
         let path = diff.path.clone();
         let header = |rev: &str| {
@@ -137,6 +144,7 @@ impl Ide {
                 strip()
                     .h(px(33.))
                     .bg(tone(RAISED))
+                    .when_some(stack, |d, stack| d.child(self.stack_navigation(stack, cx)))
                     .map(|d| {
                         if unified && opening_pull {
                             d.child(header(""))

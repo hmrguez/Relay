@@ -43,11 +43,18 @@ impl Ide {
                                                 ),
                                             )
                                             .child(
-                                                row().child(
-                                                    fitted(label, false)
-                                                        .text_color(tone(MUTED))
-                                                        .text_size(px(12.)),
-                                                ),
+                                                row()
+                                                    .gap(px(5.))
+                                                    .child(
+                                                        fitted(label, false)
+                                                            .text_color(tone(MUTED))
+                                                            .text_size(px(12.)),
+                                                    )
+                                                    .when_some(pull.stack.as_ref(), |d, stack| {
+                                                        d.child(stack::chip(stack).debug_selector(
+                                                            move || format!("pull-stack-{index}"),
+                                                        ))
+                                                    }),
                                             ),
                                     ),
                                 pull.title.clone(),

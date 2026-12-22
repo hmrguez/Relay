@@ -12,6 +12,7 @@ impl Ide {
         let id = (self.load_id, p.begin());
         let root = self.root.clone();
         let same = p.review.as_ref().is_some_and(|r| r.pull.url == pull.url);
+        let mut rows = same.then(|| p.rows.clone());
         p.opening = (!same).then(|| pull.clone());
         if !same {
             p.review = None;
@@ -38,9 +39,13 @@ impl Ide {
             });
         }
         let diff_id = self.vcs.diff_id;
-        let task = cx
-            .background_executor()
-            .spawn(async move { api::load(&root, pull) });
+        let task = cx.background_executor().spawn(async move {
+            let mut review = api::load(&root, pull)?;
+            if let Some(rows) = &mut rows {
+                review.pull.refresh_stack(&root, rows);
+            }
+            Ok::<_, anyhow::Error>((review, rows))
+        });
         cx.spawn(async move |weak, cx| {
             let result = task.await;
             let _ = weak.update(cx, |v, cx| {
@@ -52,7 +57,7 @@ impl Ide {
                 p.opening = None;
                 let active = diff_id == v.vcs.diff_id;
                 match result {
-                    Ok(review) => {
+                    Ok((review, rows)) => {
                         let unchanged = p.review.as_ref().is_some_and(|r| {
                             r.pull.head_ref_oid == review.pull.head_ref_oid && r.base == review.base
                         });
@@ -71,7 +76,10 @@ impl Ide {
                         {
                             draft.decision = api::Decision::Comment;
                         }
-                        if let Some(row) = p.rows.iter_mut().find(|row| row.url == review.pull.url)
+                        if let Some(rows) = rows {
+                            p.rows = rows;
+                        } else if let Some(row) =
+                            p.rows.iter_mut().find(|row| row.url == review.pull.url)
                         {
                             *row = review.pull.clone()
                         }

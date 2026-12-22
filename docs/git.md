@@ -18,6 +18,7 @@ Press **⌘4** or **⇧⌘R**. Relay opens the Commit panel and shows the first 
 Install [GitHub CLI](https://cli.github.com/) and run `gh auth login` for github.com. Open **Git → Pull Requests** (⇧⌘P). Relay uses the current project’s GitHub repository. The refresh button reloads the list or the open review on demand.
 
 - Choose **All**, **Mine**, **Assigned**, or **Requested**. Filter loaded results by title, author, branch or number. Use ↑ and ↓ and press Return to open a PR.
+- A chip such as **1 / 4** marks a PR’s position in a stack, starting with the PR closest to the base branch. Use the chevrons beside the chip to review the previous or next PR. GitHub stacks work across filters. Relay also recognizes unambiguous branch chains among loaded PRs.
 - Use **J** and **K** to move between differences, including across files. Use **[** and **]** to switch files. Check off viewed files locally for this review. Escape returns to the list.
 - Open **Discussion** for the description, reviews, comments and inline threads. Relay renders Markdown in a read-only preview. Select text to copy it, or use the copy button on a code block. Click a thread’s location to jump to the line or click a comment icon in the diff to read its thread. Outdated comments remain available in Discussion.
 

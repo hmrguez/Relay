@@ -48,6 +48,7 @@ macro_rules! controls {
     }
 }
 controls! {
+    "stack" "M3 7l9-4.5L21 7l-9 4.5ZM3 12l9 4.5 9-4.5M3 17l9 4.5 9-4.5";
     // Workspace and navigation
     "laptop" "M4 16V6q0-2 2-2h12q2 0 2 2v10M2 16h20l-1 3H3Z";
     "agents" "M6 17c-3-.6-4-2.8-4-6.7C2 4.7 4.3 3 12 3s10 1.6 10 7.4c0 5.2-1.6 7.4-8.6 7.3L7.1 21q-1 .4-1-.8ZM7.4 9.9q1.6-2 3.1 0m3.3 0q1.6-2 3.1 0";

@@ -5,6 +5,7 @@ mod comments;
 mod compose;
 use comments::prose;
 mod files;
+mod stack;
 pub(super) fn pr(action: P) -> A {
     A::Git(GitAction::Pull(action))
 }
@@ -81,17 +82,22 @@ impl Ide {
                         .child(title.title.clone()),
                 )
                 .child(
-                    row().child(
-                        fitted(
-                            format!(
-                                "@{author}{}",
-                                if title.is_draft { "  ·  Draft" } else { "" }
-                            ),
-                            false,
+                    row()
+                        .gap(px(5.))
+                        .child(
+                            fitted(
+                                format!(
+                                    "@{author}{}",
+                                    if title.is_draft { "  ·  Draft" } else { "" }
+                                ),
+                                false,
+                            )
+                            .text_size(px(12.))
+                            .text_color(tone(MUTED)),
                         )
-                        .text_size(px(12.))
-                        .text_color(tone(MUTED)),
-                    ),
+                        .when_some(title.stack.as_ref(), |d, stack| {
+                            d.child(self.stack_navigation(stack, cx))
+                        }),
                 )
                 .child(
                     row()

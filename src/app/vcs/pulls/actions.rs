@@ -88,6 +88,27 @@ impl IdeAction for Action {
                     }
                 }
             }
+            Self::Stack(next) => {
+                if p.busy {
+                    return;
+                }
+                let Some(pull) = p
+                    .current()
+                    .and_then(|r| r.stack.as_ref())
+                    .and_then(|stack| stack.step(next))
+                else {
+                    return;
+                };
+                if let Some(cursor) = p
+                    .matching(cx)
+                    .iter()
+                    .position(|&i| p.rows[i].url == pull.url)
+                {
+                    p.cursor = cursor;
+                    p.scroll.scroll_to_item(cursor, ScrollStrategy::Center);
+                }
+                ide.load_pull(pull, w, cx)
+            }
             Self::Back => {
                 if p.busy && ide.vcs.diff.loading && ide.vcs.diff.path.is_empty() {
                     ide.vcs.diff = Arc::new(Diff {

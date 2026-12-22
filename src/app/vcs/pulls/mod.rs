@@ -18,6 +18,7 @@ pub enum Action {
     More,
     Refresh,
     Open(usize),
+    Stack(bool),
     Back,
     Web,
     Tab(Tab),
@@ -166,6 +167,11 @@ impl Ide {
                 match rows {
                     Ok(rows) => {
                         p.loaded = true;
+                        if let Some(review) = &mut p.review
+                            && let Some(row) = rows.iter().find(|r| r.url == review.pull.url)
+                        {
+                            review.pull.stack = row.stack.clone();
+                        }
                         p.rows = rows;
                         p.cursor = p.cursor.min(p.matching(cx).len().saturating_sub(1))
                     }
