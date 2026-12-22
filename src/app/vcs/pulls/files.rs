@@ -91,6 +91,9 @@ impl Ide {
         w: &mut Window,
         cx: &mut Cx,
     ) {
+        if self.vcs.pulls.busy {
+            return;
+        }
         let Some(i) = self.vcs.pull_index() else {
             return;
         };

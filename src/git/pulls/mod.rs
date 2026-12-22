@@ -9,8 +9,11 @@ use std::{
 
 mod discussion;
 mod files;
+mod submit;
+pub use discussion::read as discussion;
 pub use discussion::{Comment, Discussion, Thread};
 pub use files::Source;
+pub use submit::{Anchor, Decision, Submission};
 
 #[derive(Clone, Copy, PartialEq, Default)]
 pub enum Scope {
@@ -140,6 +143,10 @@ pub fn load(root: &Path, mut pull: Pull) -> Result<Review> {
         (discussion, task.join().unwrap())
     });
     let discussion = discussion?;
+    pull.title.clone_from(&discussion.title);
+    pull.is_draft = discussion.is_draft;
+    pull.head_ref_name.clone_from(&discussion.head_ref_name);
+    pull.base_ref_name.clone_from(&discussion.base_ref_name);
     let (base, files) = if discussion.head_ref_oid == pull.head_ref_oid
         && discussion.base_ref_oid == pull.base_ref_oid
     {

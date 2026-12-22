@@ -38,9 +38,9 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, Entity<Ide>, &mut Visua
     let review=Review{
         pull:serde_json::from_value(json!({"title":"Review","number":1,"isDraft":true,"author":{"login":"dev"},"url":"https://github.com/example/test/pull/1",
             "baseRefOid":base,"headRefOid":head,"headRefName":"feature","baseRefName":"main"})).unwrap(),
-        discussion:serde_json::from_value(json!({"body":"Summary","changedFiles":2,"headRefOid":head,"baseRefOid":base,
+        discussion:serde_json::from_value(json!({"body":"Summary","viewerDidAuthor":false,"title":"Review","headRefName":"feature","baseRefName":"main","isDraft":true,"changedFiles":2,"headRefOid":head,"baseRefOid":base,
             "comments":[],"reviews":[],"reviewThreads":[{"path":"new.txt","line":10,"diffSide":"LEFT","isResolved":false,"isOutdated":false,
-            "comments":[{"body":"Old side","createdAt":"2026-01-01"}]}]})).unwrap(),
+            "comments":[{"body":"Old side","databaseId":123,"createdAt":"2026-01-01"}]}]})).unwrap(),
         base,
         files:serde_json::from_value(json!([{"filename":"new.txt","previous_filename":"old.txt","status":"renamed","additions":2,"deletions":2},
             {"filename":"more.txt","status":"added","additions":1,"deletions":0}])).unwrap(),
@@ -93,8 +93,68 @@ fn pull_navigation_uses_both_revisions_and_keeps_the_checkout(cx: &mut TestAppCo
     cx.update(|w, cx| ide.update(cx, |v, cx| v.act(pr(P::Thread(0)), w, cx)));
     cx.run_until_parked();
     check(cx, 0, 1);
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            v.act(pr(P::Back), w, cx);
+            v.act(pr(P::Open(0)), w, cx);
+            assert!(!v.vcs.pulls.busy);
+        })
+    });
+    check(cx, 0, 1);
     assert_eq!(
         fs::read_to_string(dir.path().join("new.txt")).unwrap(),
         "uncommitted"
     );
+}
+
+#[gpui::test]
+fn pending_notes_stay_local_across_files_and_layouts(cx: &mut TestAppContext) {
+    use super::{Editor, Tab};
+    let (_dir, ide, cx) = setup(cx);
+    let click = |cx: &mut VisualTestContext, id: &'static str| {
+        let p = cx
+            .debug_bounds(id)
+            .unwrap_or_else(|| panic!("{id} missing"))
+            .center();
+        cx.simulate_click(p, Modifiers::default());
+        cx.run_until_parked();
+    };
+    click(cx, "pr-file-0");
+    click(cx, "pr-line-false-1");
+    cx.simulate_keystrokes("n o t e cmd-enter");
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let p = &ide.read(cx).vcs.pulls;
+        assert!(p.editor.is_none());
+        let notes = p.draft().unwrap().notes(cx);
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].0.path, "new.txt");
+        assert!(!notes[0].0.left);
+        assert_eq!(notes[0].1, "note");
+    });
+    click(cx, "pr-file-1");
+    click(cx, "pr-review");
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            assert!(matches!(v.vcs.pulls.editor, Some(Editor::Summary)));
+            let anchor = v.vcs.pulls.draft().unwrap().notes(cx)[0].0.clone();
+            v.act(pr(P::Remove(Editor::Line(anchor))), w, cx);
+            assert!(v.vcs.pulls.draft().unwrap().notes(cx).is_empty());
+            v.act(pr(P::Tab(Tab::Comments)), w, cx)
+        })
+    });
+    cx.run_until_parked();
+    cx.update(|w, cx| ide.update(cx, |v, cx| v.act(pr(P::Edit(Editor::Reply(123))), w, cx)));
+    cx.simulate_keystrokes("j k escape");
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let p = &ide.read(cx).vcs.pulls;
+        assert!(!p.sending && p.editor.is_none());
+        assert_eq!(
+            p.draft().unwrap().fields[&Editor::Reply(123)]
+                .read(cx)
+                .value(),
+            "jk"
+        );
+    });
 }

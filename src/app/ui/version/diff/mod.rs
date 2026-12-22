@@ -1,6 +1,7 @@
 use super::pulls::pr;
 use super::*;
 use vcs::pulls::{Action as P, Tab};
+mod gutter;
 mod rows;
 impl Ide {
     pub(in crate::app::ui) fn diff_view(&self, cx: &Cx) -> Div {

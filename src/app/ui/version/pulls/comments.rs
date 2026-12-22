@@ -76,7 +76,15 @@ impl Ide {
                                 .text_size(px(12.)),
                         )
                     })
-                    .children(t.comments.iter().map(message)),
+                    .children(t.comments.iter().map(message))
+                    .when_some(t.comments.first().and_then(|c| c.database_id), |d, id| {
+                        d.child(
+                            click(("reply", i), pr(P::Edit(Editor::Reply(id))), cx)
+                                .h(px(26.))
+                                .text_color(tone(LINK))
+                                .child("Reply…"),
+                        )
+                    }),
             )
         }
         col().flex_1().child(body)
@@ -89,7 +97,7 @@ fn location(t: &git::pulls::Thread) -> String {
         None => t.path.clone(),
     }
 }
-fn prose(text: &str) -> Div {
+pub(super) fn prose(text: &str) -> Div {
     div()
         .whitespace_normal()
         .line_height(px(19.))

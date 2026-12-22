@@ -2,7 +2,9 @@ use super::*;
 use git::pulls::{self as api, Pull, Review, Scope, Source};
 use std::collections::VecDeque;
 mod actions;
+mod compose;
 mod files;
+pub use compose::{Draft, Editor};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Tab {
@@ -23,10 +25,18 @@ pub enum Action {
     Step(bool),
     Viewed(usize),
     Thread(usize),
+    Edit(Editor),
+    Remove(Editor),
+    Done,
+    Decide(api::Decision),
+    Submit,
 }
 
 pub struct Pulls {
     pub search: Field,
+    pub editor: Option<Editor>,
+    pub sending: bool,
+    drafts: HashMap<String, Draft>,
     pub scope: Scope,
     pub rows: Vec<Pull>,
     pub limit: usize,
@@ -63,6 +73,9 @@ impl Pulls {
         .detach();
         Self {
             search,
+            editor: None,
+            sending: false,
+            drafts: Default::default(),
             scope: Scope::All,
             rows: vec![],
             limit: 100,
@@ -150,81 +163,5 @@ impl Ide {
         })
         .detach()
     }
-    fn load_pull(&mut self, pull: Pull, w: &mut Window, cx: &mut Cx) {
-        let p = &mut self.vcs.pulls;
-        let id = (self.load_id, p.begin());
-        let root = self.root.clone();
-        let same = p.review.as_ref().is_some_and(|r| r.pull.url == pull.url);
-        if !same {
-            p.review = None;
-            p.viewed.clear();
-            p.tab = Tab::Files;
-            p.file_scroll = Default::default();
-        }
-        let path = same.then(|| self.vcs.diff.path.clone());
-        p.browsing = false;
-        p.thread = None;
-        self.visit(Page::Review, cx);
-        self.focus_page(w, cx);
-        self.vcs.diff_id += 1;
-        let diff_id = self.vcs.diff_id;
-        self.vcs.revision = None;
-        self.vcs.diff = Arc::new(Diff {
-            message: format!("Loading #{}…", pull.number),
-            ..Default::default()
-        });
-        let task = cx
-            .background_executor()
-            .spawn(async move { api::load(&root, pull) });
-        cx.spawn(async move |weak, cx| {
-            let result = task.await;
-            let _ = weak.update(cx, |v, cx| {
-                let p = &mut v.vcs.pulls;
-                if id != (v.load_id, p.generation) {
-                    return;
-                }
-                p.busy = false;
-                let active = diff_id == v.vcs.diff_id;
-                match result {
-                    Ok(review) => {
-                        if !p.review.as_ref().is_some_and(|r| {
-                            r.pull.head_ref_oid == review.pull.head_ref_oid && r.base == review.base
-                        }) {
-                            p.sources.clear();
-                            p.viewed.clear();
-                        }
-                        let i = review
-                            .files
-                            .iter()
-                            .position(|f| Some(&f.filename) == path.as_ref())
-                            .unwrap_or_default();
-                        let empty = review.files.is_empty();
-                        p.review = Some(review);
-                        if active {
-                            if empty {
-                                v.vcs.diff = Arc::new(Diff {
-                                    message: "No changed files".into(),
-                                    ..Default::default()
-                                })
-                            } else {
-                                v.pull_file(i, None, cx)
-                            }
-                        }
-                    }
-                    Err(e) => {
-                        p.error = e.to_string();
-                        p.browsing = p.review.is_none();
-                        if active {
-                            v.vcs.diff = Arc::new(Diff {
-                                message: "Could not load pull request".into(),
-                                ..Default::default()
-                            })
-                        }
-                    }
-                }
-                cx.notify()
-            });
-        })
-        .detach()
-    }
 }
+mod load;

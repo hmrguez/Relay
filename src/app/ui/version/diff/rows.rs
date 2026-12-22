@@ -1,3 +1,4 @@
+use super::gutter::{fold_seam, gutter_button};
 use super::*;
 use gpui_component::scroll::{Scrollbar, ScrollbarShow};
 use vcs::horizontal::{BAR_HEIGHT, FONT_SIZE, INSET, LINE_NUMBER, MARKER};
@@ -24,6 +25,18 @@ impl Ide {
                 }
             }
         }
+        let pending = g
+            .pulls
+            .draft()
+            .filter(|d| g.pull_source().is_some_and(|s| s.head == d.head))
+            .map(|d| {
+                d.notes(cx)
+                    .into_iter()
+                    .filter(|(a, _)| a.path == diff.path)
+                    .map(|(a, _)| (a.left, a.line))
+                    .collect::<HashSet<_>>()
+            })
+            .unwrap_or_default();
         let render = move |index: usize| {
             let (index, hidden) = if expanded {
                 (index, 0)
@@ -105,22 +118,14 @@ impl Ide {
                             d.border_l_2().border_color(tone(LINK))
                         })
                         .map(|d| {
-                            if let Some(t) = thread {
-                                let weak = weak.clone();
-                                d.child(
-                                    row()
-                                        .id((if left { "old-line" } else { "new-line" }, number))
-                                        .size_full()
-                                        .justify_center()
-                                        .cursor_pointer()
-                                        .bg(tone(SELECTED))
-                                        .child(icon("messages").text_color(tone(LINK)))
-                                        .tooltip(|w, cx| Tooltip::new("Show thread").build(w, cx))
-                                        .on_click(move |_, w, cx| {
-                                            let _ = weak
-                                                .update(cx, |v, cx| v.act(pr(P::Thread(t)), w, cx));
-                                        }),
-                                )
+                            if pull && (l.changed || thread.is_some()) {
+                                let key = (left, number);
+                                d.child(gutter_button(
+                                    key,
+                                    thread,
+                                    pending.contains(&key),
+                                    weak.clone(),
+                                ))
                             } else {
                                 d.pr(px(6.)).child(dim(number.to_string()))
                             }
@@ -216,28 +221,4 @@ impl Ide {
                 )
             })
     }
-}
-fn fold_seam() -> impl IntoElement {
-    canvas(
-        |_, _, _| (),
-        |b, _, w, _| {
-            let half_waves = (f32::from(b.size.width) / 8.).round().max(1.) as usize;
-            let step = b.size.width / half_waves as f32;
-            let start = b.origin + point(px(0.), b.size.height / 2.);
-            let mut path = PathBuilder::stroke(px(1.));
-            path.move_to(start);
-            for i in 0..half_waves {
-                let y = if i % 2 == 0 { px(-3.) } else { px(3.) };
-                path.curve_to(
-                    start + point(step * (i + 1) as f32, px(0.)),
-                    start + point(step * (i as f32 + 0.5), y),
-                );
-            }
-            if let Ok(path) = path.build() {
-                w.paint_path(path, Hsla::from(tone(MUTED)).opacity(0.42));
-            }
-        },
-    )
-    .flex_1()
-    .h(px(8.))
 }

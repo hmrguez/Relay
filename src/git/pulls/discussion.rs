@@ -4,6 +4,11 @@ use super::*;
 #[serde(rename_all = "camelCase")]
 pub struct Discussion {
     pub body: String,
+    pub viewer_did_author: bool,
+    pub title: String,
+    pub head_ref_name: String,
+    pub base_ref_name: String,
+    pub is_draft: bool,
     pub changed_files: usize,
     pub head_ref_oid: String,
     pub base_ref_oid: String,
@@ -30,14 +35,15 @@ pub struct Comment {
     pub body: String,
     pub created_at: String,
     pub state: Option<String>,
+    pub database_id: Option<u64>,
 }
 
-const FIELDS: &str = r#"body changedFiles headRefOid baseRefOid
+const FIELDS: &str = r#"body title isDraft headRefName baseRefName viewerDidAuthor changedFiles headRefOid baseRefOid
 comments(first:100,after:$comments){pageInfo{endCursor hasNextPage} nodes{author{login} body createdAt}}
 reviews(first:100,after:$reviews){pageInfo{endCursor hasNextPage} nodes{author{login} body createdAt state}}
 reviewThreads(first:50,after:$reviewThreads){pageInfo{endCursor hasNextPage} nodes{
     id path line originalLine diffSide isOutdated isResolved
-    comments(first:50){pageInfo{endCursor hasNextPage} nodes{author{login} body createdAt}}
+    comments(first:50){pageInfo{endCursor hasNextPage} nodes{author{login} body createdAt databaseId}}
 }}"#;
 
 fn more(connection: &Value) -> Option<&str> {
@@ -60,7 +66,7 @@ fn thread_comments(root: &Path, thread: &mut Value) -> Result<()> {
         );
         let Some(cursor) = more(&comments) else { break };
         let input = json!({"query":r#"query($id:ID!,$cursor:String!){node(id:$id){...on PullRequestReviewThread{
-            comments(first:100,after:$cursor){pageInfo{endCursor hasNextPage} nodes{author{login} body createdAt}}
+            comments(first:100,after:$cursor){pageInfo{endCursor hasNextPage} nodes{author{login} body createdAt databaseId}}
         }}}"#,"variables":{"id":thread["id"],"cursor":cursor}});
         let mut data: Value = serde_json::from_slice(&gh(
             root,
@@ -73,7 +79,7 @@ fn thread_comments(root: &Path, thread: &mut Value) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn read(root: &Path, pull: &Pull) -> Result<Discussion> {
+pub fn read(root: &Path, pull: &Pull) -> Result<Discussion> {
     let query = format!(
         r#"query($owner:String!,$name:String!,$number:Int!,$comments:String,$reviews:String,$reviewThreads:String){{
         repository(owner:$owner,name:$name){{pullRequest(number:$number){{{FIELDS}}}}}

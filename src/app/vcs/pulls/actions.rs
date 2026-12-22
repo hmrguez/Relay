@@ -2,10 +2,38 @@ use super::*;
 impl IdeAction for Action {
     fn perform(self, ide: &mut Ide, w: &mut Window, cx: &mut Cx) {
         let p = &mut ide.vcs.pulls;
+        if p.sending {
+            return;
+        }
         if p.busy && !p.browsing && self != Self::Back && self != Self::Web {
             return;
         }
         match self {
+            Self::Edit(editor) => ide.compose(editor, w, cx),
+            Self::Remove(key) => {
+                if let Some(r) = &p.review
+                    && let Some(draft) = p.drafts.get_mut(&r.pull.url)
+                {
+                    draft.fields.remove(&key);
+                    if p.editor.as_ref() == Some(&key) {
+                        p.editor = None;
+                        ide.focus_page(w, cx)
+                    }
+                }
+            }
+            Self::Decide(decision) => {
+                if let Some(r) = &p.review
+                    && let Some(draft) = p.drafts.get_mut(&r.pull.url)
+                {
+                    draft.decision = decision;
+                }
+            }
+            Self::Done => {
+                p.editor = None;
+                p.error.clear();
+                ide.focus_page(w, cx)
+            }
+            Self::Submit => ide.submit_review(w, cx),
             Self::Filter(scope) => {
                 p.scope = scope;
                 p.rows.clear();
@@ -33,26 +61,41 @@ impl IdeAction for Action {
                 }
             }
             Self::Open(index) => {
+                let showing = ide.vcs.pull_index().is_some();
+                let p = &mut ide.vcs.pulls;
                 if let Some(pull) = p.rows.get(index).cloned() {
                     p.cursor = p
                         .matching(cx)
                         .iter()
                         .position(|i| *i == index)
                         .unwrap_or_default();
-                    ide.load_pull(pull, w, cx)
+                    if showing
+                        && p.review.as_ref().is_some_and(|r| {
+                            r.pull.url == pull.url
+                                && r.pull.head_ref_oid == pull.head_ref_oid
+                                && r.pull.base_ref_oid == pull.base_ref_oid
+                        })
+                    {
+                        p.browsing = false;
+                        p.error.clear();
+                        p.tab = Tab::Files;
+                        p.thread = None;
+                        p.editor = None;
+                        ide.visit(Page::Review, cx);
+                        ide.focus_page(w, cx);
+                    } else {
+                        ide.load_pull(pull, w, cx)
+                    }
                 }
             }
             Self::Back => {
-                if p.busy
-                    && p.review.is_none()
-                    && ide.page == Page::Review
-                    && ide.vcs.diff.path.is_empty()
-                {
+                if p.busy && ide.page == Page::Review && ide.vcs.diff.path.is_empty() {
                     ide.vcs.diff = Arc::new(Diff {
                         message: "Select a pull request".into(),
                         ..Default::default()
                     });
                 }
+                p.editor = None;
                 p.browsing = true;
                 p.generation += 1;
                 p.busy = false;
@@ -65,6 +108,7 @@ impl IdeAction for Action {
                 }
             }
             Self::Tab(tab) => {
+                p.editor = None;
                 p.tab = tab;
                 p.thread = None;
                 ide.panel = Panel::Pulls;
@@ -92,6 +136,7 @@ impl IdeAction for Action {
                 };
                 p.browsing = false;
                 ide.panel = Panel::Pulls;
+                p.editor = None;
                 p.tab = Tab::Comments;
                 p.thread = Some(index);
                 if !thread.is_outdated
@@ -115,6 +160,21 @@ impl Ide {
         w: &mut Window,
         cx: &mut Cx,
     ) -> bool {
+        if self.panel == Panel::Pulls
+            && let Some(editor) = &self.vcs.pulls.editor
+            && let Some(draft) = self.vcs.pulls.draft()
+            && draft.fields[editor].focus_handle(cx).is_focused(w)
+        {
+            if key.key == "escape"
+                || (key.key == "enter"
+                    && key.modifiers.platform
+                    && matches!(editor, Editor::Line(_)))
+            {
+                Action::Done.perform(self, w, cx);
+                return true;
+            }
+            return false;
+        }
         if key.modifiers.modified() {
             return false;
         }
