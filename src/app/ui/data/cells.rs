@@ -1,12 +1,19 @@
 use super::*;
 
-type Cell = (usize, usize);
+mod header;
+pub(super) use header::Header;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Target {
+    Header(usize),
+    Cell(usize, usize),
+}
 const PADDING: f32 = 12.;
 const FONT_SIZE: f32 = 12.;
 
 #[derive(Default)]
 pub(super) struct Hover {
-    cell: Option<Cell>,
+    cell: Option<Target>,
     origin: Point<Pixels>,
     pending: Option<Task<()>>,
     copied: bool,
@@ -20,7 +27,7 @@ impl Hover {
         *self = Self::default();
     }
 
-    fn moved(&mut self, cell: Cell, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+    fn moved(&mut self, cell: Target, event: &MouseMoveEvent, cx: &mut Context<Self>) {
         if event.dragging() {
             return self.clear(cx);
         }
@@ -44,7 +51,20 @@ impl Hover {
     }
 }
 
-pub(super) fn column(width: f32) -> Div {
+fn track(view: Stateful<Div>, target: Target, hover: &Entity<Hover>) -> Stateful<Div> {
+    let movement = hover.clone();
+    let leave = hover.clone();
+    view.on_mouse_move(move |event, _, cx| {
+        movement.update(cx, |h, cx| h.moved(target, event, cx));
+    })
+    .on_hover(move |inside, _, cx| {
+        if !inside && leave.read(cx).cell == Some(target) {
+            leave.update(cx, Hover::clear);
+        }
+    })
+}
+
+fn column(width: f32) -> Div {
     div()
         .w(px(width))
         .flex_none()
@@ -69,14 +89,13 @@ pub(super) fn result_row(i: usize, hover: Entity<Hover>, cx: &Cx) -> Stateful<Di
 
 pub(super) fn result_cell(
     width: f32,
-    at: Cell,
+    at: (usize, usize),
     value: String,
     hover: &Entity<Hover>,
     w: &Window,
     cx: &App,
 ) -> Stateful<Div> {
-    let movement = hover.clone();
-    let leave = hover.clone();
+    let target = Target::Cell(at.0, at.1);
     let state = hover.read(cx);
     let value = SharedString::from(value);
     column(width)
@@ -90,15 +109,8 @@ pub(super) fn result_cell(
         } else {
             value.clone()
         }))
-        .on_mouse_move(move |event, _, cx| {
-            movement.update(cx, |h, cx| h.moved(at, event, cx));
-        })
-        .on_hover(move |inside, _, cx| {
-            if !inside && leave.read(cx).cell == Some(at) {
-                leave.update(cx, Hover::clear);
-            }
-        })
-        .when(state.cell == Some(at) && state.pending.is_none(), |d| {
+        .map(|d| track(d, target, hover))
+        .when(state.cell == Some(target) && state.pending.is_none(), |d| {
             let hover = hover.clone();
             d.children(preview(&value, width, state.origin, w, cx))
                 .child(
@@ -153,7 +165,6 @@ fn preview(
     }
 
     let viewport = w.viewport_size();
-    let above = origin.y > viewport.height / 2.;
     let popup = div()
         .id("cell-preview")
         .debug_selector(|| "cell-preview".into())
@@ -178,6 +189,11 @@ fn preview(
         )
         // Keep the cell hovered while the pointer scrolls the preview.
         .on_mouse_move(|_, _, cx| cx.stop_propagation());
+    Some(popover(popup, origin, w))
+}
+
+fn popover(popup: impl IntoElement, origin: Point<Pixels>, w: &Window) -> Div {
+    let above = origin.y > w.viewport_size().height / 2.;
     let anchor = anchored()
         .anchor(if above {
             Corner::BottomLeft
@@ -186,13 +202,11 @@ fn preview(
         })
         .snap_to_window_with_margin(px(8.))
         .child(popup);
-    Some(
-        div()
-            .absolute()
-            .left_0()
-            .top(if above { relative(0.) } else { relative(1.) })
-            .child(deferred(anchor)),
-    )
+    div()
+        .absolute()
+        .left_0()
+        .top(if above { relative(0.) } else { relative(1.) })
+        .child(deferred(anchor))
 }
 
 #[cfg(test)]

@@ -104,7 +104,7 @@ impl Ide {
         };
         let task = cx.background_executor().spawn(async move {
             if let Some(s) = source {
-                (s.sql(&sql, write), Ok(vec![]))
+                (s.query(&sql, write), Ok(vec![]))
             } else {
                 let path = path.unwrap();
                 (database::query(&path, &sql, write), database::tables(&path))

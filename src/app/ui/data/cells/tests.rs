@@ -26,7 +26,16 @@ fn copy_follows_a_paused_pointer(cx: &mut TestAppContext) {
             v.console.db = Some(root.path().join("sample.db"));
             v.console.view = DataView::Console;
             v.console.grid = database::Grid {
-                columns: vec!["id".into(), "description".into()],
+                columns: vec![
+                    database::Column {
+                        name: "id".into(),
+                        data_type: "INTEGER".into(),
+                    },
+                    database::Column {
+                        name: "description".into(),
+                        data_type: "TEXT".into(),
+                    },
+                ],
                 rows: vec![vec!["42".into(), value.clone()]; 50],
                 ..Default::default()
             };
@@ -48,7 +57,11 @@ fn copy_follows_a_paused_pointer(cx: &mut TestAppContext) {
     cx.simulate_mouse_move(first, None, Modifiers::default());
     pause(cx, 200);
     cx.simulate_mouse_move(column.center(), None, Modifiers::default());
-    pause(cx, 350);
+    pause(cx, 299);
+    assert!(cx.debug_bounds("column-type-1").is_none());
+    pause(cx, 1);
+    let tip = cx.debug_bounds("column-type-1").unwrap();
+    assert!(tip.bottom() <= column.top() || tip.top() >= column.bottom());
     assert!(cx.debug_bounds("copy-cell").is_none());
     assert!(cx.debug_bounds("cell-preview").is_none());
     cx.simulate_mouse_move(first, None, Modifiers::default());

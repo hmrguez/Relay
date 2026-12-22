@@ -111,7 +111,7 @@ impl Ide {
             .columns
             .iter()
             .enumerate()
-            .map(|(i, name)| {
+            .map(|(i, column)| {
                 let longest = grid
                     .rows
                     .iter()
@@ -120,7 +120,7 @@ impl Ide {
                     .map(|s| s.chars().take(40).count())
                     .max()
                     .unwrap_or_default();
-                (longest.max(name.chars().count()) as f32 * 7.8 + 28.).clamp(54., 320.)
+                (longest.max(column.name.chars().count()) as f32 * 7.8 + 28.).clamp(54., 320.)
             })
             .collect();
         let offset = self.row_offset(cx);
@@ -155,11 +155,10 @@ impl Ide {
                     .flex_none()
                     .font_weight(FontWeight::MEDIUM)
                     .when(offset.is_some(), |d| d.child(number("#".into())))
-                    .children((0..count).map(|i| {
-                        cells::column(widths[i])
-                            .debug_selector(|| format!("column-{i}"))
-                            .truncate()
-                            .child(grid.columns[i].clone())
+                    .children((0..count).map(|i| cells::Header {
+                        index: i,
+                        column: grid.columns[i].clone(),
+                        width: widths[i],
                     })),
             );
         } else if grid.message.is_empty() {

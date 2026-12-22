@@ -3,9 +3,16 @@ use anyhow::{Result, bail};
 pub use browse::{PageRequest, Relation, RelationKind};
 use rusqlite::{Connection, OpenFlags, types::ValueRef};
 use std::path::Path;
+
+#[derive(Clone, Default, serde::Deserialize)]
+pub struct Column {
+    pub name: String,
+    pub data_type: String,
+}
+
 #[derive(Default)]
 pub struct Grid {
-    pub columns: Vec<String>,
+    pub columns: Vec<Column>,
     pub rows: Vec<Vec<String>>,
     pub message: String,
 }
@@ -46,10 +53,13 @@ fn read_grid(
     if !write && !stmt.readonly() {
         bail!("Enable writes to modify this database")
     }
-    let columns: Vec<_> = stmt
-        .column_names()
+    let mut columns: Vec<_> = stmt
+        .columns()
         .into_iter()
-        .map(str::to_string)
+        .map(|column| Column {
+            name: column.name().to_owned(),
+            data_type: column.decl_type().unwrap_or_default().to_owned(),
+        })
         .collect();
     if columns.is_empty() {
         let n = stmt.execute([])?;
@@ -58,6 +68,8 @@ fn read_grid(
             ..Default::default()
         });
     }
+    // Undeclared SQLite expressions can vary in type across result rows.
+    let mut observed = vec![None; columns.len()];
     let mut result = stmt.query(params)?;
     let mut rows = vec![];
     while let Some(row) = result.next()? {
@@ -65,8 +77,15 @@ fn read_grid(
             break;
         }
         let mut cells = vec![];
-        for i in 0..columns.len() {
-            cells.push(match row.get_ref(i)? {
+        for (i, column) in columns.iter_mut().enumerate() {
+            let value = row.get_ref(i)?;
+            if column.data_type.is_empty() && value != ValueRef::Null {
+                let kind = value.data_type();
+                if *observed[i].get_or_insert(kind) != kind {
+                    column.data_type = "Mixed".into();
+                }
+            }
+            cells.push(match value {
                 ValueRef::Null => "NULL".into(),
                 ValueRef::Integer(n) => n.to_string(),
                 ValueRef::Real(f) => f.to_string(),
@@ -75,6 +94,14 @@ fn read_grid(
             });
         }
         rows.push(cells)
+    }
+    for (column, kind) in columns.iter_mut().zip(observed) {
+        if column.data_type.is_empty() {
+            column.data_type = match kind {
+                None => "Dynamic".into(),
+                Some(kind) => kind.to_string().to_uppercase(),
+            };
+        }
     }
     Ok(Grid {
         columns,
@@ -96,6 +123,19 @@ pub(crate) fn row_count(n: usize, affected: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sqlite_result_types() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch("CREATE TABLE sample(id INTEGER PRIMARY KEY, price DECIMAL(9,2))")?;
+        let grid = read_grid(&db, "SELECT price AS total, id FROM sample", false, [])?;
+        assert_eq!(grid.columns[0].name, "total");
+        assert_eq!(grid.columns[0].data_type, "DECIMAL(9,2)");
+        assert_eq!(grid.columns[1].data_type, "INTEGER");
+        let grid = read_grid(&db, "SELECT 1, NULL UNION ALL SELECT 'a', 2", false, [])?;
+        assert_eq!(grid.columns[0].data_type, "Mixed");
+        assert_eq!(grid.columns[1].data_type, "INTEGER");
+        Ok(())
+    }
     #[test]
     fn sqlite_browser() {
         let p = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());

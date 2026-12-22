@@ -114,7 +114,7 @@ impl Ide {
                     ..Default::default()
                 });
                 if !table.grid.columns.is_empty() {
-                    table.columns.clone_from(&table.grid.columns);
+                    table.columns = table.grid.columns.iter().map(|c| c.name.clone()).collect();
                 }
                 table.more = table.grid.rows.len() > table.request.limit;
                 table.grid.rows.truncate(table.request.limit);

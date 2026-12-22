@@ -119,7 +119,22 @@ impl PageRequest {
             };
             format!("{from} WHERE {predicate}")
         };
-        source.sql(&self.sql(&from, order), false)
+        let sql = self.sql(&from, order);
+        if self.relation.kind == RelationKind::Columns {
+            return source.query(&sql, false);
+        }
+        let metadata = format!(
+            "SELECT coalesce(json_agg(cols), '[]') FROM (
+                SELECT a.attname AS name, pg_catalog.format_type(a.atttypid, a.atttypmod) AS data_type
+                FROM pg_catalog.pg_attribute a
+                JOIN pg_catalog.pg_class t ON t.oid = a.attrelid
+                JOIN pg_catalog.pg_namespace n ON n.oid = t.relnamespace
+                WHERE n.nspname = {} AND t.relname = {} AND a.attnum > 0 AND NOT a.attisdropped
+                ORDER BY a.attnum
+            ) cols",
+            pg_literal(schema), pg_literal(name)
+        );
+        source.run_sql(&sql, false, Some(&metadata))
     }
 }
 

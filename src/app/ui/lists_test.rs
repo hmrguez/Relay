@@ -39,7 +39,12 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
             v.console.tables = vec!["table".into()];
             v.console.view = super::DataView::Console;
             v.console.grid = database::Grid {
-                columns: (0..20).map(|i| format!("Column {i}")).collect(),
+                columns: (0..20)
+                    .map(|i| database::Column {
+                        name: format!("Column {i}"),
+                        ..Default::default()
+                    })
+                    .collect(),
                 rows: vec![vec!["sample".into(); 20]; 500],
                 message: "500 rows".into(),
             };

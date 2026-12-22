@@ -20,6 +20,8 @@ Press **⌘F** in the grid or click **Filter rows** to search the whole table. C
 
 Use the arrows below the grid to move between pages or return to the first row. The page size menu offers 25, 50, 100 or 200 rows. Refresh reloads the current page. Rows can move between pages if the database changes.
 
+Pause over a column header to see its data type. For SQLite expressions without a declared type, Relay uses the non-null values in the result and shows **Mixed** if their types differ.
+
 Pause over a cell in a table or query result to reveal the copy icon. If the value doesn’t fit, a preview appears at the same time. Move the pointer into the preview to scroll through long values. Click the copy icon to copy the cell, or click elsewhere in the row to copy the whole row as tab-separated text.
 
 ## SQLite
