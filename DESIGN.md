@@ -133,7 +133,7 @@ Keep panes flat with single-point dividers. Use the stronger control border and 
 
 ## Shapes
 
-Clip panel contents to 12-point corners. Use smaller curves for controls (7 points) and keycaps (5 points). Circular toolbar targets frame 15-point line icons. Settings groups sit inside the dialog with slightly tighter corners (11 vs. 13 points).
+Clip panel contents to 12-point corners. Use smaller curves for controls (7 points) and keycaps (5 points). Circular toolbar targets frame 15-point line icons. Panel toggles ease from a circle to an 8-point corner radius over 150 ms and reverse on close. Reduce Motion makes this change immediate. Settings groups sit inside the dialog with slightly tighter corners (11 vs. 13 points).
 
 ## Components
 

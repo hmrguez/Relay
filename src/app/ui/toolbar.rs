@@ -1,21 +1,10 @@
 use super::*;
+mod selection;
 
 impl Ide {
-    pub(in crate::app::ui) fn toolbar(&self, w: &Window, cx: &Cx) -> Div {
+    pub(in crate::app::ui) fn toolbar(&self, w: &mut Window, cx: &Cx) -> Div {
         let title = name(&self.root);
         let ax = accessibility::Toolbar::default();
-        let tool = |icon, tip, a: A, cx: &Cx| {
-            let selected = match &a {
-                A::Panel(panel) => Some(*panel == self.panel),
-                A::Review => Some(self.page == Page::Review),
-                A::Sessions(SessionAction::Split) => Some(self.split_visible()),
-                A::Git(GitAction::Toggle) => Some(self.vcs.visible),
-                A::Terminal(ShellAction::Toggle) => Some(self.shells.visible),
-                A::Sql(DatabaseAction::Toggle) => Some(self.console.visible),
-                _ => None,
-            };
-            ax.item(widgets::tool(icon, tip, a.clone(), cx), tip, a, selected)
-        };
         // Grow the run label only into spare space after reserving the project.
         let run = self
             .settings
@@ -63,7 +52,21 @@ impl Ide {
                 .on_mouse_down(MouseButton::Left, |_, w, _| w.start_window_move())
         };
         let divider = || div().h(px(16.)).w(px(1.)).bg(tone(LINE)).mx(px(6.));
-        let active = |d: Stateful<Div>| d.bg(tone(SELECTED)).rounded(px(8.));
+        let mut tool = |icon, tip, a: A, cx: &Cx| {
+            let selected = match &a {
+                A::Panel(panel) => Some(*panel == self.panel),
+                A::Review => Some(self.page == Page::Review),
+                A::Sessions(SessionAction::Split) => Some(self.split_visible()),
+                A::Git(GitAction::Toggle) => Some(self.vcs.visible),
+                A::Terminal(ShellAction::Toggle) => Some(self.shells.visible),
+                A::Sql(DatabaseAction::Toggle) => Some(self.console.visible),
+                _ => None,
+            };
+            let button = widgets::tool(icon, tip, a.clone(), cx).when_some(selected, |d, on| {
+                selection::style(d, tip, on, w, prefs.reduce_motion)
+            });
+            ax.item(button, tip, a, selected)
+        };
         row()
             .h(px(46.))
             .flex_none()
@@ -139,64 +142,42 @@ impl Ide {
                     .child(drag()),
             )
             .child(
-                tool("agents", "Agent Sessions", A::Panel(Panel::Agents), cx)
-                    .when(self.panel == Panel::Agents, active)
-                    .when(
-                        prefs.behavior.unread_badge
-                            && self.sessions.has_unread(&self.settings, prefs),
-                        |d| {
-                            d.child(
-                                div()
-                                    .absolute()
-                                    .top(px(2.))
-                                    .right(px(2.))
-                                    .size(px(6.))
-                                    .rounded_full()
-                                    .bg(tone(LINK)),
-                            )
-                        },
-                    ),
+                tool("agents", "Agent Sessions", A::Panel(Panel::Agents), cx).when(
+                    prefs.behavior.unread_badge && self.sessions.has_unread(&self.settings, prefs),
+                    |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .top(px(2.))
+                                .right(px(2.))
+                                .size(px(6.))
+                                .rounded_full()
+                                .bg(tone(LINK)),
+                        )
+                    },
+                ),
             )
-            .child(
-                tool("folder", "Project", A::Panel(Panel::Files), cx)
-                    .when(self.panel == Panel::Files, active),
-            )
-            .child(
-                tool("commit", "Commit", A::Panel(Panel::Commit), cx)
-                    .when(self.panel == Panel::Commit, active),
-            )
+            .child(tool("folder", "Project", A::Panel(Panel::Files), cx))
+            .child(tool("commit", "Commit", A::Panel(Panel::Commit), cx))
             .child(divider())
-            .child(
-                tool("review", "Review Code", A::Review, cx)
-                    .when(self.page == Page::Review, active),
-            )
-            .child(
-                tool(
-                    "split",
-                    "Split Editor and Session",
-                    A::Sessions(SessionAction::Split),
-                    cx,
-                )
-                .when(self.split_visible(), active),
-            )
+            .child(tool("review", "Review Code", A::Review, cx))
+            .child(tool(
+                "split",
+                "Split Editor and Session",
+                A::Sessions(SessionAction::Split),
+                cx,
+            ))
             .child(divider())
-            .child(
-                tool("git-log", "Git Log", A::Git(GitAction::Toggle), cx)
-                    .when(self.vcs.visible, active),
-            )
-            .child(
-                tool(
-                    "square-terminal",
-                    "Terminal",
-                    A::Terminal(ShellAction::Toggle),
-                    cx,
-                )
-                .when(self.shells.visible, active),
-            )
+            .child(tool("git-log", "Git Log", A::Git(GitAction::Toggle), cx))
+            .child(tool(
+                "square-terminal",
+                "Terminal",
+                A::Terminal(ShellAction::Toggle),
+                cx,
+            ))
             .child(
                 tool("db", "Database", A::Sql(DatabaseAction::Toggle), cx)
-                    .debug_selector(|| "database-tool".into())
-                    .when(self.console.visible, active),
+                    .debug_selector(|| "database-tool".into()),
             )
             .child(
                 row()
