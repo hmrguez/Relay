@@ -188,9 +188,6 @@ impl Ide {
                 .pl(px(9. + e.level as f32 * 14.))
                 .rounded(px(7.))
                 .cursor_pointer()
-                .when(e.line && i > 0 && !selected, |d| {
-                    d.border_t_1().border_color(tone(EDGE)).rounded_none()
-                })
                 .when(selected, |d| d.bg(tone(SELECTED)))
                 .when(group && e.level == 0, |d| {
                     d.text_color(tone(MUTED)).font_weight(FontWeight::MEDIUM)

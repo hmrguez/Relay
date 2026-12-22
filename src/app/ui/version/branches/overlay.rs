@@ -82,8 +82,6 @@ impl Ide {
                     .gap(px(7.))
                     .px(px(9.))
                     .mb(px(4.))
-                    .border_b_1()
-                    .border_color(tone(EDGE))
                     .child(
                         icon(if prompt {
                             action_icons::picker(mode)

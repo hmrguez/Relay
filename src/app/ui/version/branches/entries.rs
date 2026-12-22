@@ -15,8 +15,7 @@ pub(super) fn entries(repo: &git::Repo, folded: &HashSet<String>, q: &str) -> Ve
             "New Branch…".into(),
             "new-branch",
             A::Pick(Picker::NewBranch),
-        )
-        .separated(),
+        ),
         Entry::action(
             "New Worktree…".into(),
             "folder",
@@ -31,7 +30,7 @@ pub(super) fn entries(repo: &git::Repo, folded: &HashSet<String>, q: &str) -> Ve
         append_tree(&mut rows, repo, folded);
     }
     for e in [
-        Entry::action("Stash Changes…".into(), "stash", run(Op::Stash)).separated(),
+        Entry::action("Stash Changes…".into(), "stash", run(Op::Stash)),
         Entry::action("Apply Latest Stash…".into(), "unstash", run(Op::Apply)),
     ] {
         if q.is_empty() || utils::fuzzy(&e.label, q).is_some() {
@@ -140,7 +139,6 @@ fn append_tree(rows: &mut Vec<Entry>, repo: &git::Repo, folded: &HashSet<String>
                 },
                 kind: Kind::Ref(b.clone()),
                 level: level.min(6),
-                line: false,
                 detail: repo.upstreams.get(b).cloned().unwrap_or_default(),
             });
         }

@@ -77,7 +77,6 @@ struct Entry {
     icon: &'static str,
     kind: Kind,
     level: usize,
-    line: bool,
     detail: String,
 }
 impl Entry {
@@ -92,7 +91,6 @@ impl Entry {
             label,
             icon,
             kind,
-            line: false,
             level: 0,
             detail: String::new(),
         }
@@ -103,16 +101,11 @@ impl Entry {
             _ => self.detail.clone(),
         }
     }
-    fn separated(mut self) -> Self {
-        self.line = true;
-        self
-    }
     fn group(label: &str, key: String, level: usize) -> Self {
         Self {
             label: label.into(),
             icon: "folder",
             kind: Kind::Group(key),
-            line: level == 0,
             level,
             detail: String::new(),
         }

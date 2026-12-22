@@ -48,17 +48,14 @@ pub(super) fn actions(repo: &git::Repo, b: &str) -> Vec<Entry> {
         }
     }
     if !active {
-        list.push(
-            item(
-                format!(
-                    "Compare with {}",
-                    if current.is_empty() { "HEAD" } else { current }
-                ),
-                "compare",
-                log(format!("HEAD...{b}")),
-            )
-            .separated(),
-        );
+        list.push(item(
+            format!(
+                "Compare with {}",
+                if current.is_empty() { "HEAD" } else { current }
+            ),
+            "compare",
+            log(format!("HEAD...{b}")),
+        ));
     }
     list.push(item(
         "Show Diff with Working Tree".into(),
@@ -67,42 +64,33 @@ pub(super) fn actions(repo: &git::Repo, b: &str) -> Vec<Entry> {
     ));
     list.push(item("Show in Git Log".into(), "git-log", log(b.into())));
     if !active {
-        list.push(
-            item(
-                format!("Rebase Current onto {b}"),
-                "rebase",
-                run(Op::Rebase(b.into())),
-            )
-            .separated(),
-        );
+        list.push(item(
+            format!("Rebase Current onto {b}"),
+            "rebase",
+            run(Op::Rebase(b.into())),
+        ));
         list.push(item(
             format!("Merge {b} into Current"),
             "merge",
             run(Op::Merge(b.into())),
         ));
     }
-    list.push(
-        item(
-            "New Worktree…".into(),
-            "worktree",
-            prompt(Prompt::Worktree(b.into())),
-        )
-        .separated(),
-    );
+    list.push(item(
+        "New Worktree…".into(),
+        "worktree",
+        prompt(Prompt::Worktree(b.into())),
+    ));
     if active {
         list.push(item("Update Project…".into(), "pull", run(Op::Pull)));
         list.push(item("Push…".into(), "push", run(Op::Push)));
     } else if tracks {
         list.push(item("Push…".into(), "push", run(Op::PushBranch(b.into()))));
     }
-    list.push(
-        item(
-            "Copy Name".into(),
-            "copy",
-            A::Git(GitAction::Copy(b.into())),
-        )
-        .separated(),
-    );
+    list.push(item(
+        "Copy Name".into(),
+        "copy",
+        A::Git(GitAction::Copy(b.into())),
+    ));
     if local {
         list.push(item(
             "Rename…".into(),
