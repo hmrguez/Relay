@@ -61,7 +61,7 @@ fn edits_update_the_markdown_buffer(cx: &mut TestAppContext) {
     click(cx, "choose-1");
     assert!(source(cx).contains("# More"), "{}", source(cx));
     cx.simulate_keystrokes("cmd-a");
-    click(cx, "format-B");
+    click(cx, "format-bold");
     assert!(source(cx).contains("# **More**"), "{}", source(cx));
     cx.simulate_keystrokes("cmd-i");
     cx.simulate_input("note");

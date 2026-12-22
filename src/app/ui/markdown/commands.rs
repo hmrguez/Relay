@@ -16,45 +16,46 @@ impl Markdown {
             return vec![];
         };
         let block = &self.doc.blocks[edit.index];
+        let delete = ("delete", "Delete", Delete);
         if block.kind == Metadata {
-            return vec![("×", "Delete", Delete)];
+            return vec![delete];
         }
         let query = block
             .body
             .strip_prefix('/')
             .filter(|_| self.slash)
             .map(str::to_lowercase);
-        let mut choices = vec![
-            ("Aa", "Text", Turn(Text)),
-            ("H1", "Heading 1", Turn(Heading(1))),
-            ("H2", "Heading 2", Turn(Heading(2))),
-            ("H3", "Heading 3", Turn(Heading(3))),
-            ("•", "Bulleted list", Turn(Bullet)),
-            ("1.", "Numbered list", Turn(Number)),
-            ("☑", "To-do list", Turn(Task(false))),
-            ("❝", "Quote", Turn(Quote)),
-            ("<>", "Code", Turn(Code)),
-            ("—", "Divider", Turn(Divider)),
-        ];
-        if let Some(q) = query {
-            choices.retain(|(symbol, name, _)| {
-                format!(
-                    "{symbol} {name} {}",
-                    if *name == "To-do list" {
-                        "todo task checkbox"
-                    } else {
-                        ""
-                    }
-                )
-                .to_lowercase()
-                .contains(&q)
-            });
-        } else {
-            if !block.body.is_empty() {
-                choices.pop();
+        // Keep slash aliases independent of the artwork.
+        let mut choices: Vec<_> = [
+            ("aa", "case-sensitive", "Text", Turn(Text)),
+            ("h1", "heading-1", "Heading 1", Turn(Heading(1))),
+            ("h2", "heading-2", "Heading 2", Turn(Heading(2))),
+            ("h3", "heading-3", "Heading 3", Turn(Heading(3))),
+            ("•", "bullets", "Bulleted list", Turn(Bullet)),
+            ("1.", "numbered", "Numbered list", Turn(Number)),
+            (
+                "☑ todo task checkbox",
+                "task",
+                "To-do list",
+                Turn(Task(false)),
+            ),
+            ("❝", "quote", "Quote", Turn(Quote)),
+            ("<>", "code", "Code", Turn(Code)),
+            ("—", "minus", "Divider", Turn(Divider)),
+        ]
+        .into_iter()
+        .filter(|(alias, _, label, command)| {
+            if let Some(q) = &query {
+                format!("{alias} {label}").to_lowercase().contains(q)
+            } else {
+                !matches!(command, Turn(Divider)) || block.body.is_empty()
             }
-            choices.push(("⧉", "Duplicate", Duplicate));
-            choices.push(("×", "Delete", Delete));
+        })
+        .map(|(_, icon, label, command)| (icon, label, command))
+        .collect();
+        if query.is_none() {
+            choices.push(("copy", "Duplicate", Duplicate));
+            choices.push(delete);
         }
         choices
     }

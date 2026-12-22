@@ -18,7 +18,7 @@ pub(super) fn entries(repo: &git::Repo, folded: &HashSet<String>, q: &str) -> Ve
         ),
         Entry::action(
             "New Worktree…".into(),
-            "folder",
+            "worktree",
             prompt(Prompt::Worktree("HEAD".into())),
         ),
     ] {

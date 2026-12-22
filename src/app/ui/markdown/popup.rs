@@ -20,7 +20,7 @@ impl Markdown {
         if choices.is_empty() {
             menu = menu.child(dim("No matching blocks").p(px(8.)));
         }
-        for (i, (symbol, name, action)) in choices.into_iter().enumerate() {
+        for (i, (glyph, name, action)) in choices.into_iter().enumerate() {
             menu = menu.child(
                 row()
                     .id(("command", i))
@@ -38,32 +38,7 @@ impl Markdown {
                         }
                     }))
                     .on_click(cx.listener(move |v, _, w, cx| v.choose(action, w, cx)))
-                    .child(
-                        row()
-                            .justify_center()
-                            .w(px(22.))
-                            .text_color(tone(MUTED))
-                            .child(match action {
-                                commands::Command::Duplicate => icon("copy").into_any_element(),
-                                commands::Command::Delete => icon("delete").into_any_element(),
-                                commands::Command::Turn(Kind::Bullet) => {
-                                    icon("bullets").into_any_element()
-                                }
-                                commands::Command::Turn(Kind::Task(_)) => {
-                                    icon("task").into_any_element()
-                                }
-                                commands::Command::Turn(Kind::Quote) => {
-                                    icon("quote").into_any_element()
-                                }
-                                commands::Command::Turn(Kind::Code) => {
-                                    icon("code").into_any_element()
-                                }
-                                commands::Command::Turn(Kind::Divider) => {
-                                    icon("minus").into_any_element()
-                                }
-                                _ => div().child(symbol).into_any_element(),
-                            }),
-                    )
+                    .child(row().justify_center().w(px(22.)).child(icon(glyph)))
                     .child(name),
             );
         }
@@ -109,29 +84,24 @@ impl Markdown {
                 w.prevent_default();
                 cx.stop_propagation();
             });
-        for (marker, label, tip) in [
-            ("**", "B", "Bold   ⌘B"),
-            ("*", "I", "Italic   ⌘I"),
-            ("~~", "S", "Strikethrough"),
-            ("`", "<>", "Inline code"),
+        for (marker, glyph, tip) in [
+            ("**", "bold", "Bold   ⌘B"),
+            ("*", "italic", "Italic   ⌘I"),
+            ("~~", "strikethrough", "Strikethrough"),
+            ("`", "code", "Inline code"),
         ] {
             bar = bar.child(
                 row()
                     .id(tip)
-                    .debug_selector(|| format!("format-{label}"))
+                    .debug_selector(|| format!("format-{glyph}"))
                     .w(px(32.))
                     .h(px(26.))
                     .rounded(px(5.))
                     .cursor_pointer()
                     .justify_center()
-                    .text_size(px(14.))
-                    .line_height(px(18.))
-                    .text_color(tone(INK))
-                    .when(label == "B", |s| s.font_weight(FontWeight::BOLD))
-                    .when(label == "I", |s| s.italic())
                     .hover(|s| s.bg(tone(HOVER)))
                     .tooltip(move |w, cx| Tooltip::new(tip).build(w, cx))
-                    .child(div().when(label == "S", |s| s.line_through()).child(label))
+                    .child(icon(glyph).text_color(tone(INK)))
                     .on_click(cx.listener(move |v, _, w, cx| v.format_inline(marker, w, cx))),
             );
         }

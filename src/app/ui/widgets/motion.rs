@@ -16,7 +16,7 @@ pub(in crate::app::ui) fn appear(cx: &App, id: &'static str, view: Div) -> impl 
 }
 
 pub(in crate::app::ui) fn spinner(id: &'static str, cx: &App) -> AnyElement {
-    let arc = icon("spinner").size(px(14.)).text_color(tone(LINK));
+    let arc = icon("loader").size(px(14.)).text_color(tone(LINK));
     if cx.global::<Preferences>().reduce_motion {
         return arc.into_any_element();
     }

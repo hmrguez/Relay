@@ -26,6 +26,7 @@ macro_rules! marks {
             }
         }
 
+        pub(super) const PATHS: &[&str] = &[$(concat!("marks/", $slug, ".svg"),)*];
         #[cfg(test)]
         const MARKS: &[Mark] = &[$(Mark::$name,)*];
     }
