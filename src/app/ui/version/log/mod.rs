@@ -15,6 +15,53 @@ fn branch_history(branch: &str) -> A {
 }
 
 impl Ide {
+    fn log_filter(&self, label: &'static str, cx: &Cx) -> Stateful<Div> {
+        let control = filter_control(label, A::Pick(Picker::GitFilter(label)), cx);
+        let mut cleared = self.vcs.filter.clone();
+        let value = match label {
+            "Branch" => std::mem::take(&mut cleared.branch),
+            "User" => std::mem::take(&mut cleared.author),
+            "Date" => {
+                let since = std::mem::take(&mut cleared.since);
+                picker::LOG_DATES
+                    .into_iter()
+                    .find(|(_, raw)| *raw == since)
+                    .map_or(since, |(title, _)| title.to_owned())
+            }
+            _ => unreachable!(),
+        };
+        if value.is_empty() {
+            return control
+                .debug_selector(move || format!("log-filter-{label}"))
+                .flex_none()
+                .child(dim(label))
+                .child(down());
+        }
+        let clear = click("clear", A::Git(GitAction::Filter(cleared)), cx)
+            .debug_selector(move || format!("clear-log-{label}"))
+            .size(px(22.))
+            .flex_none()
+            .justify_center()
+            .map(|d| self.full_label(d, format!("Clear {label} filter")))
+            .child(icon("close").size(px(13.)));
+        let title = format!("{label} · {value}");
+        let text = div()
+            .min_w_0()
+            .truncate()
+            .child(value.clone())
+            .debug_selector(move || format!("log-filter-{label}-{value}"));
+        control
+            .bg(tone(RAISED))
+            .min_w(px(60.))
+            .max_w(px(180.))
+            .when(label == "Date", |d| d.flex_none())
+            .pr(px(3.))
+            .gap(px(3.))
+            .child(text)
+            .child(clear)
+            .map(|d| self.full_label(d, title))
+    }
+
     pub(in crate::app::ui) fn log_panel(
         &self,
         height: f32,
@@ -69,28 +116,19 @@ impl Ide {
                     .debug_selector(|| "current-branch-history".into()),
                 )
             })
-            .when(f != &Default::default(), |d| {
-                let lines = f.lines.map(|(a, b)| format!("{a}–{b}"));
-                let label = [
-                    f.branch.as_str(),
-                    &f.author,
-                    &f.since,
-                    f.file.as_deref().unwrap_or_default(),
-                    lines.as_deref().unwrap_or_default(),
-                ]
-                .into_iter()
-                .filter(|s| !s.is_empty())
-                .collect::<Vec<_>>()
-                .join(" ");
+            .when_some(f.file.as_ref(), |d, file| {
+                let label = match f.lines {
+                    Some((a, b)) => format!("{file} {a}–{b}"),
+                    None => file.clone(),
+                };
+                let mut cleared = f.clone();
+                cleared.file = None;
+                cleared.lines = None;
                 d.child(
-                    filter_control(
-                        "reset-log",
-                        A::Git(GitAction::Filter(Default::default())),
-                        cx,
-                    )
-                    .max_w(px(320.))
-                    .child(dim(label))
-                    .child(icon("close")),
+                    filter_control("clear-log-file", A::Git(GitAction::Filter(cleared)), cx)
+                        .max_w(px(320.))
+                        .child(dim(label))
+                        .child(icon("close")),
                 )
             })
             .child(spacer())

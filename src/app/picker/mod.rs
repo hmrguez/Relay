@@ -6,6 +6,14 @@ mod state;
 pub(super) use state::PickerState;
 mod git_choices;
 use std::path::Component;
+
+pub(super) const LOG_DATES: [(&str, &str); 4] = [
+    ("Last day", "1 day ago"),
+    ("Last week", "1 week ago"),
+    ("Last month", "1 month ago"),
+    ("Last year", "1 year ago"),
+];
+
 #[derive(Clone, PartialEq, Eq)]
 pub enum Picker {
     Runs,

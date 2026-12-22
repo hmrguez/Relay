@@ -27,24 +27,25 @@ impl Ide {
                 let mut entries = match *label {
                     "Branch" => self.vcs.repo.branches.clone(),
                     "User" => self.vcs.log.iter().map(|r| r.author.clone()).collect(),
-                    _ => vec![
-                        "1 day ago".into(),
-                        "1 week ago".into(),
-                        "1 month ago".into(),
-                        "1 year ago".into(),
-                    ],
+                    "Date" => {
+                        for (title, since) in LOG_DATES {
+                            let mut f = self.vcs.filter.clone();
+                            f.since = since.into();
+                            a.push(choice(title, label, Git(GitAction::Filter(f))));
+                        }
+                        return a;
+                    }
+                    _ => return a,
                 };
                 entries.sort();
                 entries.dedup();
                 for entry in entries {
                     let mut f = self.vcs.filter.clone();
-                    match *label {
-                        "Branch" => {
-                            f.branch = entry.clone();
-                            f.lines = None
-                        }
-                        "User" => f.author = entry.clone(),
-                        _ => f.since = entry.clone(),
+                    if *label == "Branch" {
+                        f.branch = entry.clone();
+                        f.lines = None;
+                    } else {
+                        f.author = entry.clone();
                     }
                     a.push(choice(&entry, label, Git(GitAction::Filter(f))))
                 }

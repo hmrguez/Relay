@@ -1,8 +1,7 @@
 use super::{Ide, Preferences, commit_width};
-use gpui::{AppContext, Modifiers, TestAppContext, px, size};
+use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
 
-#[gpui::test]
-fn target_selects_current_history_with_branches_hidden(cx: &mut TestAppContext) {
+fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, Entity<Ide>, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_component::init(cx);
         let mut prefs = Preferences::default();
@@ -27,14 +26,71 @@ fn target_selects_current_history_with_branches_hidden(cx: &mut TestAppContext) 
     });
     cx.simulate_resize(size(px(800.), px(540.)));
     cx.run_until_parked();
+    (root, entity.unwrap(), cx)
+}
+
+#[gpui::test]
+fn target_selects_current_history_with_branches_hidden(cx: &mut TestAppContext) {
+    let (_root, ide, cx) = setup(cx);
     let button = cx.debug_bounds("current-branch-history").unwrap();
     cx.simulate_click(button.center(), Modifiers::default());
     cx.run_until_parked();
     cx.update(|_, cx| {
-        let vcs = &entity.unwrap().read(cx).vcs;
+        let vcs = &ide.read(cx).vcs;
         assert!(!vcs.branches);
         assert_eq!(vcs.filter.branch, "HEAD");
         assert!(vcs.filter.file.is_none());
+    });
+}
+
+#[gpui::test]
+fn log_filter_chips_reopen_and_clear_independently(cx: &mut TestAppContext) {
+    let (_root, ide, cx) = setup(cx);
+    cx.update(|_, cx| {
+        ide.update(cx, |v, cx| {
+            v.vcs.filter.author = "Ada".into();
+            v.vcs.filter.lines = Some((2, 8));
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    let click = |cx: &mut VisualTestContext, id: &'static str| {
+        let bounds = cx
+            .debug_bounds(id)
+            .unwrap_or_else(|| panic!("missing {id}"));
+        cx.simulate_click(bounds.center(), Modifiers::default());
+        cx.run_until_parked();
+    };
+    click(cx, "log-filter-Date");
+    cx.update(|_, cx| assert!(ide.read(cx).picker.mode == Some(super::Picker::GitFilter("Date"))));
+    cx.simulate_input("month");
+    cx.update(|_, cx| assert_eq!(ide.read(cx).choices(cx)[0].0, "Last month"));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("log-filter-Branch-other").is_some());
+    assert!(cx.debug_bounds("log-filter-User-Ada").is_some());
+    cx.update(|_, cx| assert_eq!(ide.read(cx).vcs.filter.since, "1 month ago"));
+    click(cx, "log-filter-Date-Last month");
+    cx.simulate_input("week");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("log-filter-Date-Last week").is_some());
+    click(cx, "clear-log-Date");
+    assert!(cx.debug_bounds("log-filter-Date").is_some());
+    cx.update(|_, cx| {
+        let v = ide.read(cx);
+        assert!(v.picker.mode.is_none());
+        assert!(v.vcs.filter.since.is_empty());
+        assert_eq!(v.vcs.filter.branch, "other");
+        assert_eq!(v.vcs.filter.author, "Ada");
+    });
+    click(cx, "clear-log-User");
+    click(cx, "clear-log-Branch");
+    cx.update(|_, cx| {
+        let f = &ide.read(cx).vcs.filter;
+        assert!(f.branch.is_empty() && f.author.is_empty());
+        assert_eq!(f.file.as_deref(), Some("example.rs"));
+        assert_eq!(f.lines, Some((2, 8)));
     });
 }
 

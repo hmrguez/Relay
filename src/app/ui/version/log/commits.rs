@@ -85,16 +85,13 @@ impl Ide {
         let g = &self.vcs;
         let f = &g.filter;
         let mut tools = strip()
+            .id("log-filters")
+            .overflow_x_scroll()
             .px(px(3.))
             .gap(px(7.))
             .child(text_field(&g.search).w(px(185.)).min_w(px(90.)));
         for label in ["Branch", "User", "Date"] {
-            tools = tools.child(
-                filter_control(label, A::Pick(Picker::GitFilter(label)), cx)
-                    .flex_none()
-                    .child(dim(label))
-                    .child(down()),
-            )
+            tools = tools.child(self.log_filter(label, cx))
         }
         tools = tools
             .child(spacer())
