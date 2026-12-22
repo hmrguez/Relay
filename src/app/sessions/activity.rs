@@ -20,7 +20,7 @@ fn play_completion_sound() {
 
 impl Ide {
     // A selected row can remain selected while its terminal is hidden.
-    fn visible_chat(&self) -> Option<&str> {
+    pub(super) fn visible_chat(&self) -> Option<&str> {
         if self.overlay_active() {
             return None;
         }
@@ -33,13 +33,22 @@ impl Ide {
         }
     }
 
+    fn latest_visible(&self, id: &str, cx: &Cx) -> bool {
+        self.sessions
+            .chats
+            .iter()
+            .find(|c| c.info.id == id)
+            .is_some_and(|c| {
+                c.terminal.as_ref().is_some_and(|t| t.read(cx).at_bottom())
+                    && (!c.has_transcript() || c.transcript.at_bottom())
+            })
+    }
+
     pub(in crate::app) fn mark_viewed(&mut self, cx: &mut Cx) {
         let Some(id) = self.visible_chat() else {
             return;
         };
-        if self.settings.results.get(id).is_some_and(|r| r.unread)
-            && self.terminal(id).is_some_and(|t| t.read(cx).at_bottom())
-        {
+        if self.settings.results.get(id).is_some_and(|r| r.unread) && self.latest_visible(id, cx) {
             let id = id.to_owned();
             self.settings.results.get_mut(&id).unwrap().unread = false;
             self.persist();
@@ -86,7 +95,7 @@ impl Ide {
                     Activity::Done | Activity::Error => {
                         let viewed = w.is_window_active()
                             && self.visible_chat() == Some(&id)
-                            && term.read(cx).at_bottom();
+                            && self.latest_visible(&id, cx);
                         let result = SessionResult {
                             unread: !viewed,
                             failed: *status == Activity::Error,

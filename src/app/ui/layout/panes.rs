@@ -30,7 +30,7 @@ impl Ide {
                 self.db_panel(width, cx).track_focus(&self.console.focus)
             }
             Area::Session if self.split_visible() => self
-                .session_page(self.sessions.last_agent.as_ref()?, cx)
+                .session_page(self.sessions.last_agent.as_ref()?, height, cx)
                 .track_focus(&self.split_focus),
             Area::Git if self.vcs.visible => {
                 self.log_panel(height, if self.vcs.branches { 1. } else { 0. }, w, cx)
@@ -149,7 +149,7 @@ impl Ide {
                 (
                     Pane::Session,
                     n,
-                    self.session_page(id, cx).flex_none().w(px(n)),
+                    self.session_page(id, top, cx).flex_none().w(px(n)),
                 )
             } else {
                 work = work.flex_col();
@@ -163,7 +163,7 @@ impl Ide {
                 (
                     Pane::StackedSession,
                     n,
-                    self.session_page(id, cx).flex_none().h(px(n)),
+                    self.session_page(id, n, cx).flex_none().h(px(n)),
                 )
             };
             split_view = Some((pane, n, session));

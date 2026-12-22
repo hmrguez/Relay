@@ -29,6 +29,7 @@ fn enabled_agents_apply_on_save_and_restore_hidden_history(cx: &mut TestAppConte
                     id: agent.label().into(),
                     title: agent.label().into(),
                     time: 1,
+                    log: None,
                     created: 1,
                 };
                 let mut chat = Chat::new(info, false);

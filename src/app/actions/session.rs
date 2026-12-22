@@ -30,6 +30,7 @@ pub enum SessionAction {
     Pin(String),
     Archive(String),
     Stop(String),
+    ToggleTranscript(String),
     Attach,
     Split,
     ToggleArchived,
@@ -56,6 +57,7 @@ impl IdeAction for SessionAction {
                             title: format!("New {} Session", agent.label()),
                             agent,
                             time,
+                            log: None,
                             created: time,
                         },
                         true,
@@ -74,6 +76,14 @@ impl IdeAction for SessionAction {
             Archive(id) => {
                 toggle(&mut ide.settings.archived, id);
                 ide.persist()
+            }
+            ToggleTranscript(id) => {
+                if let Some(chat) = ide.sessions.chats.iter_mut().find(|c| c.info.id == id) {
+                    chat.transcript.terminal_only = !chat.transcript.terminal_only;
+                    if let Some(term) = &chat.terminal {
+                        w.focus(&term.read(cx).focus);
+                    }
+                }
             }
             Stop(id) => {
                 if let Some(c) = ide.sessions.chats.iter_mut().find(|c| c.info.id == id) {

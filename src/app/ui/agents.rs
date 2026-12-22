@@ -1,4 +1,5 @@
 mod indicator;
+mod transcript;
 use super::*;
 use indicator::Indicator;
 impl Ide {
@@ -131,9 +132,18 @@ impl Ide {
             cx.listener(move |v, _, w, cx| v.pointer_action(menu.clone(), w, cx)),
         )
     }
-    pub(in crate::app::ui) fn session_page(&self, id: &str, cx: &Cx) -> Div {
+    pub(in crate::app::ui) fn session_page(&self, id: &str, height: f32, cx: &Cx) -> Div {
         let chat = self.sessions.chats.iter().find(|c| c.info.id == id);
         let state = chat.map(|c| Indicator::for_chat(c, &self.settings, cx));
+        let dock = cx
+            .global::<Preferences>()
+            .behavior
+            .terminal_style()
+            .line_height
+            * 8.
+            + 21.;
+        let available = chat.filter(|c| c.has_transcript() && height >= dock + 160.);
+        let rich = available.filter(|c| !c.transcript.terminal_only);
         let top = strip()
             .id(("session-strip", self.picker.mode.is_some() as usize))
             .when_some(chat, |d, c| d.child(agent(c.info.agent)))
@@ -147,6 +157,22 @@ impl Ide {
                 })
             })
             .child(fitted(self.title(id), false))
+            .when_some(available, |d, _| {
+                let (glyph, tip) = if rich.is_some() {
+                    ("square-terminal", "Show full terminal")
+                } else {
+                    ("book-open", "Show Markdown conversation")
+                };
+                d.child(
+                    tool(
+                        glyph,
+                        tip,
+                        A::Sessions(SessionAction::ToggleTranscript(id.into())),
+                        cx,
+                    )
+                    .debug_selector(|| "toggle-transcript".into()),
+                )
+            })
             .when(
                 self.sessions.split && matches!(self.page, Page::File(_)),
                 |d| {
@@ -179,14 +205,27 @@ impl Ide {
         panel()
             .h_full()
             .child(top)
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .bg(tone(TERM_BG))
-                    .p(px(10.))
-                    .children(term.cloned()),
-            )
+            .when_some(rich, |d, c| d.child(self.conversation(c, cx)))
+            .when(rich.is_none() || term.is_some(), |panel| {
+                panel.child(
+                    div()
+                        .map(|d| {
+                            if rich.is_some() {
+                                d.flex_none()
+                                    .h(px(dock))
+                                    .border_t_1()
+                                    .border_color(tone(EDGE))
+                            } else {
+                                d.flex_1()
+                            }
+                        })
+                        .debug_selector(|| "agent-terminal".into())
+                        .min_h_0()
+                        .bg(tone(TERM_BG))
+                        .p(px(10.))
+                        .children(term.cloned()),
+                )
+            })
             .when(term.is_none_or(|t| t.read(cx).ended()), |d| {
                 d.child(
                     row()

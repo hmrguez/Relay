@@ -54,7 +54,13 @@ RELAY_CODEX="$(command -v codex)" dist/Relay.app/Contents/MacOS/Relay "/path/to/
 2. Press **⌘5** to see the file and session together. Use the paperclip in the session header to insert the file path. In the source editor, Relay also includes the line number. Check the prompt before pressing Return.
 3. Use **⌘1** to switch sessions, **⌘7** for a local shell, or **⌘4** to [review the working tree](git.md).
 
-In Claude Code, scroll over the conversation with your mouse or trackpad to read earlier replies without changing your draft. Use the Up and Down arrow keys to recall previous prompts.
+### Read replies as Markdown
+
+Once Codex or Claude Code saves a reply, Relay shows recent prompts and replies above the live terminal. Scroll over the conversation to read earlier replies. Use the copy icon beside a message to copy its original Markdown. Type prompts, use slash commands, and respond to approvals in the terminal below.
+
+Click the terminal icon in the session header to see the full CLI, including tool output. Click the book icon to return to Markdown. Relay also expands the terminal when the agent reports a request for input or an error, when the pane is too short, or when no saved reply is available.
+
+The conversation reads the local session log, so live output can appear in the terminal first. It shows up to 200 recent messages, starting with the last 8 MiB of the log. Images and HTML appear as text. Use the full terminal for older history, attachments, or CLI features the conversation omits.
 
 Sessions keep running as you navigate. They share the same files, branch, and Git index. To work on independent changes, use separate checkouts or worktrees. Switching projects or quitting Relay ends the running terminals.
 

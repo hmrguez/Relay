@@ -15,6 +15,7 @@ fn entry(id: &str) -> Session {
         id: id.into(),
         agent: Agent::Codex,
         title: id.into(),
+        log: None,
         created: 3,
         time: 3,
     }

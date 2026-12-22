@@ -32,6 +32,7 @@ pub(super) fn command(action: &A) -> &'static str {
         A::Editor(EditorAction::Open(..) | EditorAction::Usage(..)) => "file",
         A::Sessions(SessionAction::New(Agent::Claude)) => "claude",
         A::Sessions(SessionAction::New(Agent::Codex)) => "codex",
+        A::Sessions(SessionAction::ToggleTranscript(_)) => "book-open",
         A::Sessions(SessionAction::Split) => "split",
         A::Sessions(SessionAction::Attach) => "attach",
         A::Sessions(SessionAction::Pin(_)) => "star",

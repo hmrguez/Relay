@@ -186,7 +186,7 @@ impl Ide {
                     self.console(top, width, cx)
                 }
             }
-            Page::Agent(id) => self.session_page(id, cx).flex_1(),
+            Page::Agent(id) => self.session_page(id, top, cx).flex_1(),
             Page::Review => self.diff_view(cx),
         }
     }

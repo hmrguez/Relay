@@ -78,6 +78,9 @@ impl Ide {
                             v.highlight_jsx(cx);
                             v.mark_viewed(cx);
                         }
+                        if refresh_ticks % 2 == 0 {
+                            v.refresh_transcript(cx);
+                        }
                         v.save_buffers(editor::SaveTrigger::Idle(Instant::now()), w, cx);
                         if let Some((message, started)) = &v.status_since
                             && message == &v.status

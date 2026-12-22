@@ -1,4 +1,5 @@
 mod activity;
+mod transcript;
 use super::*;
 #[derive(Default)]
 pub(super) struct Sessions {
@@ -35,6 +36,7 @@ pub(super) struct Chat {
     pub(super) terminal: Option<Entity<Terminal>>,
     pub(super) pending: bool,
     pub(super) activity: terminal::Activity,
+    pub(super) transcript: transcript::Transcript,
     pub(super) thread_prefix: Option<String>,
 }
 impl Chat {
@@ -44,6 +46,7 @@ impl Chat {
             pending,
             terminal: None,
             activity: Default::default(),
+            transcript: Default::default(),
             thread_prefix: None,
         }
     }
@@ -73,6 +76,7 @@ impl Ide {
                     }
                 }
                 v.sort_chats();
+                v.refresh_transcript(cx);
                 cx.notify()
             });
         })
@@ -217,9 +221,13 @@ impl Ide {
             self.visit(Page::Agent(id), cx);
             self.focus_page(w, cx)
         }
+        self.refresh_transcript(cx);
         self.persist()
     }
 }
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod transcript_test;

@@ -1,3 +1,4 @@
+mod transcript;
 use crate::utils::home;
 use anyhow::Result;
 use rusqlite::{Connection, OpenFlags};
@@ -8,6 +9,7 @@ use std::{
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
 };
+pub use transcript::{LogCursor, MAX_MESSAGES, Message};
 use uuid::Uuid;
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub enum Agent {
@@ -60,6 +62,7 @@ pub struct Session {
     pub agent: Agent,
     pub time: u64,
     pub created: u64,
+    pub log: Option<PathBuf>,
 }
 fn codex(root: &Path) -> Result<Vec<Session>> {
     let dir = std::env::var_os("CODEX_HOME")
@@ -83,8 +86,13 @@ fn codex_rows(root: &Path, db: &Connection) -> Result<Vec<Session>> {
     } else {
         "trim(title, char(9,10,11,12,13,32)) <> ''"
     };
+    let log = if db.column_exists(None, "threads", "rollout_path")? {
+        "rollout_path"
+    } else {
+        "NULL"
+    };
     let mut stmt = db.prepare(&format!(
-        "SELECT id, substr({label},1,160), updated_at, created_at
+        "SELECT id, substr({label},1,160), updated_at, created_at, {log}
         FROM threads WHERE cwd=?1 AND archived=0 AND source NOT LIKE '%subagent%'
         AND {has_prompt}
         ORDER BY updated_at DESC LIMIT 500"
@@ -102,6 +110,7 @@ fn codex_rows(root: &Path, db: &Connection) -> Result<Vec<Session>> {
             agent: Agent::Codex,
             time: r.get(2)?,
             created: r.get(3)?,
+            log: r.get::<_, Option<String>>(4)?.map(PathBuf::from),
         })
     })?;
     Ok(rows
@@ -206,6 +215,7 @@ fn claude_session(entry: fs::DirEntry) -> Option<Session> {
         agent: Agent::Claude,
         time,
         created: time,
+        log: Some(p),
     })
 }
 

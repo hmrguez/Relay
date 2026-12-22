@@ -26,6 +26,17 @@ fn session_index_is_project_scoped() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].title, "Fix routing");
     assert_eq!(rows[0].id, id);
+    assert!(rows[0].log.is_none());
+    db.execute_batch(
+        "ALTER TABLE threads ADD COLUMN rollout_path TEXT;
+        UPDATE threads SET rollout_path='/logs/thread.jsonl';",
+    )
+    .unwrap();
+    let rows = codex_rows(Path::new("/app"), &db).unwrap();
+    assert_eq!(
+        rows[0].log.as_deref(),
+        Some(Path::new("/logs/thread.jsonl"))
+    );
 }
 #[test]
 fn cli_resume_uses_the_selected_thread() {
@@ -101,4 +112,5 @@ fn claude_history_waits_for_a_user_message() {
     let message = r#"{"type":"user","message":{"content":[{"type":"text","text":"Fix search"}]}}"#;
     fs::write(&path, format!("{startup}{message}")).unwrap();
     assert_eq!(history().unwrap().title, "Fix search");
+    assert_eq!(history().unwrap().log, Some(path));
 }

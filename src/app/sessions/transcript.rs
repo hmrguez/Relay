@@ -1,0 +1,113 @@
+use super::*;
+use project::{LogCursor, MAX_MESSAGES, Message};
+
+#[derive(Default)]
+pub(in crate::app) struct Transcript {
+    pub(in crate::app) terminal_only: bool,
+    pub(in crate::app) messages: Vec<Message>,
+    pub(in crate::app) list: Option<ListState>,
+    cursor: LogCursor,
+    path: Option<PathBuf>,
+    loading: bool,
+}
+
+impl Transcript {
+    fn append(&mut self, messages: Vec<Message>, reset: bool) {
+        let list = self
+            .list
+            .get_or_insert_with(|| ListState::new(0, ListAlignment::Bottom, px(250.)));
+        if reset {
+            self.messages.clear();
+            list.reset(0);
+        }
+        let count = self.messages.len();
+        list.splice(count..count, messages.len());
+        self.messages.extend(messages);
+        let excess = self.messages.len().saturating_sub(MAX_MESSAGES);
+        if excess > 0 {
+            self.messages.drain(..excess);
+            list.splice(0..excess, 0);
+        }
+    }
+
+    pub(super) fn at_bottom(&self) -> bool {
+        self.terminal_only
+            || self
+                .list
+                .as_ref()
+                .is_none_or(|l| l.logical_scroll_top().item_ix == l.item_count())
+    }
+}
+
+impl Chat {
+    pub(in crate::app) fn has_transcript(&self) -> bool {
+        !matches!(
+            self.activity,
+            terminal::Activity::Blocked | terminal::Activity::Error
+        ) && self.transcript.messages.iter().any(|m| !m.user)
+    }
+}
+
+impl Ide {
+    pub(in crate::app) fn refresh_transcript(&mut self, cx: &mut Cx) {
+        let Some(id) = self.visible_chat().map(str::to_owned) else {
+            return;
+        };
+        let Some(chat) = self.sessions.chats.iter_mut().find(|c| c.info.id == id) else {
+            return;
+        };
+        let Some(path) = chat.info.log.clone() else {
+            return;
+        };
+        let agent = chat.info.agent;
+        let view = &mut chat.transcript;
+        if view.loading || view.terminal_only {
+            return;
+        }
+        if view.path.as_ref() != Some(&path) {
+            *view = Transcript {
+                path: Some(path.clone()),
+                ..Default::default()
+            };
+        }
+        view.loading = true;
+        let cursor = view.cursor;
+        let project = self.load_id;
+        let read = cx
+            .background_executor()
+            .spawn(async move { cursor.read(&path, agent) });
+        cx.spawn(async move |weak, cx| {
+            let result = read.await;
+            let _ = weak.update(cx, |v, cx| {
+                if v.load_id != project {
+                    return;
+                }
+                let Some(chat) = v
+                    .sessions
+                    .chats
+                    .iter_mut()
+                    .find(|c| c.info.id == id && c.info.agent == agent)
+                else {
+                    return;
+                };
+                let view = &mut chat.transcript;
+                view.loading = false;
+                match result {
+                    Ok((cursor, reset, messages)) => {
+                        view.cursor = cursor;
+                        if reset || !messages.is_empty() {
+                            view.append(messages, reset);
+                            cx.notify();
+                        }
+                    }
+                    Err(_) if !view.messages.is_empty() => {
+                        *view = Default::default();
+                        cx.notify();
+                    }
+                    _ => {}
+                }
+            });
+        })
+        .detach();
+    }
+}

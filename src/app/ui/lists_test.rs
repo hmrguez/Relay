@@ -26,6 +26,7 @@ fn populated_panes_resize(cx: &mut TestAppContext) {
                             title: format!("Work {i}"),
                             agent: Agent::Codex,
                             time: 0,
+                            log: None,
                             created: 0,
                         },
                         false,
