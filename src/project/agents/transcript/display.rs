@@ -6,7 +6,7 @@ use std::ops::Range;
 // for web links the user explicitly clicks.
 fn literal_ranges(text: &str) -> Vec<Range<usize>> {
     let Ok(root) = to_mdast(text, &ParseOptions::gfm()) else {
-        return vec![0..text.len()];
+        return std::iter::once(0..text.len()).collect();
     };
     let mut ranges = vec![];
     let mut stack = vec![&root];

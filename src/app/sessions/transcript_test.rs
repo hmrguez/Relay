@@ -145,13 +145,13 @@ fn agent_markdown_setting_preserves_the_terminal_and_catches_up_on_save(cx: &mut
     };
     set_markdown(cx, false);
     assert!(height(cx) > dock);
+    let message = r#"{"type":"assistant","message":{"content":"While disabled"}}"#;
     writeln!(
         fs::OpenOptions::new()
             .append(true)
             .open(root.path().join("chat.jsonl"))
             .unwrap(),
-        "{}",
-        r#"{"type":"assistant","message":{"content":"While disabled"}}"#
+        "{message}"
     )
     .unwrap();
     cx.update(|_, cx| ide.update(cx, |v, cx| v.refresh_transcript(cx)));
