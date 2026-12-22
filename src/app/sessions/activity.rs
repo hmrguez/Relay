@@ -40,7 +40,7 @@ impl Ide {
             .find(|c| c.info.id == id)
             .is_some_and(|c| {
                 c.terminal.as_ref().is_some_and(|t| t.read(cx).at_bottom())
-                    && (!c.has_transcript() || c.transcript.at_bottom())
+                    && (!c.has_transcript(cx) || c.transcript.at_bottom())
             })
     }
 

@@ -53,16 +53,21 @@ impl Transcript {
 }
 
 impl Chat {
-    pub(in crate::app) fn has_transcript(&self) -> bool {
-        !matches!(
-            self.activity,
-            terminal::Activity::Blocked | terminal::Activity::Error
-        ) && self.transcript.messages.iter().any(|m| !m.message.user)
+    pub(in crate::app) fn has_transcript(&self, cx: &App) -> bool {
+        cx.global::<Preferences>().behavior.agent_markdown
+            && !matches!(
+                self.activity,
+                terminal::Activity::Blocked | terminal::Activity::Error
+            )
+            && self.transcript.messages.iter().any(|m| !m.message.user)
     }
 }
 
 impl Ide {
     pub(in crate::app) fn refresh_transcript(&mut self, cx: &mut Cx) {
+        if !cx.global::<Preferences>().behavior.agent_markdown {
+            return;
+        }
         let Some(id) = self.visible_chat().map(str::to_owned) else {
             return;
         };

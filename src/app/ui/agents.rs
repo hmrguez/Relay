@@ -142,7 +142,7 @@ impl Ide {
             .line_height
             * 8.
             + 21.;
-        let available = chat.filter(|c| c.has_transcript() && height >= dock + 160.);
+        let available = chat.filter(|c| c.has_transcript(cx) && height >= dock + 160.);
         let rich = available.filter(|c| !c.transcript.terminal_only);
         let top = strip()
             .id(("session-strip", self.picker.mode.is_some() as usize))

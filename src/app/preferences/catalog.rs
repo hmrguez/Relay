@@ -202,6 +202,9 @@ catalog! {
         snippet_length: u16 = 150, "" [60, 100, 150, 200, 300, 500] => "Snippet length", "Maximum characters shown from each matching line.";
         search_mb: u16 = 2, " MB" [1, 2, 3, 4, 5] => "Maximum file size", "Skip larger files in project text searches.";
     }
+    Sessions "Agents" {
+        agent_markdown: bool = true => "Markdown in agent terminals", "Show formatted Codex and Claude Code messages above the prompt. Turn off to use the full terminal.";
+    }
     Sessions "Session list" {
         session_time: bool = true => "Session age", "Show time since the last update beside each conversation.";
         session_height: u16 = 32, " pt" [26, 28, 30, 32, 36, 40, 44] => "Session row height", "Adjust spacing in Recent and Archived.";

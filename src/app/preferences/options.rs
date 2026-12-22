@@ -186,6 +186,9 @@ impl Ide {
             cx.global::<Preferences>().clone().apply(cx);
         }
         self.options.open = false;
+        if save {
+            self.refresh_transcript(cx);
+        }
         self.focus_page(w, cx);
         cx.notify()
     }

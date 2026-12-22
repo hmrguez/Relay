@@ -1,9 +1,11 @@
 use super::{Agent, Chat, Ide, Preferences, Session, Terminal, fs, terminal};
 use gpui::{AppContext, px, size};
-use gpui::{Modifiers, TestAppContext};
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use std::io::Write;
 
-#[gpui::test]
-fn markdown_and_terminal_share_the_same_session(cx: &mut TestAppContext) {
+fn open_session(
+    cx: &mut TestAppContext,
+) -> (tempfile::TempDir, Entity<Ide>, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_component::init(cx);
         let mut prefs = Preferences::default();
@@ -21,6 +23,7 @@ fn markdown_and_terminal_share_the_same_session(cx: &mut TestAppContext) {
         let ide = cx.new(|cx| {
             let mut v = Ide::new(root.path().to_owned(), w, cx);
             v.load_id += 1;
+            v.options.preferences_dir = root.path().to_owned();
             let info = Session {
                 id: "session".into(),
                 title: "Test".into(),
@@ -42,6 +45,16 @@ fn markdown_and_terminal_share_the_same_session(cx: &mut TestAppContext) {
     let ide = entity.unwrap();
     cx.simulate_resize(size(px(1000.), px(750.)));
     cx.run_until_parked();
+    (root, ide, cx)
+}
+
+fn height(cx: &mut VisualTestContext) -> gpui::Pixels {
+    cx.debug_bounds("agent-terminal").unwrap().size.height
+}
+
+#[gpui::test]
+fn markdown_and_terminal_share_the_same_session(cx: &mut TestAppContext) {
+    let (_root, ide, cx) = open_session(cx);
     let term = cx.update(|_, cx| ide.read(cx).terminal("session").unwrap().clone());
     let prompt = cx.debug_bounds("message-0").expect("prompt");
     let reply = cx.debug_bounds("message-1").expect("reply");
@@ -59,10 +72,8 @@ fn markdown_and_terminal_share_the_same_session(cx: &mut TestAppContext) {
             .as_deref(),
         Some("## Summary\n\n**Done** with `cargo`.\n\n- [x] Tested")
     );
-    let height =
-        |cx: &mut gpui::VisualTestContext| cx.debug_bounds("agent-terminal").unwrap().size.height;
     let dock = height(cx);
-    let toggle = |cx: &mut gpui::VisualTestContext| {
+    let toggle = |cx: &mut VisualTestContext| {
         let at = cx.debug_bounds("toggle-transcript").unwrap().center();
         cx.simulate_mouse_move(at, None, Modifiers::default());
         cx.simulate_click(at, Modifiers::default());
@@ -98,4 +109,59 @@ fn markdown_and_terminal_share_the_same_session(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert_eq!(height(cx), dock);
+}
+
+#[gpui::test]
+fn agent_markdown_setting_preserves_the_terminal_and_catches_up_on_save(cx: &mut TestAppContext) {
+    let (root, ide, cx) = open_session(cx);
+    let term = cx.update(|_, cx| ide.read(cx).terminal("session").unwrap().clone());
+    let dock = height(cx);
+    let set_markdown = |cx: &mut VisualTestContext, enabled: bool| {
+        cx.update(|w, cx| {
+            ide.update(cx, |v, cx| {
+                v.options_open(w, cx);
+                cx.notify();
+            })
+        });
+        cx.run_until_parked();
+        for id in [
+            "nav-Sessions",
+            "switch-Markdown in agent terminals",
+            "save-settings",
+        ] {
+            let at = cx.debug_bounds(id).expect(id).center();
+            cx.simulate_click(at, Modifiers::default());
+            cx.run_until_parked();
+        }
+        let saved: Preferences =
+            serde_json::from_slice(&fs::read(root.path().join("preferences.json")).unwrap())
+                .unwrap();
+        assert_eq!(saved.behavior.agent_markdown, enabled);
+        cx.update(|_, cx| {
+            let v = ide.read(cx);
+            assert_eq!(v.sessions.chats[0].has_transcript(cx), enabled);
+            assert!(v.terminal("session") == Some(&term));
+        });
+    };
+    set_markdown(cx, false);
+    assert!(height(cx) > dock);
+    writeln!(
+        fs::OpenOptions::new()
+            .append(true)
+            .open(root.path().join("chat.jsonl"))
+            .unwrap(),
+        "{}",
+        r#"{"type":"assistant","message":{"content":"While disabled"}}"#
+    )
+    .unwrap();
+    cx.update(|_, cx| ide.update(cx, |v, cx| v.refresh_transcript(cx)));
+    cx.run_until_parked();
+    let count = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| ide.read(cx).sessions.chats[0].transcript.messages.len())
+    };
+    assert_eq!(count(cx), 2);
+    set_markdown(cx, true);
+    assert_eq!(count(cx), 3);
+    assert_eq!(height(cx), dock);
+    assert!(cx.debug_bounds("toggle-transcript").is_some());
 }
