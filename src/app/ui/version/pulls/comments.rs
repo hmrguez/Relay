@@ -110,6 +110,10 @@ pub(super) fn message((i, c): (usize, &git::pulls::Comment)) -> Stateful<Div> {
     let author = c.author.as_ref().map_or("ghost", |a| &a.login);
     col()
         .id(("pr-message", i))
+        .debug_selector(|| match c.database_id {
+            Some(id) => format!("pr-thread-message-{id}"),
+            None => format!("pr-message-{i}"),
+        })
         .flex_none()
         .gap(px(3.))
         .child(

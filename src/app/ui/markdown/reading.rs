@@ -2,6 +2,8 @@ use super::*;
 use gpui_component::text::{TextView, TextViewStyle};
 
 mod code;
+mod discussion;
+pub(in crate::app::ui) use discussion::Discussion;
 mod inline;
 mod table;
 
@@ -139,25 +141,6 @@ pub(super) fn body(block: &Block, origin: Origin, w: &mut Window, cx: &mut App) 
 
 pub(in crate::app::ui) fn message(blocks: &[Block], w: &mut Window, cx: &mut App) -> Div {
     read_only(blocks, false, w, cx)
-}
-
-// Discussion bodies live in narrow panels. Keep parsed blocks scoped to each
-// comment so typing in a reply doesn't reparse the whole conversation.
-#[derive(IntoElement)]
-pub(in crate::app::ui) struct Discussion(pub String);
-
-impl RenderOnce for Discussion {
-    fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
-        let parse = || (self.0.clone(), Rc::new(Document::message(&self.0)));
-        let cache = w.use_keyed_state("discussion-markdown", cx, |_, _| parse());
-        if cache.read(cx).0 != self.0 {
-            cache.update(cx, |value, _| *value = parse());
-        }
-        let blocks = cache.read(cx).1.clone();
-        read_only(&blocks, true, w, cx)
-            .debug_selector(|| "discussion-markdown".into())
-            .flex_none()
-    }
 }
 
 fn read_only(blocks: &[Block], compact: bool, w: &mut Window, cx: &mut App) -> Div {
