@@ -141,14 +141,6 @@ impl Ide {
                 .border_color(tone(LINE))
                 .child(label)
         };
-        let cell = move |i: usize| {
-            div()
-                .w(px(widths[i]))
-                .flex_none()
-                .px(px(12.))
-                .border_r_1()
-                .border_color(tone(LINE))
-        };
         let mut table = col()
             .id(("results", self.console.table_id as usize))
             .flex_1()
@@ -164,7 +156,7 @@ impl Ide {
                     .font_weight(FontWeight::MEDIUM)
                     .when(offset.is_some(), |d| d.child(number("#".into())))
                     .children((0..count).map(|i| {
-                        cell(i)
+                        cells::column(widths[i])
                             .debug_selector(|| format!("column-{i}"))
                             .truncate()
                             .child(grid.columns[i].clone())
@@ -220,8 +212,6 @@ impl Ide {
                             cells::result_row(i, hover.clone(), cx)
                                 .h(px(prefs.result_height.into()))
                                 .when(prefs.striped_rows && i % 2 == 1, |d| d.bg(tone(RAISED)))
-                                .font_family(Theme::global(cx).mono_font_family.clone())
-                                .text_size(px(12.))
                                 .flex_none()
                                 .w(px(width))
                                 .min_w_full()
@@ -233,7 +223,7 @@ impl Ide {
                                 })
                                 .children((0..count).map(|j| {
                                     let value = values.get(j).cloned().unwrap_or_default();
-                                    cells::result_cell(cell(j), (i, j), value, &hover, cx)
+                                    cells::result_cell(widths[j], (i, j), value, &hover, w, cx)
                                 }))
                         })
                         .collect::<Vec<_>>()

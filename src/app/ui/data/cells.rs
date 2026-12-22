@@ -1,6 +1,8 @@
 use super::*;
 
 type Cell = (usize, usize);
+const PADDING: f32 = 12.;
+const FONT_SIZE: f32 = 12.;
 
 #[derive(Default)]
 pub(super) struct Hover {
@@ -42,10 +44,21 @@ impl Hover {
     }
 }
 
+pub(super) fn column(width: f32) -> Div {
+    div()
+        .w(px(width))
+        .flex_none()
+        .px(px(PADDING))
+        .border_r_1()
+        .border_color(tone(LINE))
+}
+
 pub(super) fn result_row(i: usize, hover: Entity<Hover>, cx: &Cx) -> Stateful<Div> {
     row()
         .id(("result", i))
         .debug_selector(|| format!("result-{i}"))
+        .font_family(Theme::global(cx).mono_font_family.clone())
+        .text_size(px(FONT_SIZE))
         .on_scroll_wheel(move |_, _, cx| hover.update(cx, Hover::clear))
         .on_click(cx.listener(move |v, _, _, cx| {
             if let Some(row) = v.console.grid().rows.get(i) {
@@ -55,22 +68,28 @@ pub(super) fn result_row(i: usize, hover: Entity<Hover>, cx: &Cx) -> Stateful<Di
 }
 
 pub(super) fn result_cell(
-    cell: Div,
+    width: f32,
     at: Cell,
     value: String,
     hover: &Entity<Hover>,
+    w: &Window,
     cx: &App,
 ) -> Stateful<Div> {
     let movement = hover.clone();
     let leave = hover.clone();
     let state = hover.read(cx);
     let value = SharedString::from(value);
-    cell.id(("cell", at.1))
+    column(width)
+        .id(("cell", at.1))
         .relative()
         .h_full()
         .flex()
         .items_center()
-        .child(div().truncate().child(value.clone()))
+        .child(div().truncate().child(if value.contains(['\n', '\r']) {
+            value.replace(['\n', '\r'], " ").into()
+        } else {
+            value.clone()
+        }))
         .on_mouse_move(move |event, _, cx| {
             movement.update(cx, |h, cx| h.moved(at, event, cx));
         })
@@ -81,128 +100,100 @@ pub(super) fn result_cell(
         })
         .when(state.cell == Some(at) && state.pending.is_none(), |d| {
             let hover = hover.clone();
-            d.child(
-                row()
-                    .id("copy-cell")
-                    .debug_selector(|| "copy-cell".into())
-                    .absolute()
-                    .right(px(3.))
-                    .size(px(20.))
-                    .justify_center()
-                    .rounded(px(5.))
-                    .border_1()
-                    .border_color(tone(EDGE))
-                    .bg(tone(MENU))
-                    .hover(|d| d.bg(tone(SELECTED)))
-                    .cursor_pointer()
-                    .child(if state.copied {
-                        icon("check").size(px(13.)).text_color(tone(SUCCESS))
-                    } else {
-                        icon("copy").size(px(13.)).text_color(tone(INK))
-                    })
-                    .tooltip(|w, cx| Tooltip::new("Copy cell").build(w, cx))
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        cx.write_to_clipboard(ClipboardItem::new_string(value.to_string()));
-                        hover.update(cx, |h, cx| {
-                            h.copied = true;
-                            cx.notify();
-                        });
-                    }),
-            )
+            d.children(preview(&value, width, state.origin, w, cx))
+                .child(
+                    row()
+                        .id("copy-cell")
+                        .debug_selector(|| "copy-cell".into())
+                        .absolute()
+                        .right(px(3.))
+                        .size(px(20.))
+                        .justify_center()
+                        .rounded(px(5.))
+                        .border_1()
+                        .border_color(tone(EDGE))
+                        .bg(tone(MENU))
+                        .hover(|d| d.bg(tone(SELECTED)))
+                        .cursor_pointer()
+                        .child(if state.copied {
+                            icon("check").size(px(13.)).text_color(tone(SUCCESS))
+                        } else {
+                            icon("copy").size(px(13.)).text_color(tone(INK))
+                        })
+                        .tooltip(|w, cx| Tooltip::new("Copy cell").build(w, cx))
+                        .on_click(move |_, _, cx| {
+                            cx.stop_propagation();
+                            cx.write_to_clipboard(ClipboardItem::new_string(value.to_string()));
+                            hover.update(cx, |h, cx| {
+                                h.copied = true;
+                                cx.notify();
+                            });
+                        }),
+                )
         })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{DataView, Ide, Page, Panel, Preferences, database};
-    use gpui::{
-        AppContext, Modifiers, ScrollDelta, ScrollWheelEvent, TestAppContext, VisualTestContext,
-        point, px, size,
-    };
-    use std::time::Duration;
-
-    #[gpui::test]
-    fn copy_follows_a_paused_pointer(cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            gpui_component::init(cx);
-            let mut prefs = Preferences::default();
-            prefs.reduce_motion = true;
-            cx.set_global(prefs);
-        });
-        let root = tempfile::tempdir().unwrap();
-        let value = "long value ".repeat(20);
-        let (_, cx) = cx.add_window_view(|w, cx| {
-            let ide = cx.new(|cx| {
-                let mut v = Ide::new(root.path().to_owned(), w, cx);
-                v.load_id += 1;
-                v.ready = true;
-                v.panel = Panel::Hidden;
-                v.page = Page::DataSource;
-                v.console.visible = true;
-                v.console.db = Some(root.path().join("sample.db"));
-                v.console.view = DataView::Console;
-                v.console.grid = database::Grid {
-                    columns: vec!["id".into(), "description".into()],
-                    rows: vec![vec!["42".into(), value.clone()]; 50],
-                    ..Default::default()
-                };
-                v
-            });
-            gpui_component::Root::new(ide, w, cx)
-        });
-        cx.simulate_resize(size(px(1000.), px(600.)));
-        cx.run_until_parked();
-        let y = cx.debug_bounds("result-0").unwrap().center().y;
-        let first = point(cx.debug_bounds("column-0").unwrap().center().x, y);
-        let column = cx.debug_bounds("column-1").unwrap();
-        let second = point(column.center().x, y);
-        let pause = |cx: &mut VisualTestContext, ms| {
-            cx.background_executor
-                .advance_clock(Duration::from_millis(ms));
-            cx.run_until_parked();
-        };
-        cx.simulate_mouse_move(first, None, Modifiers::default());
-        pause(cx, 200);
-        cx.simulate_mouse_move(column.center(), None, Modifiers::default());
-        pause(cx, 350);
-        assert!(cx.debug_bounds("copy-cell").is_none());
-        for pos in [first, point(column.left() + px(5.), y), second] {
-            cx.simulate_mouse_move(pos, None, Modifiers::default());
-            pause(cx, 200);
-            assert!(cx.debug_bounds("copy-cell").is_none());
+fn preview(
+    value: &SharedString,
+    width: f32,
+    origin: Point<Pixels>,
+    w: &Window,
+    cx: &App,
+) -> Option<Div> {
+    // Measure only the paused cell, using the same font and insets as the grid.
+    let mut style = w.text_style();
+    style.font_family = Theme::global(cx).mono_font_family.clone();
+    if !value.contains(['\n', '\r']) {
+        let line =
+            w.text_system()
+                .layout_line(value, px(FONT_SIZE), &[style.to_run(value.len())], None);
+        if line.width <= px(width - 2. * PADDING - 1.) {
+            return None;
         }
-        pause(cx, 110);
-        let button = cx.debug_bounds("copy-cell").unwrap();
-        assert!(button.left() > second.x && button.right() <= column.right());
-        assert!(button.contains(&point(button.center().x, y)));
-        cx.simulate_mouse_move(button.center(), None, Modifiers::default());
-        cx.simulate_click(button.center(), Modifiers::default());
-        cx.run_until_parked();
-        assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), value);
-
-        // The previous button's location should now copy the row.
-        let assert_row = |cx: &mut VisualTestContext, pos| {
-            cx.simulate_click(pos, Modifiers::default());
-            assert_eq!(
-                cx.read_from_clipboard().unwrap().text().unwrap(),
-                format!("42\t{value}")
-            );
-        };
-        cx.simulate_mouse_move(first, None, Modifiers::default());
-        assert_row(cx, button.center());
-        cx.simulate_mouse_move(first, None, Modifiers::default());
-        pause(cx, 350);
-        let button = cx.debug_bounds("copy-cell").unwrap();
-        assert!(button.right() <= column.left());
-        cx.simulate_click(button.center(), Modifiers::default());
-        assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "42");
-        cx.simulate_event(ScrollWheelEvent {
-            position: first,
-            delta: ScrollDelta::Pixels(point(px(0.), px(-5.))),
-            ..Default::default()
-        });
-        pause(cx, 350);
-        assert_row(cx, button.center());
     }
+
+    let viewport = w.viewport_size();
+    let above = origin.y > viewport.height / 2.;
+    let popup = div()
+        .id("cell-preview")
+        .debug_selector(|| "cell-preview".into())
+        .flex_none()
+        .max_w(px(520.).min(viewport.width - px(16.)))
+        .max_h(px(320.).min(viewport.height * 0.4))
+        .overflow_y_scroll()
+        .occlude()
+        .rounded(px(6.))
+        .border_1()
+        .border_color(tone(EDGE))
+        .shadow_md()
+        .bg(tone(MENU))
+        .text_color(tone(INK))
+        .whitespace_normal()
+        .px(px(10.))
+        .py(px(6.))
+        .child(
+            div()
+                .debug_selector(|| "preview-text".into())
+                .child(value.clone()),
+        )
+        // Keep the cell hovered while the pointer scrolls the preview.
+        .on_mouse_move(|_, _, cx| cx.stop_propagation());
+    let anchor = anchored()
+        .anchor(if above {
+            Corner::BottomLeft
+        } else {
+            Corner::TopLeft
+        })
+        .snap_to_window_with_margin(px(8.))
+        .child(popup);
+    Some(
+        div()
+            .absolute()
+            .left_0()
+            .top(if above { relative(0.) } else { relative(1.) })
+            .child(deferred(anchor)),
+    )
 }
+
+#[cfg(test)]
+mod tests;
