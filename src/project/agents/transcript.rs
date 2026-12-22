@@ -14,8 +14,9 @@ use std::{
 const TAIL: u64 = 8 * 1024 * 1024;
 pub const MAX_MESSAGES: usize = 200;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 pub struct LogCursor {
+    pub model: Option<Arc<str>>,
     inode: u64,
     offset: u64,
     size: u64,
@@ -54,21 +55,29 @@ impl LogCursor {
         let mut bytes = vec![];
         file.take(size - offset).read_to_end(&mut bytes)?;
         let mut messages = vec![];
+        let mut model = if reset { None } else { self.model };
         for line in bytes.split_inclusive(|b| *b == b'\n') {
             // Retry an unfinished record from its start on the next append.
             if !line.ends_with(b"\n") {
                 break;
             }
-            if let Ok(value) = serde_json::from_slice(line)
-                && let Some((user, text)) = message(agent, &value)
-                && text.len() <= 1024 * 1024
-            {
-                let text = Arc::from(text);
-                messages.push(Message { offset, user, text });
+            if let Ok(value) = serde_json::from_slice(line) {
+                if agent == Agent::Claude
+                    && let Some(name) = crate::project::claude_model::from_record(&value)
+                {
+                    model = Some(name.into());
+                }
+                if let Some((user, text)) = message(agent, &value)
+                    && text.len() <= 1024 * 1024
+                {
+                    let text = Arc::from(text);
+                    messages.push(Message { offset, user, text });
+                }
             }
             offset += line.len() as u64;
         }
         let cursor = Self {
+            model,
             inode: meta.ino(),
             size,
             modified,
@@ -170,6 +179,28 @@ mod tests {
         assert_eq!(&*messages[0].text, "Review this");
         assert_eq!(&*messages[1].text, "**OK**");
         assert!(cursor.read(file.path(), Agent::Codex).unwrap().2.is_empty());
+    }
+
+    #[test]
+    fn claude_tracks_model_changes_without_adding_visible_messages() {
+        let mut file = tempfile::NamedTempFile::new().unwrap();
+        file.write_all(
+            br#"{"type":"assistant","message":{"model":"claude-sonnet-4-5-20250929","content":[]}}
+{"type":"assistant","isSidechain":true,"message":{"model":"claude-haiku-4-5"}}
+{"type":"assistant","message":{"model":"<synthetic>"}}
+"#,
+        )
+        .unwrap();
+        let read = |cursor: LogCursor| cursor.read(file.path(), Agent::Claude).unwrap();
+        let (cursor, _, messages) = read(LogCursor::default());
+        assert_eq!(cursor.model.as_deref(), Some("Sonnet 4.5"));
+        assert!(messages.is_empty());
+        writeln!(file.as_file(), r#"{{"type":"user","message":{{"content":"<local-command-stdout>Set model to `Opus 5.5 (default)` and saved as your default for new sessions</local-command-stdout>"}}}}"#).unwrap();
+        let (cursor, _, messages) = read(cursor);
+        assert_eq!(cursor.model.as_deref(), Some("Opus 5.5"));
+        assert!(messages.is_empty());
+        fs::write(file.path(), "").unwrap();
+        assert!(read(cursor).0.model.is_none());
     }
 
     #[test]

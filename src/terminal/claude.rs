@@ -1,4 +1,5 @@
 use super::{Activity, Terminal};
+use crate::project::claude_model;
 use anyhow::{Result, ensure};
 use vt100::Screen;
 
@@ -7,6 +8,7 @@ pub struct ClaudeScreen {
     pub ready: bool,
     pub progress: Option<&'static str>,
     pub mode: Option<&'static str>,
+    pub model: Option<String>,
 }
 
 impl ClaudeScreen {
@@ -17,8 +19,34 @@ impl ClaudeScreen {
         let (_, width) = screen.size();
         let mut state = Self::default();
         let mut tool = None;
+        let mut banner = false;
+        let mut model_command = false;
+        let mut selection = None;
         for (i, line) in screen.rows(0, width).enumerate() {
             let line = line.trim();
+            if screen.scrollback() == 0 {
+                if banner && let Some((name, _)) = line.split_once(" · ") {
+                    // The compact banner prefixes the model with Claude's logo.
+                    state.model = claude_model::label(
+                        name.trim_start_matches(|c: char| !c.is_ascii_alphanumeric()),
+                    );
+                }
+                banner = i < 3 && line.contains("Claude Code v");
+                if model_command
+                    && let Some(result) = line.strip_prefix('⎿')
+                    && let Some(name) = result.trim_start().strip_prefix("Set model to ")
+                {
+                    let name = name.split_once(" and ").map_or(name, |(model, _)| model);
+                    selection = claude_model::label(
+                        name.strip_suffix(" for this session only").unwrap_or(name),
+                    );
+                } else if line.starts_with('❯') && line != "❯" {
+                    selection = None;
+                }
+                model_command = line
+                    .strip_prefix('❯')
+                    .is_some_and(|s| s.split_whitespace().next() == Some("/model"));
+            }
             if i == usize::from(row)
                 && col == 2
                 && !screen.hide_cursor()
@@ -67,6 +95,8 @@ impl ClaudeScreen {
         if state.progress == Some("Working") {
             state.progress = tool.or(state.progress);
         }
+        // A resumed session can replay old /model confirmations below its live banner.
+        state.model = state.model.or(selection);
         state
     }
 }
@@ -117,6 +147,30 @@ impl Terminal {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn model_comes_from_the_live_banner_or_a_confirmed_command() {
+        let mut parser = vt100::Parser::new(24, 100, 0);
+        let mut model = |text: &str| {
+            parser.process(b"\x1b[2J\x1b[H");
+            parser.process(text.as_bytes());
+            ClaudeScreen::read(parser.screen()).model
+        };
+        assert_eq!(
+            model("▐▛███▛█ Claude Code v2.1.353\r\n▝▜██████▀  Haiku 5.5 · API Usage Billing\r\n❯ /model\r\n  ⎿  Set model to Opus 5.5 (default)\r\n❯ ").as_deref(),
+            Some("Haiku 5.5")
+        );
+        assert_eq!(
+            model("❯ /model opus\r\n  ⎿  Set model to Opus 5.5 and saved as your default for new sessions\r\n❯ ").as_deref(),
+            Some("Opus 5.5")
+        );
+        assert_eq!(
+            model("❯ /model\r\n  ⎿  Set model to Fable 5.2 for this session only\r\n❯ ").as_deref(),
+            Some("Fable 5.2")
+        );
+        assert!(model("Select model\r\n❯ 2. Sonnet 5.5").is_none());
+        assert!(model("⏺ Bash(example)\r\n  ⎿  Set model to Haiku 5.5").is_none());
+    }
+
     #[test]
     fn only_a_live_empty_prompt_accepts_a_paste() {
         let mut parser = vt100::Parser::new(24, 80, 0);

@@ -66,7 +66,7 @@ Click **+** to choose files, drag files onto the composer, or paste a screenshot
 
 The strip above the prompt shows live activity. Click it for the running terminal, including tool output. **Stop** or **Escape** interrupts the current turn. When **Review request** appears, click it to inspect and answer Claude’s own permission prompt or question. If the strip says **Check terminal**, open it to handle startup, sign-in or a pending terminal draft. Relay only sends to a recognized empty Claude prompt.
 
-Choose **Model** or **Usage** while idle to open Claude’s interactive menu over the workspace without resizing a split. The buttons keep your draft intact. Typing `/model` or `/usage` also works. Use the arrow keys to navigate, **Return** to select, or **Escape** to cancel.
+The model button shows the session’s selected model, or **Model** until Relay can identify it. While idle, click the model name or **Usage** to open Claude’s interactive menu over the workspace without resizing a split. The buttons keep your draft intact. Typing `/model` or `/usage` also works. Use the arrow keys to navigate, **Return** to select, or **Escape** to cancel.
 
 Click the terminal icon in the header for the full CLI or the book to return to Markdown. Codex keeps its terminal below the conversation and expands it for requests, errors, short panes or missing replies. Use the copy icon beside a message to copy its original Markdown.
 

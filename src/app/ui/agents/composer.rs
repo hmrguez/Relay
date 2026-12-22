@@ -103,16 +103,17 @@ impl Ide {
             ))
             .children([ClaudePanel::Usage, ClaudePanel::Model].map(|panel| {
                 let enabled = !busy && !blocked;
-                let label = panel.title();
+                let label = panel.button_label(chat).to_owned();
                 let command = panel.command().unwrap();
                 button_control(row().id(command))
                     .debug_selector(move || command.to_string())
                     .h(px(26.))
                     .px(px(5.))
                     .rounded(px(7.))
-                    .flex_none()
+                    .min_w_0()
+                    .when(panel == ClaudePanel::Usage, |d| d.flex_none())
                     .gap(px(4.))
-                    .child(label)
+                    .child(div().truncate().child(label.clone()))
                     .when(panel == ClaudePanel::Model, |d| d.child(down()))
                     .when(enabled, |d| {
                         d.cursor_pointer().hover(|d| d.bg(tone(SELECTED))).on_click(
@@ -121,12 +122,12 @@ impl Ide {
                     })
                     .when(!enabled, |d| d.opacity(0.5))
                     .tooltip(move |w, cx| {
-                        Tooltip::new(if enabled {
+                        let hint = if enabled {
                             command
                         } else {
                             "Available when Claude is idle"
-                        })
-                        .build(w, cx)
+                        };
+                        Tooltip::new(format!("{label} · {hint}")).build(w, cx)
                     })
             }))
             .child(send);

@@ -93,7 +93,11 @@ impl Ide {
         }
         let draft = chat.composer.as_mut().unwrap();
         let term = chat.terminal.as_ref().unwrap().read(cx);
-        let screen = term.claude_screen();
+        let mut screen = term.claude_screen();
+        // Keep the session's choice when the banner scrolls out of view.
+        if screen.model.is_none() {
+            screen.model.clone_from(&draft.screen.model);
+        }
         let elapsed = draft.started.map_or(0, |time| time.elapsed().as_secs());
         if draft.waiting && elapsed >= 3 {
             draft.waiting = false;

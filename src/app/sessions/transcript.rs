@@ -25,6 +25,10 @@ pub(in crate::app) struct Transcript {
 }
 
 impl Transcript {
+    pub(in crate::app) fn model(&self) -> Option<&str> {
+        self.cursor.model.as_deref()
+    }
+
     fn append(&mut self, messages: Vec<Turn>, reset: bool) {
         let list = self
             .list
@@ -92,7 +96,7 @@ impl Ide {
             };
         }
         view.loading = true;
-        let cursor = view.cursor;
+        let cursor = view.cursor.clone();
         let project = self.load_id;
         let read = cx.background_executor().spawn(async move {
             cursor.read(&path, agent).map(|(cursor, reset, messages)| {
@@ -118,9 +122,12 @@ impl Ide {
                 view.loading = false;
                 match result {
                     Ok((cursor, reset, messages)) => {
+                        let model_changed = cursor.model != view.cursor.model;
                         view.cursor = cursor;
                         if reset || !messages.is_empty() {
                             view.append(messages, reset);
+                            cx.notify();
+                        } else if model_changed {
                             cx.notify();
                         }
                     }

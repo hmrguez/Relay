@@ -1,4 +1,4 @@
-use super::{Page, transcript_test::open_session};
+use super::{ClaudePanel, Page, transcript_test::open_session};
 use gpui::{ClipboardItem, Image, ImageFormat, Modifiers, TestAppContext, VisualTestContext, px};
 use std::fs;
 
@@ -7,6 +7,48 @@ fn click(cx: &mut VisualTestContext, id: &'static str) {
     cx.simulate_mouse_move(point, None, Modifiers::default());
     cx.simulate_click(point, Modifiers::default());
     cx.run_until_parked();
+}
+
+#[gpui::test]
+fn each_session_uses_its_own_live_or_logged_model(cx: &mut TestAppContext) {
+    let (root, ide, cx) = open_session(cx);
+    let log = root.path().join("other.jsonl");
+    fs::write(
+        &log,
+        "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-haiku-4-5\"}}\n",
+    )
+    .unwrap();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            let first = &v.sessions.chats[0];
+            first.terminal.as_ref().unwrap().read(cx).simulate_output(
+                "Claude Code v2.1.353\r\nSonnet 4.6 (1M context) · Claude Max".as_bytes(),
+            );
+            let mut info = first.info.clone();
+            info.id = "other".into();
+            info.log = Some(log);
+            let mut other = super::Chat::new(info, false);
+            other.terminal =
+                Some(super::Terminal::spawn(root.path(), "/bin/cat", &[], cx).unwrap());
+            v.sessions.chats.push(other);
+            v.refresh_claude(w, cx);
+            v.session("other".into(), w, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            assert_eq!(
+                ClaudePanel::Model.button_label(&v.sessions.chats[1]),
+                "Haiku 4.5"
+            );
+            v.session("session".into(), w, cx);
+            assert_eq!(
+                ClaudePanel::Model.button_label(&v.sessions.chats[0]),
+                "Sonnet 4.6 (1M)"
+            );
+        });
+    });
 }
 
 #[gpui::test]
@@ -50,7 +92,18 @@ fn files_survive_controls_and_send_once_in_a_narrow_split(cx: &mut TestAppContex
         cx.run_until_parked();
     };
     let ready = "\x1b[2J\x1b[H\x1b[?25h\x1b[?2004h❯ ";
-    display(cx, ready);
+    let model = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let chat = &ide.read(cx).sessions.chats[0];
+            ClaudePanel::Model.button_label(chat).to_owned()
+        })
+    };
+    assert_eq!(model(cx), "Model");
+    display(
+        cx,
+        "\x1b[2J\x1b[H\x1b[?2004hClaude Code v2.1.353\r\nSonnet 5.5 · Claude Pro\r\n❯ ",
+    );
+    assert_eq!(model(cx), "Sonnet 5.5");
     for command in ["/model", "/usage"] {
         click(cx, command);
         assert_eq!(
@@ -59,7 +112,18 @@ fn files_survive_controls_and_send_once_in_a_narrow_split(cx: &mut TestAppContex
         );
         display(cx, "\x1b[?25l\x1b[2J\x1b[HMenu");
         assert!(cx.update(|w, cx| term.read(cx).focus.is_focused(w)));
-        display(cx, ready);
+        if command == "/model" {
+            display(
+                cx,
+                "\x1b[2J\x1b[H\x1b[?25h❯ /model\r\n  ⎿  Set model to custom-long-model-name-for-testing\r\n❯ ",
+            );
+        } else {
+            display(cx, ready);
+        }
+        assert_eq!(model(cx), "custom-long-model-name-for-testing");
+        let send = cx.debug_bounds("send-prompt").unwrap();
+        assert!(send.right() <= px(1000.), "{send:?}");
+        assert!(cx.debug_bounds("/model").unwrap().right() <= send.left());
         assert_eq!(cx.update(|_, cx| input.read(cx).value()).as_ref(), "check");
     }
     cx.simulate_keystrokes("enter enter");

@@ -10,6 +10,18 @@ pub(in crate::app) enum ClaudePanel {
 }
 
 impl ClaudePanel {
+    pub(in crate::app) fn button_label(self, chat: &Chat) -> &str {
+        if self == Self::Model {
+            return chat
+                .composer
+                .as_ref()
+                .and_then(|draft| draft.screen.model.as_deref())
+                .or_else(|| chat.transcript.model())
+                .unwrap_or(self.title());
+        }
+        self.title()
+    }
+
     pub(in crate::app) fn title(self) -> &'static str {
         match self {
             Self::Terminal => "Claude Code",

@@ -1,4 +1,5 @@
 mod agents;
+pub mod claude_model;
 mod files;
 mod preview;
 mod runs;
