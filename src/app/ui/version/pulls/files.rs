@@ -46,21 +46,20 @@ impl Ide {
             Some(old) => format!("{} → {}", old, file.filename),
             None => format!("{} · {}", file.filename, file.status),
         };
-        let details = path
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .map_or_else(
-                || file.status.clone(),
-                |d| format!("{}  ·  {}", d.display(), file.status),
-            );
+        let ink = match file.status.as_str() {
+            "added" => SUCCESS,
+            "removed" => DANGER,
+            "renamed" => WARNING,
+            _ => LINK,
+        };
         Some(
             self.full_label(
                 list_item(("pr-file", i), pr(P::File(i)), cx)
                     .debug_selector(move || format!("pr-file-{i}"))
-                    .h(px(47.))
+                    .h(px(29.))
                     .w_full()
                     .px(px(5.))
-                    .gap(px(6.))
+                    .gap(px(5.))
                     .when(active, |d| d.bg(tone(SELECTED)))
                     .child(
                         click(("viewed", i), pr(P::Viewed(i)), cx)
@@ -83,17 +82,17 @@ impl Ide {
                     )
                     .child(file_icon(path))
                     .child(
-                        col()
-                            .flex_1()
-                            .when(viewed, |d| d.opacity(0.6))
-                            .child(row().child(fitted(name(path), true)))
-                            .child(dim(details).text_size(px(11.))),
+                        file_label(path)
+                            .debug_selector(move || format!("pr-filename-{i}"))
+                            .text_color(tone(ink))
+                            .when(viewed, |d| d.opacity(0.6)),
                     )
                     .when(comments > 0, |d| {
                         d.child(icon("messages").size(px(13.)).text_color(tone(LINK)))
                     })
                     .child(
                         row()
+                            .debug_selector(move || format!("pr-counts-{i}"))
                             .text_size(px(11.))
                             .gap(px(4.))
                             .flex_none()
