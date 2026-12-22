@@ -66,7 +66,7 @@ impl Ide {
             .gap(px(8.))
             .child(text_field(&p.search).debug_selector(|| "pr-search".into()))
             .child(
-                row().gap(px(1.)).justify_between().children(
+                row().gap(px(1.)).children(
                     [
                         (Scope::All, "All"),
                         (Scope::Mine, "Mine"),
@@ -76,6 +76,9 @@ impl Ide {
                     .into_iter()
                     .map(|(scope, label)| {
                         click(label, pr(P::Filter(scope)), cx)
+                            .debug_selector(move || format!("pr-filter-{label}"))
+                            .flex_auto()
+                            .justify_center()
                             .h(px(26.))
                             .px(px(4.))
                             .text_size(px(12.))
