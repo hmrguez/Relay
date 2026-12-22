@@ -9,6 +9,9 @@ impl Ide {
         if self.dialog.is_some() {
             return self.dialog_key(key, w, cx);
         }
+        if self.vcs.pulls.editor.is_some() {
+            return self.review_popup_key(key, w, cx);
+        }
         if self.editor.docs.key(key, cx) {
             cx.stop_propagation();
             w.prevent_default();

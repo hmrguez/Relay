@@ -37,15 +37,38 @@ impl Pulls {
     pub fn draft(&self) -> Option<&Draft> {
         self.drafts.get(&self.review.as_ref()?.pull.url)
     }
-    fn edit(&mut self, editor: Editor, w: &mut Window, cx: &mut Cx) {
+    pub fn can_submit(&self, cx: &App) -> bool {
+        let (Some(editor), Some(draft), Some(r)) = (&self.editor, self.draft(), &self.review)
+        else {
+            return false;
+        };
+        let empty = draft.fields[editor].read(cx).value().trim().is_empty();
+        match editor {
+            Editor::Reply(_) => !empty,
+            Editor::Summary => {
+                let notes = !draft.notes(cx).is_empty();
+                if (notes && draft.head != r.pull.head_ref_oid)
+                    || (r.discussion.viewer_did_author && draft.decision != Decision::Comment)
+                {
+                    return false;
+                }
+                match draft.decision {
+                    Decision::Approve => true,
+                    Decision::Changes => !empty,
+                    Decision::Comment => !empty || notes,
+                }
+            }
+            Editor::Line(_) => false,
+        }
+    }
+    fn edit(&mut self, mut editor: Editor, w: &mut Window, cx: &mut Cx) {
         let Some(r) = &self.review else { return };
         let draft = self.drafts.entry(r.pull.url.clone()).or_default();
         if draft.notes(cx).is_empty() {
             draft.head.clone_from(&r.pull.head_ref_oid)
         } else if draft.head != r.pull.head_ref_oid && matches!(editor, Editor::Line(_)) {
-            self.error =
-                "Remove the previous revision’s notes in Review before adding new ones.".into();
-            return;
+            // Surface stale notes in the popup even with the sidebar hidden.
+            editor = Editor::Summary;
         }
         let field = draft.fields.entry(editor.clone()).or_insert_with(|| {
             let placeholder = match editor {
@@ -62,7 +85,9 @@ impl Pulls {
                 .detach();
             f
         });
-        self.browsing = false;
+        if self.editor.is_none() {
+            self.anchor = w.mouse_position();
+        }
         self.editor = Some(editor);
         self.error.clear();
         w.focus(&field.focus_handle(cx));
@@ -71,11 +96,13 @@ impl Pulls {
 
 impl Ide {
     pub(super) fn compose(&mut self, editor: Editor, w: &mut Window, cx: &mut Cx) {
-        self.panel = Panel::Pulls;
         self.vcs.pulls.edit(editor, w, cx)
     }
     pub(super) fn submit_review(&mut self, w: &mut Window, cx: &mut Cx) {
         let p = &mut self.vcs.pulls;
+        if p.busy || !p.can_submit(cx) {
+            return;
+        }
         let (Some(review), Some(editor), Some(draft)) = (&p.review, p.editor.clone(), p.draft())
         else {
             return;
@@ -86,11 +113,6 @@ impl Ide {
             Editor::Reply(id) => Submission::Reply(id, body),
             Editor::Summary => {
                 let notes = draft.notes(cx);
-                if (!notes.is_empty() && draft.head != pull.head_ref_oid)
-                    || (review.discussion.viewer_did_author && draft.decision != Decision::Comment)
-                {
-                    return;
-                }
                 Submission::Review {
                     decision: draft.decision,
                     body,
@@ -103,7 +125,7 @@ impl Ide {
         let id = self.load_id;
         p.sending = true;
         p.error.clear();
-        w.focus(&self.sidebar_focus);
+        self.focus_page(w, cx);
         let task = cx.background_executor().spawn(async move {
             submission.send(&root, &pull)?;
             Ok::<_, anyhow::Error>(api::discussion(&root, &pull))
@@ -131,8 +153,6 @@ impl Ide {
                             draft.decision = Decision::Comment;
                         }
                         p.editor = None;
-                        p.tab = Tab::Comments;
-                        p.thread = None;
                         v.status = if reply {
                             "Reply posted"
                         } else {
@@ -144,7 +164,9 @@ impl Ide {
                                 if d.head_ref_oid == r.pull.head_ref_oid
                                     && d.base_ref_oid == r.pull.base_ref_oid =>
                             {
-                                if let Editor::Reply(id) = editor {
+                                if p.thread.is_some()
+                                    && let Editor::Reply(id) = editor
+                                {
                                     p.thread = d.review_threads.iter().position(|t| {
                                         t.comments.first().and_then(|c| c.database_id) == Some(id)
                                     })
@@ -163,5 +185,40 @@ impl Ide {
             });
         })
         .detach()
+    }
+}
+
+impl Ide {
+    pub(in crate::app) fn review_popup_key(
+        &mut self,
+        key: &Keystroke,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) {
+        let p = &self.vcs.pulls;
+        let Some(editor) = &p.editor else { return };
+        match key.key.as_str() {
+            "tab" => {
+                if key.modifiers.shift {
+                    w.focus_prev()
+                } else {
+                    w.focus_next()
+                }
+                if !p.popup_focus.contains_focused(w, cx)
+                    && let Some(draft) = p.draft()
+                {
+                    w.focus(&draft.fields[editor].focus_handle(cx));
+                }
+            }
+            "escape" => Action::Done.perform(self, w, cx),
+            "w" if key.modifiers.platform => Action::Done.perform(self, w, cx),
+            "enter" if key.modifiers.platform && matches!(editor, Editor::Line(_)) => {
+                Action::Done.perform(self, w, cx)
+            }
+            _ => return,
+        }
+        cx.stop_propagation();
+        w.prevent_default();
+        cx.notify();
     }
 }

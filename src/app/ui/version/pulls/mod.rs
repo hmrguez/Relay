@@ -12,12 +12,7 @@ impl Ide {
     pub(in crate::app::ui) fn pull_panel(&self, cx: &Cx) -> Div {
         let p = &self.vcs.pulls;
         let title = p.current().filter(|_| !p.browsing);
-        let refresh = if p.busy || p.sending {
-            let tip = if p.sending {
-                "Posting to GitHub"
-            } else {
-                "Fetching pull requests"
-            };
+        let refresh = if p.busy {
             row()
                 .id("pr-progress")
                 .debug_selector(|| "pr-progress".into())
@@ -25,7 +20,7 @@ impl Ide {
                 .flex_none()
                 .justify_center()
                 .child(spinner("pulls", cx))
-                .tooltip(move |w, cx| Tooltip::new(tip).build(w, cx))
+                .tooltip(move |w, cx| Tooltip::new("Fetching pull requests").build(w, cx))
         } else {
             tool("refresh", "Refresh Pull Requests", pr(P::Refresh), cx)
                 .debug_selector(|| "pr-refresh".into())
@@ -53,15 +48,17 @@ impl Ide {
                 A::Panel(Panel::Pulls),
                 cx,
             ));
-        let view = panel().child(header).when(!p.error.is_empty(), |d| {
-            d.child(
-                div()
-                    .whitespace_normal()
-                    .p(px(10.))
-                    .text_color(tone(DANGER))
-                    .child(p.error.clone()),
-            )
-        });
+        let view = panel()
+            .child(header)
+            .when(p.editor.is_none() && !p.error.is_empty(), |d| {
+                d.child(
+                    div()
+                        .whitespace_normal()
+                        .p(px(10.))
+                        .text_color(tone(DANGER))
+                        .child(p.error.clone()),
+                )
+            });
         if p.browsing {
             return view.child(self.pull_list(cx));
         }
@@ -133,17 +130,15 @@ impl Ide {
                             .h(px(26.))
                             .text_size(px(12.))
                             .child(label)
-                            .when(tab == p.tab && p.editor.is_none(), |d| d.bg(tone(SELECTED)))
+                            .when(tab == p.tab, |d| d.bg(tone(SELECTED)))
                     }),
             ),
         )
-        .when(p.editor.is_none(), |d| {
-            d.child(match p.tab {
-                Tab::Files => self.pull_files(r, cx),
-                Tab::Comments => self.pull_comments(r, cx),
-            })
+        .child(match p.tab {
+            Tab::Files => self.pull_files(r, cx),
+            Tab::Comments => self.pull_comments(r, cx),
         })
-        .child(self.review_controls(r, cx))
+        .child(self.review_controls(cx))
     }
 }
 mod list;

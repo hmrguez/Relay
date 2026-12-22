@@ -13,6 +13,7 @@ impl Ide {
         let text_width = g.horizontal.longest.ceil();
         let weak = cx.weak_entity();
         let pull = g.pull_source().is_some();
+        let show_tooltips = !self.overlay_active();
         let active = g.diff.hunks.get(g.hunk).copied();
         let mut threads = HashMap::new();
         if pull && let Some(review) = &g.pulls.review {
@@ -124,6 +125,7 @@ impl Ide {
                                     key,
                                     thread,
                                     pending.contains(&key),
+                                    show_tooltips,
                                     weak.clone(),
                                 ))
                             } else {

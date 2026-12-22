@@ -42,6 +42,7 @@ impl Ide {
             || self.data.form.is_some()
             || self.picker.mode.is_some()
             || self.vcs.menu.is_some()
+            || self.vcs.pulls.editor.is_some()
     }
     fn history_button(&mut self, back: bool, w: &mut Window, cx: &mut Cx) {
         if self.overlay_active() {
@@ -166,6 +167,7 @@ impl Render for Ide {
             )
             .children(docs)
             .children(self.claude_panel(cx))
+            .children(self.review_popup(w, cx))
             .when_some(self.data.form.as_ref(), |d, f| {
                 d.child(self.source_form(f, cx))
             })

@@ -29,6 +29,7 @@ pub(super) fn gutter_button(
     (left, number): (bool, usize),
     thread: Option<usize>,
     pending: bool,
+    show_tooltips: bool,
     weak: WeakEntity<Ide>,
 ) -> Stateful<Div> {
     let tip = if thread.is_some() {
@@ -68,11 +69,21 @@ pub(super) fn gutter_button(
                     )
             }
         })
-        .tooltip(move |w, cx| Tooltip::new(tip).build(w, cx))
+        .when(show_tooltips, |d| {
+            d.tooltip(move |w, cx| Tooltip::new(tip).build(w, cx))
+        })
         .on_click(move |_, w, cx| {
             let _ = weak.update(cx, |v, cx| {
                 let action = if let Some(index) = thread {
-                    P::Thread(index)
+                    let id = v
+                        .vcs
+                        .pulls
+                        .review
+                        .as_ref()
+                        .and_then(|r| r.discussion.review_threads.get(index))
+                        .and_then(|t| t.comments.first())
+                        .and_then(|c| c.database_id);
+                    id.map_or(P::Thread(index), |id| P::Edit(Editor::Reply(id)))
                 } else {
                     P::Edit(Editor::Line(git::pulls::Anchor {
                         path: v.vcs.diff.path.clone(),

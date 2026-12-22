@@ -90,7 +90,7 @@ impl Ide {
         col().flex_1().child(body)
     }
 }
-fn location(t: &git::pulls::Thread) -> String {
+pub(super) fn location(t: &git::pulls::Thread) -> String {
     let side = if t.diff_side == "LEFT" { "old " } else { "" };
     match t.line.or(t.original_line) {
         Some(line) => format!("{} · {side}{}", t.path, line),
@@ -103,7 +103,7 @@ pub(super) fn prose(text: &str) -> Div {
         .line_height(px(19.))
         .child(text.to_owned())
 }
-fn message(c: &git::pulls::Comment) -> Div {
+pub(super) fn message(c: &git::pulls::Comment) -> Div {
     let author = c.author.as_ref().map_or("ghost", |a| &a.login);
     col()
         .flex_none()

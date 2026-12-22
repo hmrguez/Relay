@@ -1,5 +1,5 @@
 use super::registry::ActionId;
-use super::{Cx, EditorAction, Ide, IdeCommand};
+use super::{Cx, EditorAction, GitAction, Ide, IdeCommand};
 use gpui::{App, Menu, MenuItem, Window};
 use gpui_component::input;
 
@@ -136,6 +136,14 @@ impl Ide {
         } else if self.dialog.is_some() {
             if a == Editor(EditorAction::Close) {
                 self.close_dialog(false, w, cx)
+            }
+        } else if self.vcs.pulls.editor.is_some() && a != Quit {
+            if a == Editor(EditorAction::Close) {
+                self.act(
+                    Git(GitAction::Pull(crate::app::vcs::pulls::Action::Done)),
+                    w,
+                    cx,
+                );
             }
         } else if self.options.open && a == Editor(EditorAction::Close) {
             self.options_close(false, w, cx)

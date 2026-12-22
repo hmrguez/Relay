@@ -26,6 +26,7 @@ impl Ide {
             }
         }
         if self.dialog.is_some()
+            || self.vcs.pulls.editor.is_some()
             || self.options.open
             || self.data.form.is_some()
             || cx.global::<Preferences>().disable_double_shift

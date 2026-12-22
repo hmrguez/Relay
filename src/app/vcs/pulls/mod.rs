@@ -35,6 +35,8 @@ pub enum Action {
 pub struct Pulls {
     pub search: Field,
     pub editor: Option<Editor>,
+    pub anchor: Point<Pixels>,
+    pub popup_focus: FocusHandle,
     pub sending: bool,
     drafts: HashMap<String, Draft>,
     pub scope: Scope,
@@ -75,6 +77,8 @@ impl Pulls {
         Self {
             search,
             editor: None,
+            anchor: Point::default(),
+            popup_focus: cx.focus_handle(),
             sending: false,
             drafts: Default::default(),
             scope: Scope::All,

@@ -235,3 +235,5 @@ fn opening_and_posting_keep_review_controls_in_place(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("pr-progress").is_some());
     assert_eq!(cx.debug_bounds("pr-submit"), Some(submit));
 }
+
+mod popup;

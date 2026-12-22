@@ -5,7 +5,7 @@ impl IdeAction for Action {
         if p.sending {
             return;
         }
-        if p.busy && !p.browsing && self != Self::Back && self != Self::Web {
+        if p.busy && !p.browsing && !matches!(self, Self::Back | Self::Web | Self::Done) {
             return;
         }
         match self {
@@ -161,21 +161,6 @@ impl Ide {
         w: &mut Window,
         cx: &mut Cx,
     ) -> bool {
-        if self.panel == Panel::Pulls
-            && let Some(editor) = &self.vcs.pulls.editor
-            && let Some(draft) = self.vcs.pulls.draft()
-            && draft.fields[editor].focus_handle(cx).is_focused(w)
-        {
-            if key.key == "escape"
-                || (key.key == "enter"
-                    && key.modifiers.platform
-                    && matches!(editor, Editor::Line(_)))
-            {
-                Action::Done.perform(self, w, cx);
-                return true;
-            }
-            return false;
-        }
         if key.modifiers.modified() {
             return false;
         }

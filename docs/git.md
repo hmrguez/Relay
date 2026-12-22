@@ -21,7 +21,9 @@ Install [GitHub CLI](https://cli.github.com/) and run `gh auth login` for github
 - Use **J** and **K** to move between differences, including across files. Use **[** and **]** to switch files. Check off viewed files locally for this review. Escape returns to the list.
 - Open **Discussion** for the description, reviews, comments and inline threads. Click a thread’s location to jump to the line or click a comment icon in the diff to read its thread. Outdated comments remain available in Discussion.
 
-Click a changed line number on either side to draft a comment. Press **⌘Return** or click **Done** to return to the diff. Choose **Review…** to check pending comments and add a summary. For someone else’s PR, select **Comment**, **Approve**, or **Request changes**. **Submit review** sends the summary and pending comments together. **Post reply** sends a reply immediately to the selected thread.
+Click a changed line number on either side to open a floating comment box. **Done**, **⌘Return**, Escape, and clicking outside all keep your draft locally. **Discard** removes it. Click a comment icon to read the thread and reply without leaving the diff. **Post reply** sends the reply immediately.
+
+Choose **Review & submit…** from the comment box or **Review…** from the file list to check pending comments and add a summary. For someone else’s PR, select **Comment**, **Approve**, or **Request changes**. Only **Submit review** sends the summary and pending comments to GitHub.
 
 Drafts and viewed checkmarks are local to the current project session. Switching projects or quitting Relay clears them. If a push changes the head, Relay blocks submission of old line comments until you remove them and review the new diff.
 
