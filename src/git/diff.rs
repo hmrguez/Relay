@@ -1,4 +1,5 @@
 mod highlight;
+mod words;
 use super::git;
 use anyhow::{Result, ensure};
 use highlight::{SourceLine, highlighted};
@@ -191,6 +192,7 @@ fn compare(
             });
         }
     }
+    words::highlight(&mut d.rows);
     d.compact = compact_rows(d.rows.iter().map(|l| l.changed));
     d.compact_unified = compact_rows(d.unified.iter().map(|(i, _)| d.rows[*i].changed));
     if d.hunks.is_empty() {

@@ -9,6 +9,7 @@ Press **⌘4** or **⇧⌘R**. Relay opens the Commit panel and shows the first 
 ![Relay comparing two revisions of the sample departure board, with three files checked for commit](screenshots/review.png)
 
 - Narrow panes open in unified view. The layout button switches between split and unified views and keeps your choice as you resize the pane. A ↔ in the revision bar means you can scroll horizontally. Both revisions use the editor's syntax highlighting.
+- In both layouts, a stronger background marks removed and added words within edited lines. Entirely added or removed lines keep their usual line shading.
 - Move between differences with the toolbar arrows. Click a wavy divider to reveal hidden lines, or use the paired chevrons to expand or collapse all unchanged lines.
 - Scroll with the arrow keys, Page Up, Page Down, Home, and End. Escape returns from the diff.
 - Use the open-file arrow to edit the source or jump to a definition.
