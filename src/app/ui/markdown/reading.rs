@@ -1,0 +1,130 @@
+use super::*;
+use gpui_component::text::{TextView, TextViewStyle};
+
+mod code;
+mod inline;
+mod table;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Origin {
+    Editor,
+    Chat,
+}
+
+pub(in crate::app::ui) const WIDTH: f32 = 736.;
+
+pub(super) fn type_size(kind: Kind, title: bool, compact: bool) -> (f32, f32) {
+    match kind {
+        Kind::Heading(1) if title && !compact => (31., 40.),
+        Kind::Heading(1) if title => (26., 34.),
+        Kind::Heading(1) => (22., 30.),
+        Kind::Heading(2) => (17.5, 25.),
+        Kind::Heading(3) => (16., 24.),
+        Kind::Heading(_) => (15., 24.),
+        Kind::Code => (12.5, 20.),
+        _ => (14., 23.),
+    }
+}
+
+// Use the same distances between visible blocks in a list item and a message.
+// The non-scrolling GPUI TextView treats every root child as the last one.
+pub(super) fn gap(blocks: &[Block], i: usize) -> f32 {
+    if i == 0 {
+        return 0.;
+    }
+    let prev = blocks[i - 1].kind;
+    let next = blocks[i].kind;
+    let framed = |k| matches!(k, Kind::Code | Kind::Quote | Kind::Other | Kind::Divider);
+    match (prev, next) {
+        (a, b) if a.list() && b.list() => 2.,
+        (_, Kind::Heading(_)) => 16.,
+        (Kind::Heading(_), b) if !framed(b) => 4.,
+        (a, b) if framed(a) || framed(b) => 20.,
+        (_, b) if b.list() => 6.,
+        _ => 14.,
+    }
+}
+
+pub(super) fn line(block: &Block, font: f32, height: f32) -> Div {
+    row()
+        .items_start()
+        .flex_1()
+        .text_size(px(font))
+        .line_height(px(height))
+        .text_color(tone(CODE))
+        .when(matches!(block.kind, Kind::Heading(_)), |d| {
+            d.text_color(tone(INK)).font_weight(FontWeight::SEMIBOLD)
+        })
+        .when(block.kind == Kind::Quote, |d| {
+            d.border_l_3().border_color(tone(EDGE)).pl(px(15.))
+        })
+        .when(block.kind == Kind::Bullet, |d| {
+            d.child(div().flex_none().w(px(27.)).pl(px(9.)).child("•"))
+        })
+        .when(block.kind == Kind::Number, |d| {
+            d.child(
+                div()
+                    .flex_none()
+                    .min_w(px(27.))
+                    .pl(px(3.))
+                    .pr(px(7.))
+                    .child(block.prefix.trim().to_owned()),
+            )
+        })
+}
+
+pub(super) fn check(done: bool) -> Stateful<Div> {
+    row()
+        .id("check")
+        .size(px(15.))
+        .rounded(px(4.))
+        .border_1()
+        .border_color(tone(if done { ACCENT } else { CHECK_EDGE }))
+        .justify_center()
+        .when(done, |s| {
+            s.bg(tone(ACCENT))
+                .child(icon("check").size(px(12.)).text_color(tone(ON_ACCENT)))
+        })
+}
+
+pub(super) fn body(block: &Block, origin: Origin, w: &mut Window, cx: &mut App) -> Div {
+    match block.kind {
+        Kind::Code => return code::panel(block, origin, w, cx),
+        Kind::Divider => return div().py(px(11.)).child(div().h(px(1.)).bg(tone(EDGE))),
+        Kind::Other if block.body.contains('|') => {
+            if let Some(view) = table::render(&block.body, origin, w, cx) {
+                return view;
+            }
+        }
+        _ => {}
+    }
+    let text = if matches!(block.kind, Kind::Heading(_)) {
+        // Keep a heading like "1. Overview" from turning into a numbered list.
+        format!("\u{200b}{}", block.body)
+    } else {
+        block.body.clone()
+    };
+    inline::render(&text.into(), origin, w, cx)
+}
+
+pub(in crate::app::ui) fn message(blocks: &[Block], w: &mut Window, cx: &mut App) -> Div {
+    let mut view = col().w_full().whitespace_normal();
+    for (i, block) in blocks.iter().enumerate() {
+        let (font, height) = type_size(block.kind, false, false);
+        let text = w.with_id(i, |w| body(block, Origin::Chat, w, cx));
+        let content = line(block, font, height)
+            .flex_none()
+            .w_full()
+            .when_some(
+                if let Kind::Task(done) = block.kind {
+                    Some(done)
+                } else {
+                    None
+                },
+                |d, done| d.child(row().h(px(height)).pr(px(10.)).child(check(done))),
+            )
+            .child(div().flex_1().min_w_0().child(text));
+        view = view.child(div().id(i).pt(px(gap(blocks, i))).child(content));
+    }
+    view
+}

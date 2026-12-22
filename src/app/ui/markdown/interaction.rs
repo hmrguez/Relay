@@ -201,3 +201,43 @@ fn unicode_edits_stay_on_character_boundaries() {
         assert_eq!(s, new);
     }
 }
+
+#[gpui::test]
+fn code_toolbar_wraps_and_copies_without_editing(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+    cx.update(gpui_component::init);
+    let code = "    let input = some_long_value; ".repeat(5);
+    let mut document = None;
+    let (_root, cx) = cx.add_window_view(|w, cx| {
+        let raw = code_input("markdown", format!("```ts\n{code}\n```"), w, cx);
+        let doc = Markdown::new(raw, cx);
+        document = Some(doc.clone());
+        gpui_component::Root::new(doc, w, cx)
+    });
+    cx.simulate_resize(size(px(440.), px(700.)));
+    cx.run_until_parked();
+    let height = |cx: &mut VisualTestContext| cx.debug_bounds("read-0").unwrap().size.height;
+    let before = height(cx);
+    click(cx, "copy-code");
+    cx.update(|_, cx| {
+        assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), code);
+    });
+    click(cx, "wrap-code");
+    assert!(height(cx) < before, "{:?} vs {before:?}", height(cx));
+    let bounds = cx.debug_bounds("code-content").unwrap();
+    let position = gpui::point(
+        cx.debug_bounds("read-0").unwrap().center().x,
+        bounds.center().y,
+    );
+    cx.simulate_mouse_move(position, None, Modifiers::default());
+    cx.simulate_event(gpui::ScrollWheelEvent {
+        position,
+        delta: gpui::ScrollDelta::Pixels(gpui::point(px(-120.), px(0.))),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("code-content").unwrap().left() < bounds.left());
+    click(cx, "wrap-code");
+    assert_eq!(height(cx), before);
+    cx.update(|_, cx| assert!(document.unwrap().read(cx).editing.is_none()));
+}

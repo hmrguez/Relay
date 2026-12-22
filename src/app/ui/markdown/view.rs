@@ -1,5 +1,4 @@
 use super::*;
-use gpui_component::text::{TextView, TextViewStyle};
 
 #[derive(Clone)]
 struct DragBlock(EntityId, usize, String);
@@ -32,7 +31,7 @@ impl Markdown {
             .line_height(px(25.));
         let base = row()
             .w_full()
-            .max_w(px(830.))
+            .max_w(px(reading::WIDTH + 94.))
             .pr(px(if self.compact.get() { 12. } else { 42. }))
             .pl(px(4.))
             .items_start();
@@ -54,67 +53,28 @@ impl Markdown {
             );
         };
         let edit = self.editing.as_ref().filter(|e| e.index == i);
-        let (font, height, margin) = match block.kind {
-            Kind::Heading(1) if i == 0 && self.compact.get() => (28., 36., 0.),
-            Kind::Heading(1) if i == 0 => (38., 48., 0.),
-            Kind::Heading(1) => (29., 38., 20.),
-            Kind::Heading(2) => (24., 33., 16.),
-            Kind::Heading(_) => (20., 29., 12.),
-            Kind::Code => (14., 22., 0.),
-            _ => (16., 25., 0.),
-        };
-        // Borders and backgrounds reach the line edges, unlike paragraph text.
-        let padding_y = match block.kind {
-            Kind::Code | Kind::Quote | Kind::Other => 9.,
-            _ => 3.,
-        };
-        let heading = matches!(block.kind, Kind::Heading(_));
-        let mut content = row()
-            .items_start()
-            .flex_1()
-            .text_size(px(font))
-            .line_height(px(height))
-            .when(heading, |s| s.font_weight(FontWeight::BOLD))
-            .when(block.kind == Kind::Quote, |s| {
-                s.border_l_2().border_color(tone(INK)).pl(px(14.))
-            });
-        match block.kind {
-            Kind::Bullet => content = content.child(div().w(px(23.)).pl(px(4.)).child("•")),
-            Kind::Number => {
-                content = content.child(div().pr(px(8.)).child(block.prefix.trim().to_owned()))
-            }
-            Kind::Task(done) => {
-                content = content
-                    .child(
-                        row().h(px(height)).pr(px(9.)).child(
-                            row()
-                                .id(("task", i))
-                                .debug_selector(|| format!("task-{i}"))
-                                .size(px(16.))
-                                .rounded(px(3.))
-                                .border_1()
-                                .border_color(tone(if done { ACCENT } else { MUTED }))
-                                .justify_center()
-                                .cursor_pointer()
-                                .when(done, |s| {
-                                    s.bg(tone(ACCENT)).child(
-                                        icon("check").size(px(13.)).text_color(tone(ON_ACCENT)),
-                                    )
-                                })
-                                .on_click(cx.listener(move |v, _, w, cx| v.check(i, w, cx))),
-                        ),
-                    )
-                    .when(done, |s| s.text_color(tone(MUTED)));
-            }
-            _ => {}
+        let (font, height) = reading::type_size(block.kind, i == 0, self.compact.get());
+        let mut content = reading::line(block, font, height);
+        if let Kind::Task(done) = block.kind {
+            content = content
+                .child(
+                    row().h(px(height)).pr(px(10.)).child(
+                        reading::check(done)
+                            .debug_selector(|| format!("task-{i}"))
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |v, _, w, cx| v.check(i, w, cx))),
+                    ),
+                )
+                .when(done, |s| s.text_color(tone(MUTED)));
         }
         let body = div().min_w_0().flex_1().min_h(px(height));
         content = if let Some(e) = edit {
             content.child(
                 body.when(block.kind == Kind::Code, |d| {
                     d.bg(tone(RAISED))
-                        .p(px(14.))
-                        .rounded(px(7.))
+                        .px(relative(0.035))
+                        .py(px(17.))
+                        .rounded(px(18.))
                         .font_family(Theme::global(cx).mono_font_family.clone())
                 })
                 .child(
@@ -140,31 +100,19 @@ impl Markdown {
                         v.edit(i, usize::MAX, w, cx);
                     }
                 }));
-            content.child(if block.kind == Kind::Divider {
-                item.pt(px(12.)).child(div().h(px(1.)).bg(tone(EDGE)))
-            } else if block.body.is_empty() && block.kind != Kind::Code {
-                item.text_color(tone(MUTED)).child(if i == 0 {
-                    "Click to write, or type '/' for commands"
+            content.child(
+                if block.body.is_empty() && !matches!(block.kind, Kind::Code | Kind::Divider) {
+                    item.text_color(tone(MUTED)).child(if i == 0 {
+                        "Click to write, or type '/' for commands"
+                    } else {
+                        ""
+                    })
                 } else {
-                    ""
-                })
-            } else {
-                let text = if block.kind == Kind::Code {
-                    block.source()
-                } else {
-                    block.body.clone()
-                };
-                let style = TextViewStyle::default().paragraph_gap(rems(0.)).code_block(
-                    StyleRefinement::default()
-                        .rounded(px(7.))
-                        .bg(tone(RAISED))
-                        .p(px(14.))
-                        .font_family(Theme::global(cx).mono_font_family.clone())
-                        .text_size(px(14.))
-                        .line_height(px(22.)),
-                );
-                item.child(TextView::markdown(("block-text", i), text, w, cx).style(style))
-            })
+                    item.child(w.with_id(("md-body", i), |w| {
+                        reading::body(block, reading::Origin::Editor, w, cx)
+                    }))
+                },
+            )
         };
         let group = format!("md-{i}");
         let drag = DragBlock(cx.entity_id(), i, block.body.chars().take(40).collect());
@@ -206,8 +154,7 @@ impl Markdown {
             .id(("block", i))
             .debug_selector(|| format!("block-{i}"))
             .group(group)
-            .py(px(padding_y))
-            .mt(px(margin))
+            .mt(px(reading::gap(&self.doc.blocks, i)))
             .drag_over::<DragBlock>(|s, _, _, _| s.bg(tone(SELECTION)))
             .on_drop(cx.listener(move |v, drag: &DragBlock, w, cx| {
                 if drag.0 == cx.entity_id() {

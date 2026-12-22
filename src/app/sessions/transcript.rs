@@ -1,10 +1,23 @@
 use super::*;
-use project::{LogCursor, MAX_MESSAGES, Message};
+use editor::markdown::{Block, Document};
+use project::{LogCursor, MAX_MESSAGES};
+
+pub(in crate::app) struct Turn {
+    pub(in crate::app) message: project::Message,
+    pub(in crate::app) blocks: Vec<Block>,
+}
+
+impl From<project::Message> for Turn {
+    fn from(message: project::Message) -> Self {
+        let blocks = Document::parse(&message.text).blocks;
+        Self { message, blocks }
+    }
+}
 
 #[derive(Default)]
 pub(in crate::app) struct Transcript {
     pub(in crate::app) terminal_only: bool,
-    pub(in crate::app) messages: Vec<Message>,
+    pub(in crate::app) messages: Vec<Turn>,
     pub(in crate::app) list: Option<ListState>,
     cursor: LogCursor,
     path: Option<PathBuf>,
@@ -12,7 +25,7 @@ pub(in crate::app) struct Transcript {
 }
 
 impl Transcript {
-    fn append(&mut self, messages: Vec<Message>, reset: bool) {
+    fn append(&mut self, messages: Vec<Turn>, reset: bool) {
         let list = self
             .list
             .get_or_insert_with(|| ListState::new(0, ListAlignment::Bottom, px(250.)));
@@ -44,7 +57,7 @@ impl Chat {
         !matches!(
             self.activity,
             terminal::Activity::Blocked | terminal::Activity::Error
-        ) && self.transcript.messages.iter().any(|m| !m.user)
+        ) && self.transcript.messages.iter().any(|m| !m.message.user)
     }
 }
 
@@ -73,9 +86,12 @@ impl Ide {
         view.loading = true;
         let cursor = view.cursor;
         let project = self.load_id;
-        let read = cx
-            .background_executor()
-            .spawn(async move { cursor.read(&path, agent) });
+        let read = cx.background_executor().spawn(async move {
+            cursor.read(&path, agent).map(|(cursor, reset, messages)| {
+                let turns: Vec<_> = messages.into_iter().map(Turn::from).collect();
+                (cursor, reset, turns)
+            })
+        });
         cx.spawn(async move |weak, cx| {
             let result = read.await;
             let _ = weak.update(cx, |v, cx| {

@@ -1,5 +1,5 @@
+use super::super::markdown::reading;
 use super::*;
-use gpui_component::text::{TextView, TextViewStyle};
 use sessions::Chat;
 
 impl Ide {
@@ -9,7 +9,8 @@ impl Ide {
             let Some(chat) = ide.sessions.chats.iter().find(|c| c.info.id == id) else {
                 return div().into_any_element();
             };
-            let msg = &chat.transcript.messages[i];
+            let turn = &chat.transcript.messages[i];
+            let msg = &turn.message;
             let key = SharedString::from(format!("reply-{id}-{}", msg.offset));
             let raw = msg.text.clone();
             let copy = row()
@@ -25,36 +26,13 @@ impl Ide {
                     cx.write_to_clipboard(ClipboardItem::new_string(raw.to_string()));
                 })
                 .child(icon("copy").size(px(13.)));
-            let style = TextViewStyle::default()
-                .paragraph_gap(rems(0.65))
-                .heading_font_size(|level, _| {
-                    px(match level {
-                        1 => 22.,
-                        2 => 19.,
-                        3 => 17.,
-                        _ => 15.,
-                    })
-                })
-                .code_block(
-                    StyleRefinement::default()
-                        .rounded(px(7.))
-                        .bg(tone(RAISED))
-                        .p(px(12.))
-                        .font_family(Theme::global(cx).mono_font_family.clone())
-                        .text_size(px(13.))
-                        .line_height(px(21.)),
-                );
-            let body =
-                TextView::markdown(key.clone(), SharedString::new(msg.markdown.clone()), w, cx)
-                    .style(style)
-                    .h_auto()
-                    .selectable(true);
+            let body = w.with_id(key.clone(), |w| reading::message(&turn.blocks, w, cx));
             let block = col()
                 .id(key)
                 .debug_selector(move || format!("message-{i}"))
                 .w_full()
-                .max_w(px(780.))
-                .gap(px(5.))
+                .max_w(px(reading::WIDTH))
+                .gap(px(9.))
                 .when(msg.user, |d| {
                     d.bg(tone(RAISED)).rounded(px(11.)).px(px(15.)).py(px(10.))
                 })

@@ -1,5 +1,5 @@
 use markdown::{ParseOptions, mdast::Node, to_mdast};
-use std::{ops::Range, sync::Arc};
+use std::ops::Range;
 
 // TextView embeds images, parses HTML and hands links to the OS. Session text
 // may quote arbitrary project content. Keep those constructs inert, except
@@ -32,13 +32,13 @@ fn web(url: &str) -> bool {
     url.starts_with("https://") || url.starts_with("http://")
 }
 
-pub(super) fn markdown(text: &Arc<str>) -> Arc<str> {
+pub(super) fn markdown(text: &str) -> String {
     if !text.contains(['<', '[']) {
-        return text.clone();
+        return text.to_owned();
     }
     let ranges = literal_ranges(text);
     if ranges.is_empty() {
-        return text.clone();
+        return text.to_owned();
     }
     let mut output = String::new();
     let mut end = 0;
@@ -57,13 +57,13 @@ pub(super) fn markdown(text: &Arc<str>) -> Arc<str> {
     if !literal_ranges(&output).is_empty() {
         output = text.lines().map(|line| format!("    {line}\n")).collect();
     }
-    output.into()
+    output
 }
 
 #[test]
 fn keeps_web_links_and_code_without_loading_resources() {
     let source = "**hi** [docs](https://example.com)\n\n![image](https://example.com/a.png)\n\n[run](custom://action)\n\n<img src='foo'>\n\n`![sample](file)`";
-    let shown = markdown(&source.into());
+    let shown = markdown(source);
     assert!(literal_ranges(&shown).is_empty());
     assert!(shown.contains("**hi** [docs](https://example.com)"));
     assert!(shown.contains("`![sample](file)`"));

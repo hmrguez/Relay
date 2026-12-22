@@ -26,7 +26,14 @@ pub struct Message {
     pub offset: u64,
     pub user: bool,
     pub text: Arc<str>,
-    pub markdown: Arc<str>,
+}
+
+impl Message {
+    // Sanitize each fragment exactly as it will be parsed by TextView. Removing
+    // a list marker or extracting a table cell can change Markdown semantics.
+    pub fn display_fragment(source: &str) -> String {
+        display::markdown(source)
+    }
 }
 
 impl LogCursor {
@@ -57,12 +64,7 @@ impl LogCursor {
                 && text.len() <= 1024 * 1024
             {
                 let text = Arc::from(text);
-                messages.push(Message {
-                    offset,
-                    user,
-                    markdown: display::markdown(&text),
-                    text,
-                });
+                messages.push(Message { offset, user, text });
             }
             offset += line.len() as u64;
         }

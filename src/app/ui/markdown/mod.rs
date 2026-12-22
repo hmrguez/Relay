@@ -6,6 +6,7 @@ mod history;
 #[cfg(test)]
 mod interaction;
 mod popup;
+pub(super) mod reading;
 mod view;
 
 type ContextMd<'a> = Context<'a, Markdown>;
