@@ -62,6 +62,15 @@ fn enabled_agents_apply_on_save_and_restore_hidden_history(cx: &mut TestAppConte
     cx.simulate_input("claude");
     cx.run_until_parked();
     click(cx, "hit-Enabled agents");
+    let help = cx.debug_bounds("help-Enabled agents").unwrap();
+    for id in [
+        "setting-Enabled agents-Both",
+        "setting-Enabled agents-Codex",
+        "setting-Enabled agents-Claude Code",
+    ] {
+        let choice = cx.debug_bounds(id).expect(id);
+        assert!(choice.top() > help.bottom(), "{id} overlaps the help text");
+    }
     click(cx, "setting-Enabled agents-Claude Code");
     cx.update(|_, cx| {
         assert_eq!(ide.read(cx).options.draft.only_agent, Some(Agent::Claude));

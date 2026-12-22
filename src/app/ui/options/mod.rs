@@ -60,11 +60,11 @@ pub(super) fn title(label: &'static str) -> Div {
 }
 fn description(id: &'static str, help: &'static str) -> Div {
     col()
-        .flex_1()
         .gap(px(2.))
         .child(div().font_weight(FontWeight::MEDIUM).child(id))
         .child(
             div()
+                .debug_selector(move || format!("help-{id}"))
                 .text_size(px(12.))
                 .whitespace_normal()
                 .text_color(tone(MUTED))
@@ -84,7 +84,7 @@ fn toggle(
         .gap(px(14.))
         .px(px(20.))
         .py(px(10.))
-        .child(description(id, help))
+        .child(description(id, help).flex_1())
         .child(
             row()
                 .w(px(30.))

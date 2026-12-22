@@ -121,7 +121,7 @@ impl Ide {
                     .px(px(20.))
                     .py(px(10.))
                     .gap(px(10.))
-                    .child(description(s.label, s.help))
+                    .child(description(s.label, s.help).flex_1())
                     .when(s.modified(&o.draft), |d| {
                         d.child(
                             control(("reset-setting", i), cx, move |v, w, _| {
