@@ -44,28 +44,34 @@ pub(super) fn gutter_button(
         .group("pr-line")
         .debug_selector(move || format!("pr-line-{left}-{number}"))
         .size_full()
-        .justify_center()
+        .relative()
+        .justify_end()
+        .pr(px(6.))
         .cursor_pointer()
         .map(|d| {
+            let trigger = row()
+                .debug_selector(move || format!("pr-trigger-{left}-{number}"))
+                .size(px(16.))
+                .justify_center()
+                .rounded(px(4.));
             if thread.is_some() || pending {
-                d.bg(tone(SELECTED))
-                    .child(icon("messages").text_color(tone(if pending { WARNING } else { LINK })))
+                d.child(trigger.child(
+                    icon("messages").size(px(13.)).text_color(tone(if pending {
+                        WARNING
+                    } else {
+                        LINK
+                    })),
+                ))
             } else {
-                d.relative()
-                    .hover(|d| d.bg(tone(ACCENT)))
+                d.child(dim(number.to_string()).group_hover("pr-line", |d| d.invisible()))
                     .child(
-                        dim(number.to_string())
-                            .w_full()
-                            .text_right()
-                            .pr(px(6.))
-                            .group_hover("pr-line", |d| d.invisible()),
-                    )
-                    .child(
-                        icon("plus")
+                        trigger
                             .absolute()
-                            .text_color(tone(ON_ACCENT))
+                            .right(px(6.))
+                            .bg(tone(ACCENT))
                             .invisible()
-                            .group_hover("pr-line", |d| d.visible()),
+                            .group_hover("pr-line", |d| d.visible())
+                            .child(icon("plus").size(px(12.)).text_color(tone(ON_ACCENT))),
                     )
             }
         })

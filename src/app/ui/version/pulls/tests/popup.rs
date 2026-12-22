@@ -51,7 +51,11 @@ fn review_from_line_leaves_diff_and_files_in_place(cx: &mut TestAppContext) {
 fn gutter_thread_opens_a_reply_without_switching_tabs(cx: &mut TestAppContext) {
     let (_dir, ide, cx) = setup(cx);
     click(cx, "pr-file-0");
-    click(cx, "pr-line-true-10");
+    let gutter = cx.debug_bounds("pr-line-true-10").unwrap();
+    let trigger = cx.debug_bounds("pr-trigger-true-10").unwrap();
+    assert_eq!(trigger.size, size(px(16.), px(16.)));
+    assert!(gutter.size.width > trigger.size.width);
+    click(cx, "pr-trigger-true-10");
     assert!(cx.debug_bounds("pr-thread").is_some());
     cx.simulate_keystrokes("h i");
     cx.simulate_click(point(px(3.), px(10.)), Modifiers::default());
