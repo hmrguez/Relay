@@ -85,6 +85,7 @@ impl Source {
                 Ok(Column {
                     name: row[0].to_owned(),
                     data_type: row[1].to_owned(),
+                    ..Default::default()
                 })
             })
             .collect()
@@ -124,6 +125,7 @@ impl Source {
                 .map(|name| Column {
                     name: name.to_string(),
                     data_type: "Type unavailable".into(),
+                    ..Default::default()
                 })
                 .collect();
         }
@@ -173,7 +175,7 @@ mod tests {
         let mut s = Source::blank(Kind::Postgres);
         s.host = std::env::var("RELAY_TEST_SOCKET")?;
         assert!(s.sql("create table sample(id int)", false).is_err());
-        s.sql("create table sample(id int)", true)?;
+        s.sql("create table sample(id int primary key)", true)?;
         assert!(s.sql(SCHEMA, false)?.rows.iter().any(|r| r[1] == "sample"));
         use crate::database::{PageRequest, Relation, RelationKind};
         s.sql("insert into sample select generate_series(1, 202)", true)?;
@@ -190,6 +192,17 @@ mod tests {
         };
         let grid = page.postgres(&s)?;
         assert_eq!(grid.columns[0].data_type, "integer");
+        assert!(grid.columns[0].primary_key);
+        assert!(!grid.columns[0].foreign_key);
+        s.sql(
+            "CREATE TABLE child (id int REFERENCES sample, seq int, PRIMARY KEY(id, seq))",
+            true,
+        )?;
+        let mut child = page.clone();
+        child.relation.name = "child".into();
+        let keys = child.postgres(&s)?.columns;
+        assert!(keys[0].primary_key && keys[0].foreign_key);
+        assert!(keys[1].primary_key && !keys[1].foreign_key);
         let rows = grid.rows;
         assert_eq!(rows.len(), 101);
         assert_eq!(rows[0][0], "101");

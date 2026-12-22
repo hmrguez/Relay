@@ -120,7 +120,8 @@ impl Ide {
                     .map(|s| s.chars().take(40).count())
                     .max()
                     .unwrap_or_default();
-                (longest.max(column.name.chars().count()) as f32 * 7.8 + 28.).clamp(54., 320.)
+                let content = (longest as f32 * 7.8).max(cells::Header::width(column));
+                (content + 28.).clamp(54., 320.)
             })
             .collect();
         let offset = self.row_offset(cx);

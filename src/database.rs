@@ -2,12 +2,14 @@ mod browse;
 use anyhow::{Result, bail};
 pub use browse::{PageRequest, Relation, RelationKind};
 use rusqlite::{Connection, OpenFlags, types::ValueRef};
-use std::path::Path;
+use std::{collections::HashMap, path::Path};
 
 #[derive(Clone, Default, serde::Deserialize)]
 pub struct Column {
     pub name: String,
     pub data_type: String,
+    pub primary_key: bool,
+    pub foreign_key: bool,
 }
 
 #[derive(Default)]
@@ -43,6 +45,18 @@ pub fn query(path: &Path, sql: &str, write: bool) -> Result<Grid> {
     }
     read_grid(&conn, sql, write, [])
 }
+fn sqlite_keys(conn: &Connection, db: &str, table: &str) -> Result<HashMap<String, (bool, bool)>> {
+    let mut keys = conn.prepare(
+        r#"SELECT name, pk > 0, EXISTS (
+               SELECT 1 FROM pragma_foreign_key_list(?1, ?2) f
+               WHERE f."from" = c.name COLLATE NOCASE
+           ) FROM pragma_table_xinfo(?1, ?2) c"#,
+    )?;
+    Ok(keys
+        .query_map([table, db], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 fn read_grid(
     conn: &Connection,
     sql: &str,
@@ -53,12 +67,32 @@ fn read_grid(
     if !write && !stmt.readonly() {
         bail!("Enable writes to modify this database")
     }
+    // Look up keys once per source table, using origins even for aliases and joins.
+    let sources = stmt.columns_with_metadata();
+    let mut keys = HashMap::new();
     let mut columns: Vec<_> = stmt
         .columns()
         .into_iter()
-        .map(|column| Column {
-            name: column.name().to_owned(),
-            data_type: column.decl_type().unwrap_or_default().to_owned(),
+        .zip(&sources)
+        .map(|(column, source)| {
+            let mut result = Column {
+                name: column.name().to_owned(),
+                data_type: column.decl_type().unwrap_or_default().to_owned(),
+                ..Default::default()
+            };
+            if let (Some(db), Some(table), Some(name)) = (
+                source.database_name(),
+                source.table_name(),
+                source.origin_name(),
+            ) {
+                let columns = keys
+                    .entry((db, table))
+                    .or_insert_with(|| sqlite_keys(conn, db, table).unwrap_or_default());
+                if let Some(&flags) = columns.get(name) {
+                    (result.primary_key, result.foreign_key) = flags;
+                }
+            }
+            result
         })
         .collect();
     if columns.is_empty() {
@@ -123,6 +157,32 @@ pub(crate) fn row_count(n: usize, affected: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sqlite_keys_follow_origin_across_aliases() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(
+            "CREATE TABLE parent (id INTEGER PRIMARY KEY);
+            CREATE TABLE child (parent_id INTEGER, seq INTEGER, PRIMARY KEY(parent_id, seq),
+                FOREIGN KEY(PARENT_ID) REFERENCES parent(id)) WITHOUT ROWID;",
+        )?;
+        let grid = read_grid(
+            &db,
+            "SELECT parent_id AS id, seq, parent.id, 0 AS parent_id FROM child JOIN parent ON parent.id = child.parent_id",
+            false,
+            [],
+        )?;
+        let keys: Vec<_> = grid
+            .columns
+            .iter()
+            .map(|c| (c.primary_key, c.foreign_key))
+            .collect();
+        assert_eq!(
+            keys,
+            [(true, true), (true, false), (true, false), (false, false)]
+        );
+        Ok(())
+    }
+
     #[test]
     fn sqlite_result_types() -> Result<()> {
         let db = Connection::open_in_memory()?;

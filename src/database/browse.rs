@@ -125,7 +125,11 @@ impl PageRequest {
         }
         let metadata = format!(
             "SELECT coalesce(json_agg(cols), '[]') FROM (
-                SELECT a.attname AS name, pg_catalog.format_type(a.atttypid, a.atttypmod) AS data_type
+                SELECT a.attname AS name, pg_catalog.format_type(a.atttypid, a.atttypmod) AS data_type,
+                    EXISTS (SELECT FROM pg_catalog.pg_constraint c WHERE c.conrelid = a.attrelid
+                        AND c.contype = 'p' AND a.attnum = ANY(c.conkey)) AS primary_key,
+                    EXISTS (SELECT FROM pg_catalog.pg_constraint c WHERE c.conrelid = a.attrelid
+                        AND c.contype = 'f' AND a.attnum = ANY(c.conkey)) AS foreign_key
                 FROM pg_catalog.pg_attribute a
                 JOIN pg_catalog.pg_class t ON t.oid = a.attrelid
                 JOIN pg_catalog.pg_namespace n ON n.oid = t.relnamespace

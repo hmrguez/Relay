@@ -30,10 +30,13 @@ fn copy_follows_a_paused_pointer(cx: &mut TestAppContext) {
                     database::Column {
                         name: "id".into(),
                         data_type: "INTEGER".into(),
+                        primary_key: true,
+                        foreign_key: true,
                     },
                     database::Column {
                         name: "description".into(),
                         data_type: "TEXT".into(),
+                        ..Default::default()
                     },
                 ],
                 rows: vec![vec!["42".into(), value.clone()]; 50],
@@ -46,7 +49,14 @@ fn copy_follows_a_paused_pointer(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(1000.), px(600.)));
     cx.run_until_parked();
     let y = cx.debug_bounds("result-0").unwrap().center().y;
-    let first = point(cx.debug_bounds("column-0").unwrap().center().x, y);
+    let id = cx.debug_bounds("column-0").unwrap();
+    let primary = cx.debug_bounds("primary-key-0").unwrap();
+    let foreign = cx.debug_bounds("foreign-key-0").unwrap();
+    assert!(primary.left() >= id.left() && primary.right() <= foreign.left());
+    assert!(foreign.right() < id.right());
+    assert!(cx.debug_bounds("primary-key-1").is_none());
+    assert!(cx.debug_bounds("foreign-key-1").is_none());
+    let first = point(id.center().x, y);
     let column = cx.debug_bounds("column-1").unwrap();
     let second = point(column.center().x, y);
     let pause = |cx: &mut VisualTestContext, ms| {
@@ -54,6 +64,11 @@ fn copy_follows_a_paused_pointer(cx: &mut TestAppContext) {
             .advance_clock(Duration::from_millis(ms));
         cx.run_until_parked();
     };
+    cx.simulate_mouse_move(primary.center(), None, Modifiers::default());
+    pause(cx, 300);
+    let detail = cx.debug_bounds("column-type-0").unwrap();
+    assert!(detail.size.width > id.size.width);
+    assert!(detail.bottom() <= id.top() || detail.top() >= id.bottom());
     cx.simulate_mouse_move(first, None, Modifiers::default());
     pause(cx, 200);
     cx.simulate_mouse_move(column.center(), None, Modifiers::default());
