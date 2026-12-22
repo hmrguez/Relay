@@ -176,6 +176,7 @@ catalog! {
         reload_seconds: u16 = 1, " s" [1, 2, 3, 5, 10] => "Check for file changes", "Reload clean files changed on disk. Unsaved edits are always protected.";
     }
     Preview "When opening files" {
+        wrap_markdown: bool = true => "Wrap Markdown preview", "Wrap text and code in the formatted Markdown editor.";
         markdown_preview: bool = true => "Markdown preview", "Open Markdown in the formatted editor. Jumping to a line still shows source.";
         svg_preview: bool = true => "SVG preview", "Render vector images first. Use Raw to edit the XML.";
     }

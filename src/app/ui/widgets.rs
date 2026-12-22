@@ -149,6 +149,16 @@ fn action_item(id: impl Into<ElementId>, action: A, cx: &Cx) -> Stateful<Div> {
             }
         }))
 }
+pub(super) fn wrap_tool(wrapped: bool, cx: &Cx) -> Stateful<Div> {
+    let tip = if wrapped {
+        "Disable Text Wrapping"
+    } else {
+        "Wrap Text"
+    };
+    tool("wrap", tip, A::ToggleWrap, cx)
+        .debug_selector(|| "toggle-wrap".into())
+        .when(wrapped, |d| d.bg(tone(SELECTED)))
+}
 pub(super) fn tool(n: &'static str, tip: &'static str, a: A, cx: &Cx) -> Stateful<Div> {
     let key = hint(&a, cx);
     tool_with_hint(n, tip, a, key, cx)

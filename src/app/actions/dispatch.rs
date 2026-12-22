@@ -72,6 +72,7 @@ impl Ide {
                 }
             }
             Preferences => self.options_open(w, cx),
+            ToggleWrap => self.toggle_wrap(w, cx),
             CycleFocus(reverse) => self.cycle_focus(reverse, w, cx),
 
             Editor(action) => action.perform(self, w, cx),

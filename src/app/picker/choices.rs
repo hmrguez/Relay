@@ -129,6 +129,17 @@ impl Ide {
                         Editor(EditorAction::TogglePreview),
                     ));
                 }
+                if let Some(on) = self.wrap_enabled(cx) {
+                    rows.push(choice(
+                        if on {
+                            "Disable Text Wrapping"
+                        } else {
+                            "Wrap Text"
+                        },
+                        "",
+                        ToggleWrap,
+                    ));
+                }
                 rows.push(choice(
                     "Reveal in Project",
                     "",

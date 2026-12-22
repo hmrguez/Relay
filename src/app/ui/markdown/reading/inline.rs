@@ -126,6 +126,17 @@ pub(super) fn render(source: &SharedString, origin: Origin, w: &mut Window, cx: 
                 .selectable(origin == Origin::Chat),
         ),
     }
+    .when(origin == Origin::Editor && !wrap_preview(cx), |content| {
+        div().w_full().child(
+            div()
+                .id("prose-scroll")
+                .w_full()
+                .flex()
+                .overflow_x_scroll()
+                .whitespace_nowrap()
+                .child(content.w_auto().min_w_full().flex_none()),
+        )
+    })
 }
 
 #[derive(IntoElement)]

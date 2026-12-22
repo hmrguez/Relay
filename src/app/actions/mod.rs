@@ -29,6 +29,7 @@ pub trait IdeAction {
 #[derive(Clone, PartialEq)]
 pub enum IdeCommand {
     Preferences,
+    ToggleWrap,
     CheckUpdates,
     CycleFocus(bool),
     Maximize,

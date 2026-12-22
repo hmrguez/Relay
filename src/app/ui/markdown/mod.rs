@@ -31,6 +31,11 @@ pub(in crate::app) struct Markdown {
     typing: Option<Instant>,
 }
 
+fn wrap_preview(cx: &App) -> bool {
+    cx.try_global::<Preferences>()
+        .is_none_or(|p| p.behavior.wrap_markdown)
+}
+
 impl Markdown {
     pub(in crate::app) fn new(raw: Field, cx: &mut App) -> Entity<Self> {
         let doc = Document::parse(&raw.read(cx).value());
@@ -48,12 +53,26 @@ impl Markdown {
         })
     }
 
+    pub(in crate::app) fn set_wrap(&mut self, wrap: bool, w: &mut Window, cx: &mut ContextMd) {
+        if let Some(edit) = &self.editing {
+            edit.input.update(cx, |s, cx| s.set_soft_wrap(wrap, w, cx));
+        }
+        let top = self.list.logical_scroll_top();
+        self.list.reset(self.list.item_count());
+        self.list.clone().measure_all();
+        self.list.scroll_to(ListOffset {
+            item_ix: top.item_ix,
+            offset_in_item: px(0.),
+        });
+        cx.notify();
+    }
+
     fn edit(&mut self, i: usize, offset: usize, w: &mut Window, cx: &mut ContextMd) {
         let block = &self.doc.blocks[i];
         let input = cx.new(|cx| {
             InputState::new(w, cx)
                 .auto_grow(1, 60)
-                .soft_wrap(true)
+                .soft_wrap(wrap_preview(cx))
                 .placeholder(if i == 0 && block.kind == Kind::Heading(1) {
                     "Untitled"
                 } else {
@@ -196,3 +215,6 @@ impl Render for Markdown {
             .vertical_scrollbar(&self.list)
     }
 }
+
+#[cfg(test)]
+mod wrap_test;

@@ -11,6 +11,35 @@ impl Behavior {
 }
 
 impl Ide {
+    fn wrap_setting<'a>(&self, behavior: &'a mut Behavior) -> Option<&'a mut bool> {
+        match (&self.page, &self.editor.preview) {
+            (Page::File(_), None) => Some(&mut behavior.soft_wrap),
+            (Page::File(_), Some(editor::Preview::Markdown(_))) => {
+                Some(&mut behavior.wrap_markdown)
+            }
+            _ => None,
+        }
+    }
+
+    pub(in crate::app) fn wrap_enabled(&self, cx: &App) -> Option<bool> {
+        let mut behavior = cx.global::<Preferences>().behavior;
+        self.wrap_setting(&mut behavior).copied()
+    }
+
+    pub(in crate::app) fn toggle_wrap(&mut self, w: &mut Window, cx: &mut Cx) {
+        let mut prefs = cx.global::<Preferences>().clone();
+        let old = prefs.behavior;
+        let Some(wrap) = self.wrap_setting(&mut prefs.behavior) else {
+            return;
+        };
+        *wrap = !*wrap;
+        if let Err(e) = prefs.save(&self.options.preferences_dir) {
+            self.status = format!("Could not save text wrapping preference: {e}");
+        }
+        cx.set_global(prefs);
+        self.apply_behavior(old, w, cx);
+    }
+
     pub(super) fn apply_agents(&mut self, cx: &mut Cx) {
         // Keep live terminals and session metadata intact for re-enabling.
         let prefs = cx.global::<Preferences>();
@@ -69,6 +98,11 @@ impl Ide {
                     }
                 });
             }
+        }
+        if old.wrap_markdown != new.wrap_markdown
+            && let Some(editor::Preview::Markdown(doc)) = &self.editor.preview
+        {
+            doc.update(cx, |doc, cx| doc.set_wrap(new.wrap_markdown, w, cx));
         }
         if old.show_git_folder != new.show_git_folder {
             self.files.motion = None;

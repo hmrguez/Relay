@@ -69,6 +69,7 @@ impl Ide {
                         PreviewKind::for_path(p).is_some_and(PreviewKind::editable),
                         |d| d.child(self.preview_toggle(cx)),
                     )
+                    .when_some(self.wrap_enabled(cx), |d, on| d.child(wrap_tool(on, cx)))
                     .child(tool(
                         "target",
                         "Reveal in Project",

@@ -5,6 +5,7 @@ use super::*;
 pub(super) fn command(action: &A) -> &'static str {
     match action {
         A::Preferences => "settings",
+        A::ToggleWrap => "wrap",
         A::Maximize => "maximize",
         A::CycleFocus(_) => "layout-dashboard",
         A::Panel(Panel::Agents) | A::Sessions(SessionAction::Open(_)) => "agents",

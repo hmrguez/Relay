@@ -17,7 +17,10 @@ pub(super) fn panel(block: &Block, origin: Origin, w: &mut Window, cx: &mut App)
         "json" => "JSON",
         _ => lang,
     };
-    let wrap = w.use_keyed_state("wrap-code", cx, |_, _| true);
+    let default_wrap = origin == Origin::Chat || wrap_preview(cx);
+    let wrap = w.use_keyed_state(("wrap-code", default_wrap as usize), cx, |_, _| {
+        default_wrap
+    });
     let wrapped = *wrap.read(cx);
     let action = |name, tip: &'static str| {
         row()
