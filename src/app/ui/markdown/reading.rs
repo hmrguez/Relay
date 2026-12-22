@@ -138,9 +138,37 @@ pub(super) fn body(block: &Block, origin: Origin, w: &mut Window, cx: &mut App) 
 }
 
 pub(in crate::app::ui) fn message(blocks: &[Block], w: &mut Window, cx: &mut App) -> Div {
+    read_only(blocks, false, w, cx)
+}
+
+// Discussion bodies live in narrow panels. Keep parsed blocks scoped to each
+// comment so typing in a reply doesn't reparse the whole conversation.
+#[derive(IntoElement)]
+pub(in crate::app::ui) struct Discussion(pub String);
+
+impl RenderOnce for Discussion {
+    fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
+        let parse = || (self.0.clone(), Rc::new(Document::message(&self.0)));
+        let cache = w.use_keyed_state("discussion-markdown", cx, |_, _| parse());
+        if cache.read(cx).0 != self.0 {
+            cache.update(cx, |value, _| *value = parse());
+        }
+        let blocks = cache.read(cx).1.clone();
+        read_only(&blocks, true, w, cx)
+            .debug_selector(|| "discussion-markdown".into())
+            .flex_none()
+    }
+}
+
+fn read_only(blocks: &[Block], compact: bool, w: &mut Window, cx: &mut App) -> Div {
     let mut view = col().w_full().whitespace_normal();
     for (i, block) in blocks.iter().enumerate() {
-        let (font, height) = type_size(block.kind, false, false);
+        let (font, height) = match block.kind {
+            Kind::Heading(1 | 2) if compact => (15., 21.),
+            Kind::Heading(_) if compact => (14., 20.),
+            _ if compact => (13., 19.),
+            _ => type_size(block.kind, false, false),
+        };
         let text = w.with_id(i, |w| body(block, Origin::Chat, w, cx));
         let content = line(block, font, height)
             .flex_none()
@@ -154,7 +182,9 @@ pub(in crate::app::ui) fn message(blocks: &[Block], w: &mut Window, cx: &mut App
                 |d, done| d.child(row().h(px(height)).pr(px(10.)).child(check(done))),
             )
             .child(div().flex_1().min_w_0().child(text));
-        view = view.child(div().id(i).pt(px(gap(blocks, i))).child(content));
+        let gap = gap(blocks, i);
+        let spacing = if compact { gap.min(9.) } else { gap };
+        view = view.child(div().id(i).pt(px(spacing)).child(content));
     }
     view
 }

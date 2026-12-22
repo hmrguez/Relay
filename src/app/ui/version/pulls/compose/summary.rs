@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::ui::markdown::reading::Discussion;
 use git::pulls::Decision;
 use vcs::pulls::Draft;
 
@@ -47,6 +48,7 @@ pub(super) fn pending(r: &Review, draft: &Draft, cx: &Cx) -> Option<Div> {
     for (i, (a, body)) in notes.into_iter().enumerate() {
         list = list.child(
             col()
+                .id(("pending-note", i))
                 .flex_none()
                 .gap(px(3.))
                 .border_t_1()
@@ -69,7 +71,7 @@ pub(super) fn pending(r: &Review, draft: &Draft, cx: &Cx) -> Option<Div> {
                                 .tooltip(|w, cx| Tooltip::new("Remove comment").build(w, cx)),
                         ),
                 )
-                .child(prose(&body)),
+                .child(Discussion(body)),
         )
     }
     Some(list)

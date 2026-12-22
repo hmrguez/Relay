@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::ui::markdown::reading::Discussion;
 impl Ide {
     pub(super) fn pull_comments(&self, r: &Review, cx: &Cx) -> Div {
         let discussion = &r.discussion;
@@ -22,10 +23,11 @@ impl Ide {
             if !discussion.body.is_empty() {
                 body = body.child(
                     col()
+                        .id("pr-description")
                         .gap(px(5.))
                         .flex_none()
                         .child(heading("Description"))
-                        .child(prose(&discussion.body)),
+                        .child(Discussion(discussion.body.clone())),
                 )
             }
             let mut messages = discussion
@@ -37,11 +39,11 @@ impl Ide {
             if messages.is_empty() && discussion.review_threads.is_empty() {
                 body = body.child(div().text_color(tone(MUTED)).child("No comments yet"))
             }
-            for c in messages {
+            for (i, c) in messages.into_iter().enumerate() {
                 if c.body.is_empty() && c.state.as_deref() == Some("COMMENTED") {
                     continue;
                 }
-                body = body.child(message(c))
+                body = body.child(message((i, c)))
             }
         }
         for (i, t) in discussion.review_threads.iter().enumerate() {
@@ -51,6 +53,7 @@ impl Ide {
             let location = location(t);
             body = body.child(
                 col()
+                    .id(("pr-thread", i))
                     .flex_none()
                     .gap(px(7.))
                     .pt(px(8.))
@@ -76,7 +79,7 @@ impl Ide {
                                 .text_size(px(12.)),
                         )
                     })
-                    .children(t.comments.iter().map(message))
+                    .children(t.comments.iter().enumerate().map(message))
                     .when_some(t.comments.first().and_then(|c| c.database_id), |d, id| {
                         d.child(
                             click(("reply", i), pr(P::Edit(Editor::Reply(id))), cx)
@@ -103,9 +106,10 @@ pub(super) fn prose(text: &str) -> Div {
         .line_height(px(19.))
         .child(text.to_owned())
 }
-pub(super) fn message(c: &git::pulls::Comment) -> Div {
+pub(super) fn message((i, c): (usize, &git::pulls::Comment)) -> Stateful<Div> {
     let author = c.author.as_ref().map_or("ghost", |a| &a.login);
     col()
+        .id(("pr-message", i))
         .flex_none()
         .gap(px(3.))
         .child(
@@ -128,5 +132,5 @@ pub(super) fn message(c: &git::pulls::Comment) -> Div {
                 )
             },
         )
-        .when(!c.body.is_empty(), |d| d.child(prose(&c.body)))
+        .when(!c.body.is_empty(), |d| d.child(Discussion(c.body.clone())))
 }

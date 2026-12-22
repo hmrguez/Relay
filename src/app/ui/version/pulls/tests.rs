@@ -237,4 +237,5 @@ fn opening_and_posting_keep_review_controls_in_place(cx: &mut TestAppContext) {
 }
 
 mod compact;
+mod discussion;
 mod popup;

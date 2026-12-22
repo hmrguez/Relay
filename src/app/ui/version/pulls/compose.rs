@@ -120,7 +120,9 @@ impl Ide {
                                 .max_h(px(180.))
                                 .overflow_y_scroll()
                                 .gap(px(10.))
-                                .children(thread.comments.iter().map(comments::message)),
+                                .children(
+                                    thread.comments.iter().enumerate().map(comments::message),
+                                ),
                         )
                     })
                     .when(
