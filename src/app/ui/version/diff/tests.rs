@@ -13,6 +13,15 @@ fn review<'a>(
         cx.set_global(prefs);
     });
     let root = tempfile::tempdir().unwrap();
+    assert!(
+        std::process::Command::new("git")
+            .current_dir(root.path())
+            .arg("init")
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
     fs::write(root.path().join("test.txt"), text).unwrap();
     let mut entity = None;
     let (_root, cx) = cx.add_window_view(|w, cx| {

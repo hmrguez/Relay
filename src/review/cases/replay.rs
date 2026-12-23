@@ -41,12 +41,42 @@ fn replay() {
             .map(|e| e.spans[i].lines.len())
             .sum::<usize>()
     });
+    let origins = out
+        .origins
+        .values()
+        .map(Arc::as_ptr)
+        .collect::<BTreeSet<_>>();
+    let batches = out
+        .batches
+        .values()
+        .map(Arc::as_ptr)
+        .collect::<BTreeSet<_>>();
+    let mut skipped = 0;
+    for (&id, batch) in &out.batches {
+        assert!(batch.members.contains(&id));
+        assert!(
+            batch
+                .members
+                .iter()
+                .all(|&m| out.owners[id] == out.owners[m])
+        );
+        if id != batch.members[0] {
+            skipped += out.edits[id]
+                .spans
+                .iter()
+                .map(|s| s.lines.len())
+                .sum::<usize>()
+        }
+    }
     println!(
-        "{} files, {:?} lines, {} groups, {} edits in {:?}",
+        "{} files, {:?} lines, {} groups, {} edits, {} origins, {} batches, {} deferred lines in {:?}",
         set.len(),
         totals,
         out.groups.len(),
         out.edits.len(),
+        origins.len(),
+        batches.len(),
+        skipped,
         start.elapsed()
     );
     for g in &out.groups {

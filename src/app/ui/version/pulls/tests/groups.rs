@@ -148,3 +148,69 @@ fn switching_revision_cancels_index_and_keeps_drafts_separate(cx: &mut TestAppCo
         assert!(v.vcs.queues[1].outline.edits.is_empty());
     });
 }
+
+#[gpui::test]
+fn origin_is_read_only_and_compressed_pr_uses_the_head_tree(cx: &mut TestAppContext) {
+    let (dir, ide, cx) = setup(cx);
+    let root = dir.path();
+    let tree = || {
+        git(root, &["add", "."]);
+        git(root, &["write-tree"])
+    };
+    let text = "export function subtotal(items: Item[]) {\n const subtotal = items.reduce((sum, item) => sum + item.price, 0);\n return subtotal * 2;\n}";
+    fs::write(root.join("old.ts"), text).unwrap();
+    let calc = "function calculate(){\n const a=1;\n log();\n const b=2;\n log();\n const c=3;\n log();\n const d=4;\n}";
+    fs::write(root.join("calc.ts"), calc).unwrap();
+    let base = tree();
+    fs::remove_file(root.join("old.ts")).unwrap();
+    fs::write(root.join("new.ts"), text.replace("* 2", "* 3")).unwrap();
+    fs::write(root.join("calc.ts"), calc.replace('=', " = ")).unwrap();
+    let head = tree();
+    fs::write(root.join("calc.ts"), "unrelated checkout").unwrap();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            let mut prefs = cx.global::<Preferences>().clone();
+            prefs.behavior.group_compress = true;
+            cx.set_global(prefs);
+            let review = v.vcs.pulls.review.as_mut().unwrap();
+            review.base = base;
+            review.pull.head_ref_oid = head;
+            review.files = serde_json::from_value(json!([
+                {"filename":"new.ts","status":"added","additions":4,"deletions":0},
+                {"filename":"old.ts","status":"removed","additions":0,"deletions":4},
+                {"filename":"calc.ts","status":"modified","additions":4,"deletions":4}
+            ]))
+            .unwrap();
+            v.act(pr(P::Tab(Tab::Groups)), w, cx)
+        })
+    });
+    cx.run_until_parked();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            let q = &v.vcs.queues[1];
+            assert!(q.ready, "{}", q.message);
+            assert!(q.outline.origins.contains_key(&q.current.unwrap()));
+            v.act(A::Git(GitAction::Guided(G::Compare(true))), w, cx);
+        })
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("back-to-source").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            let q = &v.vcs.queues[1];
+            assert!(!q.comparing && q.active);
+            let id = *q.outline.batches.keys().next().unwrap();
+            v.act(A::Git(GitAction::Guided(G::Select(id))), w, cx)
+        })
+    });
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let g = &ide.read(cx).vcs;
+        assert_eq!(g.queues[1].ids().len(), 1);
+        assert_eq!(g.pull_index(), Some(2));
+        assert!(g.diff.comparison.as_ref().unwrap().text[1].contains("a = 1"));
+        assert!(g.pulls.viewed.is_empty() && g.pulls.draft().is_none());
+    });
+}
