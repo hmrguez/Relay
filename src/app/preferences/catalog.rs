@@ -14,6 +14,7 @@ pub enum Section {
     Sessions,
     Terminal,
     Git,
+    Groups,
     Data,
     Keys,
 }
@@ -32,6 +33,7 @@ impl Section {
         (Self::Sessions, "Sessions", "agents"),
         (Self::Terminal, "Terminal", "square-terminal"),
         (Self::Git, "Git", "branch"),
+        (Self::Groups, "Review Groups", "review"),
         (Self::Data, "Data", "db"),
         (Self::Keys, "Shortcuts", "keyboard"),
     ];
@@ -40,33 +42,7 @@ impl Section {
     }
 }
 
-pub struct Setting {
-    pub section: Section,
-    pub group: &'static str,
-    pub label: &'static str,
-    pub help: &'static str,
-    pub get: fn(&Preferences) -> u16,
-    pub set: fn(&mut Preferences, u16),
-    pub default: u16,
-    pub values: &'static [u16],
-    pub choices: &'static [&'static str],
-    pub unit: &'static str,
-}
-
-impl Setting {
-    pub fn modified(&self, p: &Preferences) -> bool {
-        (self.get)(p) != self.default
-    }
-    pub fn display(&self, value: u16) -> String {
-        if let Some(label) = self.choices.get(value as usize) {
-            (*label).into()
-        } else if self.values.is_empty() {
-            if value == 0 { "Off" } else { "On" }.into()
-        } else {
-            format!("{value}{}", self.unit)
-        }
-    }
-}
+pub use super::setting::Setting;
 
 // Declare typed runtime fields, their persisted defaults and UI metadata together.
 // Only the settings UI needs to treat switches and numeric steps uniformly.
@@ -237,6 +213,28 @@ catalog! {
         log_graph: bool = true => "Commit graph", "Draw branch and merge lines beside commit subjects.";
         log_author: bool = true => "Author column", "Show commit authors in the log.";
         log_date: bool = true => "Date column", "Show commit dates when the panel has room.";
+    }
+    Groups "Availability" {
+        review_groups: bool = true => "Enable review groups", "Turn off to hide Groups and stop all group analysis for local changes and pull requests.";
+        group_local: bool = true => "Local changes", "Show Groups in the Commit panel. Analyze saved files, including untracked files.";
+        group_pulls: bool = true => "Pull requests", "Show Groups in PR reviews. Missing revision contents may be fetched from GitHub.";
+        group_remember: bool = true => "Remember review view", "Reopen Files or Groups per project, separately for Commit and pull requests.";
+    }
+    Groups "Static rules" {
+        group_syntax: bool = true => "TypeScript and TSX", "Split additions and deletions at syntax boundaries and organize edits by symbol.";
+        group_links: bool = true => "Trace calls and imports", "Connect resolved callers, components and tests across changed files on both sides.";
+        group_next: bool = true => "Next.js conventions", "Show route paths and flag server, client, redirect and cache changes.";
+        group_react: bool = true => "React effects and forms", "Flag effect, key, callback and form target changes.";
+        group_risk: bool = true => "Prioritize sensitive edits", "Lead with guards, writes and runtime boundaries. Turn off to order by path and line.";
+    }
+    Groups "Navigation" {
+        group_gutter: bool = true => "Highlight active edit", "Mark the selected range in the diff gutter.";
+        group_keys: bool = true => "Group navigation keys", "Use J and K to step, Return to inspect and Escape to go back in Groups.";
+        group_resume: bool = true => "Retain verified checks", "Keep session checks for unchanged files and linked evidence after refresh.";
+    }
+    Groups "Analysis limits" {
+        group_files: u16 = 300, " files" [25, 50, 100, 150, 300, 500, 1000] => "Files per review", "Keep files beyond the limit visible as unprocessed entries.";
+        group_mb: u16 = 32, " MB" [4, 8, 16, 32, 64, 128] => "Source size per review", "Limit combined before and after text retained for group analysis.";
     }
     Data "Table browser" {
         page_size: u16 = 100, "" [25, 50, 100, 200] => "Rows per page", "Default page size when opening a database table.";

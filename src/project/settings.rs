@@ -51,6 +51,7 @@ pub struct Settings {
     pub branches_width: f32,
     pub details_width: f32,
     pub query_height: f32,
+    pub review_groups: [bool; 2],
     pub commit_height: f32,
 }
 impl Settings {
