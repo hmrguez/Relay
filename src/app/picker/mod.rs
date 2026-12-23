@@ -202,3 +202,26 @@ impl Ide {
         cx.notify()
     }
 }
+
+impl Ide {
+    fn recovery_choices(path: &Path) -> Vec<Choice> {
+        use EditorAction::*;
+        let item = |title: &str, action: fn(PathBuf) -> EditorAction| {
+            choice(title, "", IdeCommand::Editor(action(path.to_owned())))
+        };
+        let mut rows = vec![
+            item("Copy my draft to clipboard", CopyDraft),
+            item("Save draft as…", SaveAs),
+        ];
+        if path
+            .symlink_metadata()
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+        {
+            rows.push(item("Recreate the missing file", Recreate));
+        } else {
+            rows.push(item("Discard my draft and reload from disk", Reload));
+        }
+        rows.push(item("Discard draft and close…", Discard));
+        rows
+    }
+}

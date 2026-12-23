@@ -25,7 +25,9 @@ pub(super) fn command(action: &A) -> &'static str {
         | A::Data(SourceAction::Refresh)
         | A::Sql(DatabaseAction::RefreshTable)
         | A::Editor(EditorAction::Reload(_)) => "refresh",
-        A::Editor(EditorAction::Save) | A::Data(SourceAction::Save(_)) => "save",
+        A::Editor(EditorAction::Discard(_)) => "delete",
+        A::Editor(EditorAction::Save | EditorAction::SaveAs(_) | EditorAction::Recreate(_))
+        | A::Data(SourceAction::Save(_)) => "save",
         A::Editor(EditorAction::Documentation) => "book-open",
         A::Editor(EditorAction::Definition) => "external-link",
         A::Editor(EditorAction::TogglePreview) => "eye",

@@ -195,18 +195,7 @@ impl Ide {
                 }
                 rows
             }
-            Picker::Conflict(p) => vec![
-                choice(
-                    "Copy my draft to clipboard",
-                    "",
-                    Editor(EditorAction::CopyDraft(p.clone())),
-                ),
-                choice(
-                    "Discard my draft and reload from disk",
-                    "",
-                    Editor(EditorAction::Reload(p.clone())),
-                ),
-            ],
+            Picker::Conflict(p) => Self::recovery_choices(p),
             Picker::FilterColumn | Picker::PageSize | Picker::Database(_) | Picker::Sources => {
                 self.data_choices(mode)
             }

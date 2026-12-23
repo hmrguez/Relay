@@ -5,6 +5,7 @@ mod picture;
 mod preview;
 pub(super) use picture::Picture;
 pub(super) use preview::Preview;
+mod recovery;
 mod save;
 mod symbols;
 use save::SaveState;
@@ -210,13 +211,21 @@ impl Ide {
         self.refresh_preview(changed.as_deref(), cx);
     }
     pub(super) fn reload_draft(&mut self, path: &Path, w: &mut Window, cx: &mut Cx) {
-        if let Ok(value) = project::read(path) {
-            let buffer = self.editor.buffers.get_mut(path).unwrap();
-            buffer.original = value.clone();
-            buffer.stamp = stamp(path);
-            buffer.state = SaveState::Clean;
-            buffer.input.update(cx, |s, cx| s.set_value(value, w, cx));
-            self.refresh_preview(Some(path), cx);
-        }
+        let value = match project::read(path) {
+            Ok(value) => value,
+            Err(e) => {
+                self.status = format!("Draft kept. Could not reload {}. {e}", path.display());
+                cx.notify();
+                return;
+            }
+        };
+        let Some(buffer) = self.editor.buffers.get_mut(path) else {
+            return;
+        };
+        buffer.original = value.clone();
+        buffer.stamp = stamp(path);
+        buffer.state = SaveState::Clean;
+        buffer.input.update(cx, |s, cx| s.set_value(value, w, cx));
+        self.refresh_preview(Some(path), cx);
     }
 }

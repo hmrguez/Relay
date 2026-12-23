@@ -5,7 +5,7 @@ impl Ide {
             return self.run_form(d, f, cx);
         }
         let info = d.body.copy();
-        let upload = matches!(d.body, Body::Upload(_));
+        let git = matches!(d.body, Body::Git(_));
         let content = panel()
             .w(px(440.))
             .bg(tone(RAISED))
@@ -21,6 +21,7 @@ impl Ide {
                     .child(
                         icon(match &d.body {
                             Body::Git(op) => action_icons::operation(op),
+                            Body::Discard(_) => "delete",
                             _ => "upload",
                         })
                         .size(px(16.)),
@@ -53,7 +54,7 @@ impl Ide {
                             .text_color(tone(INK))
                             .child(info.description),
                     )
-                    .when(!upload, |d| {
+                    .when(git, |d| {
                         d.child(
                             row()
                                 .gap(px(6.))

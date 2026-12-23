@@ -119,7 +119,7 @@ Relay stores preferences, recent paths, layout, connection details, and session 
 
 Relay saves about a second after you stop typing, when the editor loses focus, or when you switch apps. **⌘S** saves all files immediately. Relay also saves before starting a session, changing projects, closing an editor, or quitting normally.
 
-If an agent changes a file with no unsaved edits, Relay reloads it. If you also have unsaved edits, copy your draft before reloading so you can reconcile the two versions.
+If an agent changes a file with no unsaved edits, Relay reloads it. If you also have unsaved edits, choose **Save draft as…** to keep your version in a new file, or copy your draft before reloading. If the original is gone, you can recreate it or confirm **Discard draft and close…**. Retry the interrupted action after recovery.
 
 The editor reads UTF-8 files up to 5 MB. File search respects ignore rules and indexes up to 100,000 files. Content search skips files over 2 MB and returns up to 100 matching lines.
 

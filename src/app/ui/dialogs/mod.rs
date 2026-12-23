@@ -7,6 +7,7 @@ use options::control;
 pub(crate) enum Body {
     Run(Box<crate::app::runs::RunForm>),
     Git(Op),
+    Discard(PathBuf),
     Upload(Box<connections::Transfer>),
 }
 
@@ -30,6 +31,17 @@ impl Body {
         let op = match self {
             Self::Run(_) => unreachable!("Run forms have their own view"),
             Self::Git(op) => op,
+            Self::Discard(path) => {
+                return ConfirmationText {
+                    title: "Discard unsaved draft?",
+                    description: format!(
+                        "Close {} and permanently discard its unsaved text? Files on disk will be left alone.",
+                        path.display()
+                    ),
+                    accept: "Discard draft",
+                    caution: true,
+                };
+            }
             Self::Upload(t) => {
                 return ConfirmationText {
                     title: "Upload file?",
@@ -122,6 +134,7 @@ impl Ide {
         if accept {
             match dialog.body {
                 Body::Run(_) => (),
+                Body::Discard(path) => self.discard_draft(path, w, cx),
                 Body::Git(op) => self.act(A::Git(GitAction::Execute(op)), w, cx),
                 Body::Upload(t) => self.start_transfer(*t, true, w, cx),
             }

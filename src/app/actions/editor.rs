@@ -14,6 +14,9 @@ pub enum EditorAction {
     Save,
     Reload(PathBuf),
     CopyDraft(PathBuf),
+    SaveAs(PathBuf),
+    Recreate(PathBuf),
+    Discard(PathBuf),
     Documentation,
     Definition,
     FindUsages,
@@ -67,6 +70,9 @@ impl IdeAction for EditorAction {
                 ));
                 ide.status = "Draft copied".into()
             }
+            SaveAs(path) => ide.save_draft_as(path, w, cx),
+            Recreate(path) => ide.recover_draft(path.clone(), path, w, cx),
+            Discard(path) => ide.show_dialog(crate::app::ui::dialogs::Body::Discard(path), w, cx),
             Reload(path) => ide.reload_draft(&path, w, cx),
             Documentation => ide.documentation(cx),
             Definition => ide.definition(w, cx),
