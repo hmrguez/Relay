@@ -61,6 +61,7 @@ impl Ide {
                     }
                     Ok(snapshot) => {
                         q.publish(snapshot, prefs.group_resume);
+                        q.configure_folds(prefs);
                         if diff_id == v.vcs.diff_id
                             && v.group_mode() == Some(i)
                             && v.page == Page::Review

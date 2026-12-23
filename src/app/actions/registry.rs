@@ -85,6 +85,9 @@ shortcuts! {
         ReviewGroups "review_groups" => "Show review groups", A::Git(GitAction::Guided(crate::app::vcs::groups::Action::Show(true))), "";
         ReviewFiles "review_files" => "Show review files", A::Git(GitAction::Guided(crate::app::vcs::groups::Action::Show(false))), "";
         ReviewSearch "review_search" => "Find review edits", A::Git(GitAction::Guided(crate::app::vcs::groups::Action::Search)), "";
+        ReviewExpandAll "review_expand_all" => "Expand all repeated edits", A::Git(GitAction::Guided(crate::app::vcs::groups::Action::ExpandAll)), "";
+        ReviewPromote "review_promote" => "Toggle separate review of this edit", A::Git(GitAction::Guided(crate::app::vcs::groups::Action::Promote)), "";
+        ReviewToggleSet "review_toggle_set" => "Expand or collapse matching edits", A::Git(GitAction::Guided(crate::app::vcs::groups::Action::ToggleSet)), "";
         ReviewCheck "review_check" => "Toggle edit check", A::Git(GitAction::Guided(crate::app::vcs::groups::Action::ToggleCheck)), "";
         Previous "previous" => "Previous difference", A::Git(GitAction::Next(false)), "";
         Next "next" => "Next difference", A::Git(GitAction::Next(true)), "";

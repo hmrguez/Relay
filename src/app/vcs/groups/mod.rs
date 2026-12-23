@@ -5,6 +5,8 @@ use crate::{
 };
 use preferences::Behavior;
 use std::sync::atomic::Ordering::Relaxed;
+mod folds;
+mod keys;
 mod load;
 mod navigate;
 mod resume;
@@ -24,6 +26,11 @@ impl Behavior {
             fragments: self.group_fragments,
             similar: self.group_similar,
             copies: self.group_copies,
+            minimum: self.group_minimum.into(),
+            spacing: self.group_spacing,
+            receivers: self.group_receivers,
+            props: self.group_props,
+            order: self.group_order,
             syntax: self.group_syntax,
             next: self.group_next,
             react: self.group_react,
@@ -43,6 +50,9 @@ impl Behavior {
 pub enum Action {
     Show(bool),
     Compare(bool),
+    ToggleSet,
+    ExpandAll,
+    Promote,
     Inspect,
     Select(usize),
     Check(usize),
@@ -67,6 +77,7 @@ pub enum Level {
 }
 #[derive(Default)]
 pub struct Queue {
+    pub folds: folds::Folds,
     pub comparing: bool,
     pub active: bool,
     pub search: Option<Field>,
@@ -97,7 +108,12 @@ impl Queue {
         let out = &self.outline;
         match self.level {
             Level::Overview => out.groups.iter().map(|g| g.members[0]).collect(),
-            Level::Group(i) => out.groups[i].members.clone(),
+            Level::Group(i) => out.groups[i]
+                .members
+                .iter()
+                .copied()
+                .filter(|id| !self.folds.hidden.contains(id))
+                .collect(),
             Level::File(i) => out
                 .edits
                 .iter()
@@ -192,40 +208,5 @@ impl Ide {
             .is_some_and(|(a, b)| Arc::ptr_eq(a, b));
         (same && self.vcs.diff.path == file.path).then_some(q)
     }
-    pub(in crate::app) fn apply_groups(&mut self, old: Behavior, cx: &mut Cx) {
-        let new = cx.global::<Preferences>().behavior;
-        let pull = self.vcs.pull_source().is_some();
-        let reload = old.groups(pull)
-            && !new.groups(pull)
-            && !self.vcs.diff.path.is_empty()
-            && (self.vcs.diff.comparison.is_some() || self.vcs.queues[usize::from(pull)].active);
-        for i in 0..2 {
-            if !new.groups(i == 1)
-                || old.rules() != new.rules()
-                || old.group_files != new.group_files
-                || old.group_mb != new.group_mb
-            {
-                let active = self.vcs.queues[i].active;
-                self.vcs.queues[i] = Queue::default();
-                if i == 1 && !new.groups(true) && self.vcs.pulls.tab == pulls::Tab::Groups {
-                    self.vcs.pulls.tab = pulls::Tab::Files;
-                }
-                if active && new.groups(i == 1) {
-                    self.vcs.queues[i].active = true;
-                    self.index_groups(i, cx);
-                }
-            }
-        }
-
-        if reload {
-            self.request_diff(
-                self.vcs.diff.path.clone(),
-                self.vcs.revision.clone(),
-                false,
-                None,
-                None,
-                cx,
-            );
-        }
-    }
 }
+mod settings;

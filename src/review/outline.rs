@@ -23,6 +23,7 @@ pub struct Outline {
     pub edits: Vec<Edit>,
     pub groups: Vec<Group>,
     pub owners: Vec<usize>,
+    pub batches: BTreeMap<usize, Arc<super::patterns::Batch>>,
     pub origins: BTreeMap<usize, Arc<super::origin::Match>>,
     pub config_id: u64,
 }
@@ -166,7 +167,9 @@ impl Outline {
             // Bound retained parser memory independently of the source budget.
             if let Some(c) = text {
                 let size = c.text.iter().map(|t| t.len()).sum::<usize>();
-                if rules.origins && size <= tree_budget {
+                if (rules.origins || rules.spacing || rules.receivers || rules.props || rules.order)
+                    && size <= tree_budget
+                {
                     tree_budget -= size;
                 } else {
                     for side in &mut syntax {
@@ -191,6 +194,7 @@ impl Outline {
         if rules.origins {
             super::origin::find(&mut out, &trees, rules, cancelled)?;
         }
+        super::patterns::analyze(&mut out, &trees, &mut seeds, rules, cancelled)?;
         // Unexplained sites are a checklist, not evidence for a common behavior.
         let mut unconnected = BTreeMap::new();
         for (i, e) in out.edits.iter().enumerate() {

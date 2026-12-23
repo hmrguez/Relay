@@ -158,6 +158,9 @@ impl Ide {
                     }),
             );
         }
+        if let Some(controls) = folds::controls(q, current, cx) {
+            view = view.child(controls)
+        }
         let ids = q.ids();
         if ids.is_empty() {
             view = view.child(
@@ -225,5 +228,6 @@ impl Ide {
             )
     }
 }
+mod folds;
 mod row;
 use row::group_row;

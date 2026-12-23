@@ -23,7 +23,16 @@ pub(super) fn group_row(q: &Queue, id: usize, cx: &Cx) -> Option<Stateful<Div>> 
             .collect::<Vec<_>>()
             .join(" · ")
     } else {
-        e.reason.clone()
+        if q.folds.promoted.contains(&id) {
+            format!("Pinned · {}", e.reason)
+        } else if matches!(q.level, Level::Group(_))
+            && let Some(b) = out.batches.get(&id)
+            && b.members.iter().any(|m| q.folds.hidden.contains(m))
+        {
+            format!("Example · {}", e.reason)
+        } else {
+            e.reason.clone()
+        }
     };
     let tip = format!("{title}\n{path} {position}\n{reason}");
     let done = group

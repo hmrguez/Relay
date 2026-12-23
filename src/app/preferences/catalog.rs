@@ -192,6 +192,19 @@ catalog! {
         group_similar: bool = true => "Moves with edits", "Use rare token sequences to find possible origins and highlight remaining differences.";
         group_copies: bool = true => "Possible copies", "Include unchanged original blocks in files touched by this review.";
     }
+    Groups "Repeated edits" {
+        group_spacing: bool = true => "Match horizontal spacing", "Verify identical syntax, tokens and line endings for standalone declarations.";
+        group_receivers: bool = true => "Match dependency injection", "Check constructor wiring, receivers, method names and arguments.";
+        group_props: bool = true => "Match prop forwarding", "Identify simple wrappers along resolved component chains. Requires tracing calls and imports.";
+        group_order: bool = true => "Highlight reordered items", "Show parameter, argument, object and JSX permutations. Keep every site expanded.";
+        group_minimum: u16 = 3, " sites" [3, 4, 5, 8, 10, 20] => "Minimum repetitions", "Require this many distinct matching edits in one group.";
+    }
+    Groups "Automatic compression" {
+        group_compress: bool = false => "Automatically compress repetitions", "Show one example per matching set in Groups. Keep the full diff and every individual check.";
+        compress_spacing: bool = true => "Collapse spacing changes", "Only combine verified horizontal spacing edits.";
+        compress_receivers: bool = false => "Collapse receiver changes", "Only combine identical wired calls. Review the constructor and exceptions separately.";
+        compress_props: bool = false => "Collapse forwarded props", "Only combine exact intermediate forwards. Keep the source and consumer visible.";
+    }
     Groups "Navigation" {
         group_gutter: bool = true => "Highlight active edit", "Mark the selected range in the diff gutter.";
         group_keys: bool = true => "Group navigation keys", "Use J and K to step, Return to inspect and Escape to go back in Groups.";

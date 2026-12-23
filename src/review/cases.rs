@@ -212,3 +212,4 @@ fn disabling_rules_still_accounts_for_every_operation_and_stops_pending_analysis
     assert!(Outline::build(files(), Configs::default(), rules, &true.into()).is_err());
 }
 mod origins;
+mod patterns;

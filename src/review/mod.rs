@@ -123,6 +123,8 @@ mod tests {
 mod next;
 mod order;
 mod origin;
+mod patterns;
+pub use patterns::Pattern;
 mod outline;
 mod rules;
 mod syntax;
@@ -138,6 +140,11 @@ pub struct Rules {
     pub fragments: bool,
     pub similar: bool,
     pub copies: bool,
+    pub minimum: usize,
+    pub spacing: bool,
+    pub receivers: bool,
+    pub props: bool,
+    pub order: bool,
     pub syntax: bool,
     pub next: bool,
     pub react: bool,
@@ -151,6 +158,11 @@ impl Default for Rules {
             fragments: true,
             similar: true,
             copies: true,
+            minimum: 3,
+            spacing: true,
+            receivers: true,
+            props: true,
+            order: true,
             syntax: true,
             next: true,
             react: true,
