@@ -55,7 +55,7 @@ impl Agent {
         }
     }
 }
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Session {
     pub id: String,
     pub title: String,

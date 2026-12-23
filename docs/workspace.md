@@ -99,7 +99,9 @@ Right-click a session to rename, pin, archive, or stop it. A green icon indicate
 
 Opening a terminal leaves the session list unchanged. A new conversation appears in the list and search when Relay finds your first message in the Codex thread index or Claude Code project log for the current folder.
 
-Relay resumes recorded sessions through the corresponding CLI. The Codex index format can change between CLI versions. For new Codex sessions, Relay requests the thread ID in the terminal title and matches it to a unique index entry. If the CLI omits the ID or the match is ambiguous, opening the history entry may start a separate terminal.
+Relay saves each project's session list under `~/Library/Application Support/Relay` and restores it after restarts and updates. It keeps IDs, titles (which may include the first line of your prompt), timestamps, agent names, and paths to local logs. A missing or incomplete scan leaves previously listed sessions in place.
+
+Relay reads messages from the original logs and resumes recorded sessions through the corresponding CLI. If you delete a conversation in the CLI, its title may remain in Relay even though the CLI can no longer resume it. The Codex index format can change between CLI versions. For new Codex sessions, Relay requests the thread ID in the terminal title and matches it to a unique index entry. If the CLI omits the ID or the match is ambiguous, opening the history entry may start a separate terminal.
 
 Relay stores preferences, recent paths, layout, connection details, and session labels under `~/Library/Application Support/Relay`. Renaming or archiving a session in Relay leaves the provider's records intact.
 

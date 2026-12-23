@@ -17,7 +17,8 @@ impl Ide {
         self.picker.mode = None;
         self.data = Default::default();
 
-        self.sessions = Default::default();
+        self.sessions = sessions::Sessions::restore(&utils::config(), &self.root);
+        self.sort_chats();
         self.shells.reset();
         self.editor.reset();
         self.console.reset(w, cx);

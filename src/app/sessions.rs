@@ -2,12 +2,14 @@ mod activity;
 mod attachments;
 mod composer;
 mod controls;
+mod history;
 pub(super) use composer::Composer;
 pub(super) use controls::ClaudePanel;
 mod transcript;
 use super::*;
 #[derive(Default)]
 pub(super) struct Sessions {
+    history_dirty: bool,
     pub(super) chats: Vec<Chat>,
     pub(super) last_agent: Option<String>,
     pub(super) show_archived: bool,
@@ -73,14 +75,11 @@ impl Ide {
                     return;
                 }
                 v.bind_threads(&list);
-                for entry in list {
-                    if let Some(chat) = v.sessions.chats.iter_mut().find(|c| c.info.id == entry.id)
-                    {
-                        chat.info = entry;
-                        chat.pending = false;
-                    } else {
-                        v.sessions.chats.push(Chat::new(entry, false))
-                    }
+                v.sessions.merge(list);
+                if v.sessions.history_dirty
+                    && let Err(e) = v.sessions.save_history(&utils::config(), &v.root)
+                {
+                    v.status = format!("Could not save session history · {e}");
                 }
                 v.sort_chats();
                 v.refresh_transcript(cx);
@@ -152,6 +151,7 @@ impl Ide {
             changed = true;
         }
         if changed {
+            self.sessions.history_dirty = true;
             self.persist();
         }
     }
