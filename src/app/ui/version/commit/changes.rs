@@ -28,7 +28,7 @@ impl Ide {
                 continue;
             }
             let folded = g.folded[new as usize];
-            let checked = files.iter().all(|(_, r)| g.checked.contains(&r.path));
+            let checked = files.iter().all(|(_, r)| g.checked.contains_key(&r.path));
             let label = if new { "Untracked" } else { "Changes" };
             list = list.child(
                 click(label, A::Git(GitAction::Fold(new)), cx)
@@ -88,7 +88,7 @@ impl Ide {
                     .child(
                         click(("check", i), A::Git(GitAction::Check(c.path.clone())), cx)
                             .flex_none()
-                            .child(check(g.checked.contains(&c.path))),
+                            .child(check(g.checked.contains_key(&c.path))),
                     )
                     .child(file_icon(p))
                     .child(file_label(p).text_color(tone(color(&c.code))))

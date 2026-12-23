@@ -86,6 +86,7 @@ impl Ide {
             )
         }
         let enabled = !g.busy
+            && g.selection_ready()
             && (g.amend || !g.checked.is_empty())
             && !g.message.read(cx).value().trim().is_empty();
         panel()

@@ -55,7 +55,7 @@ pub struct Vcs {
     pub message: Field,
     pub search: Field,
     pub branch_search: Field,
-    pub checked: HashSet<String>,
+    pub checked: HashMap<String, selection::Check>,
     pub folded: [bool; 2],
     pub amend: bool,
     pub busy: bool,
@@ -175,3 +175,4 @@ mod changes;
 pub(super) mod horizontal;
 mod operations;
 mod review;
+mod selection;

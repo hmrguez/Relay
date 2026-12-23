@@ -4,6 +4,8 @@ mod operation;
 pub mod pulls;
 pub mod review;
 mod rollback;
+mod selection;
+pub use selection::{Selected, Stamp};
 mod status;
 #[cfg(test)]
 mod tests;
@@ -20,7 +22,14 @@ use std::{
 };
 
 fn git(root: &Path, args: &[&str]) -> Result<String> {
-    let out = Command::new("git")
+    git_with_index(root, args, None)
+}
+fn git_with_index(root: &Path, args: &[&str], index: Option<&Path>) -> Result<String> {
+    let mut command = Command::new("git");
+    if let Some(index) = index {
+        command.env("GIT_INDEX_FILE", index);
+    }
+    let out = command
         .current_dir(root)
         .env("GIT_TERMINAL_PROMPT", "0")
         .args([

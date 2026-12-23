@@ -1,10 +1,10 @@
-use super::{git, status};
-use anyhow::{Context, Result, ensure};
+use super::git;
+use anyhow::{Result, ensure};
 use std::path::Path;
 #[derive(Clone, PartialEq)]
 pub enum Operation {
     Commit {
-        paths: Vec<String>,
+        paths: Vec<super::Selected>,
         msg: String,
         amend: bool,
         push: bool,
@@ -144,35 +144,7 @@ pub fn run(root: &Path, op: &Operation) -> Result<String> {
             amend,
             push,
         } => {
-            ensure!(!paths.is_empty() || *amend, "Select files to commit");
-            ensure!(!msg.trim().is_empty(), "Enter a commit message");
-            let repo = status(root)?;
-            let mut add = vec!["add", "--intent-to-add", "--"];
-            for path in paths {
-                let c = repo
-                    .changes
-                    .iter()
-                    .find(|c| &c.path == path)
-                    .context("The file changed on disk. Refresh and review.")?;
-                ensure!(
-                    c.code == "??" || c.code.contains(' '),
-                    "{} has staged and unstaged changes. Resolve the index first.",
-                    path
-                );
-                if c.code == "??" {
-                    add.push(path)
-                }
-            }
-            if add.len() > 3 {
-                git(root, &add)?;
-            }
-            let mut args = vec!["commit", "--only", "-m", msg];
-            if *amend {
-                args.push("--amend")
-            }
-            args.push("--");
-            args.extend(paths.iter().map(String::as_str));
-            let mut text = git(root, &args)?;
+            let mut text = super::selection::commit(root, paths, msg, *amend)?;
             if *push {
                 match git(root, &["push"]) {
                     Ok(s) => text.push_str(&s),

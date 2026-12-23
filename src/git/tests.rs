@@ -55,7 +55,11 @@ fn selective_commit_and_history() -> Result<()> {
         run(
             root,
             &Operation::Commit {
-                paths: vec![path.into()],
+                paths: vec![Selected::read(
+                    root,
+                    path.into(),
+                    Stamp::read(&root.join(path))?,
+                )?],
                 msg: "subject".into(),
                 push: false,
                 amend: false,

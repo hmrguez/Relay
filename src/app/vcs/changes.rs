@@ -46,7 +46,7 @@ impl Ide {
                 match repo {
                     Ok(repo) => {
                         g.checked
-                            .retain(|p| repo.changes.iter().any(|c| &c.path == p));
+                            .retain(|p, _| repo.changes.iter().any(|c| &c.path == p));
                         v.branch = repo.branch.clone();
                         g.repo = repo;
                         g.branch_rows.take();

@@ -69,7 +69,7 @@ Relay compares the merge base with the PR head, using local Git objects when ava
 | Plus or minus on hover | Stages or unstages the file in Git |
 | Rollback | After confirmation, discards staged and unstaged edits to the displayed tracked file |
 
-For example, if you staged a configuration file earlier and now want to commit only a bug fix, check just the files for the fix. Relay uses `git commit --only` to leave the unrelated file staged. If a selected file has both staged and unstaged changes, resolve the partial staging first. Use the terminal for a hunk-by-hunk commit.
+For example, if you staged a configuration file earlier and now want to commit only a bug fix, check just the files for the fix. Relay verifies checked files and commits them through a temporary index, leaving unrelated files staged. If a checked file changes, review it and select it again. If a selected file has both staged and unstaged changes, resolve the partial staging first. Use the terminal for a hunk-by-hunk commit.
 
 Enter a message and press **⌘Return** in the message field. Press **⇧⌘K** to review the push confirmation. Relay uses your installed Git, identity, hooks, and upstream configuration. Use **⌘7** for conflicts or interactive authentication.
 

@@ -49,6 +49,14 @@ impl Rollback {
         self.local.as_ref().map_or("", |(_, s)| s)
     }
 
+    pub fn verify(&self, root: &Path) -> Result<()> {
+        ensure!(
+            Self::capture(root, &self.path)? == *self,
+            "{} changed. Refresh and review.",
+            self.path
+        );
+        Ok(())
+    }
     pub(super) fn run(&self, root: &Path) -> Result<String> {
         let path = &self.path;
         ensure!(

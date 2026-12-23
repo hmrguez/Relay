@@ -27,7 +27,7 @@ fn local_groups_are_explicit_and_never_stage_or_check_on_visit(cx: &mut TestAppC
     cx.update(|_, cx| {
         ide.update(cx, |v, cx| {
             v.panel = Panel::Commit;
-            v.vcs.checked.insert("flow.ts".into());
+            v.check_files(vec!["flow.ts".into()], cx);
             v.git_refresh(true, cx);
         })
     });
@@ -63,7 +63,7 @@ fn local_groups_are_explicit_and_never_stage_or_check_on_visit(cx: &mut TestAppC
         let g = &ide.read(cx).vcs;
         assert!(g.queues[0].checked.contains(&1));
         assert_eq!(g.checked.len(), 1);
-        assert!(g.checked.contains("flow.ts"));
+        assert!(g.checked.contains_key("flow.ts"));
     });
     cx.simulate_keystrokes("escape escape");
     cx.run_until_parked();

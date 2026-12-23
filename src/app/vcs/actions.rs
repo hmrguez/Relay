@@ -92,15 +92,16 @@ impl IdeAction for GitAction {
                     && ide.save_all(w, cx)
                 {
                     ide.panel = Panel::Commit;
-                    ide.vcs.checked = HashSet::from([p]);
+                    ide.vcs.checked.clear();
+                    ide.check_files(vec![p], cx);
                     ide.git_refresh(false, cx);
                     w.focus(&ide.vcs.message.focus_handle(cx));
                 }
             }
             Next(next) => ide.next_difference(next, w, cx),
             Check(p) => {
-                if !g.checked.remove(&p) {
-                    g.checked.insert(p);
+                if g.checked.remove(&p).is_none() {
+                    ide.check_files(vec![p], cx);
                 }
             }
             Fold(new) => g.folded[new as usize] ^= true,
@@ -112,12 +113,12 @@ impl IdeAction for GitAction {
                     .filter(|c| (c.code == "??") == new)
                     .map(|c| c.path.clone())
                     .collect::<Vec<_>>();
-                if paths.iter().all(|p| g.checked.contains(p)) {
+                if paths.iter().all(|p| g.checked.contains_key(p)) {
                     for p in paths {
                         g.checked.remove(&p);
                     }
                 } else {
-                    g.checked.extend(paths)
+                    ide.check_files(paths, cx)
                 }
             }
             Amend => {
@@ -147,8 +148,12 @@ impl IdeAction for GitAction {
                     ide.status = "Enter a commit message".into();
                     return;
                 }
+                let Some(paths) = g.selected_files() else {
+                    ide.status = "Wait for file verification".into();
+                    return;
+                };
                 let op = Op::Commit {
-                    paths: g.checked.iter().cloned().collect(),
+                    paths,
                     msg: g.message.read(cx).value().to_string(),
                     amend: g.amend,
                     push,
