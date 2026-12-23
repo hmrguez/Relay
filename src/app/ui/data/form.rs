@@ -46,11 +46,24 @@ impl Ide {
                     ),
             )
             .child(fields)
-            .child(dim(if pg {
-                "The password stays in memory. Leave it blank to use .pgpass."
+            .child(if pg && f.credential_id.is_some() {
+                row()
+                    .child(dim("Leave blank to keep the saved Keychain password."))
+                    .child(spacer())
+                    .child(
+                        button(
+                            "clear-password",
+                            "Clear password",
+                            A::Data(SourceAction::ClearPassword),
+                            cx,
+                        )
+                        .debug_selector(|| "clear-password".into()),
+                    )
+            } else if pg {
+                dim("Passwords are saved in macOS Keychain. Leave blank for .pgpass.")
             } else {
-                "Relay uses AWS CLI credentials. Leave the endpoint blank for AWS."
-            }))
+                dim("Relay uses AWS CLI credentials. Leave the endpoint blank for AWS.")
+            })
             .when(!f.feedback.is_empty(), |d| {
                 d.child(
                     div()

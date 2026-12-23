@@ -1,4 +1,6 @@
+mod passwords;
 mod postgres;
+pub use passwords::Keychain;
 mod s3;
 use anyhow::{Context, Result, ensure};
 pub use postgres::{SCHEMA, quote};
@@ -19,6 +21,8 @@ pub struct Source {
     pub user: String,
     pub database: String,
     pub mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credential_id: Option<String>,
     #[serde(skip)]
     pub password: String,
 }
@@ -47,6 +51,7 @@ impl Source {
             user: user.into(),
             database: database.into(),
             mode: mode.into(),
+            credential_id: None,
             password: String::new(),
         }
     }

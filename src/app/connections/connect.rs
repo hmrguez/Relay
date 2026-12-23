@@ -11,14 +11,14 @@ impl Ide {
     }
     pub(super) fn connect_source(
         &mut self,
-        s: Source,
+        mut s: Source,
         index: Option<usize>,
         request: Request,
         w: &mut Window,
         cx: &mut Cx,
     ) {
         let test = request == Request::Test;
-        let save = test || request == Request::Save;
+        let save = request == Request::Save;
         let more = request == Request::More;
         if let Err(e) = s.validate() {
             if let Some(f) = &mut self.data.form {
@@ -28,7 +28,7 @@ impl Ide {
         }
         self.data.id += 1;
         let id = (self.load_id, self.data.id);
-        let prefix = if !save && index == self.data.active {
+        let prefix = if !test && !save && index == self.data.active {
             self.data.prefix.clone()
         } else {
             s.mode.clone()
@@ -38,15 +38,15 @@ impl Ide {
         } else {
             None
         };
-        let source = s.clone();
+
         let pre = prefix.clone();
         let task = cx.background_executor().spawn(async move {
-            match source.kind {
-                Kind::Postgres => source
-                    .sql(sources::SCHEMA, false)
-                    .map(|g| (g.rows, Listing::default())),
-                Kind::S3 => source.list(&pre, token.as_deref()).map(|l| (vec![], l)),
-            }
+            let (schema, listing) = match s.kind {
+                Kind::Postgres => (s.sql(sources::SCHEMA, false)?.rows, Listing::default()),
+                Kind::S3 => (vec![], s.list(&pre, token.as_deref())?),
+            };
+            let staged = if save { s.stage_password()? } else { None };
+            Ok::<_, anyhow::Error>((s, schema, listing, staged))
         });
         if let Some(f) = &mut self.data.form {
             f.feedback = "Connecting…".into()
@@ -54,7 +54,10 @@ impl Ide {
             self.data.feedback = "Connecting…".into()
         }
         cx.spawn_in(w, async move |weak, cx| {
-            let result = task.await;
+            let mut result = task.await;
+            // A cancellation, project switch or settings write failure discards
+            // only the new item. A committed save retires only the old item.
+            let mut cleanup = result.as_mut().ok().and_then(|(_, _, _, key)| key.take());
             let _ = weak.update_in(cx, |v, w, cx| {
                 if id != (v.load_id, v.data.id) {
                     return;
@@ -69,25 +72,23 @@ impl Ide {
                     cx.notify();
                     return;
                 }
-                let Ok((schema, listing)) = result else {
+                let Ok((s, schema, listing, _)) = result else {
                     v.data.feedback = msg;
                     cx.notify();
                     return;
                 };
                 let i = index.unwrap_or(v.settings.sources.len());
                 if save {
-                    if index.is_none() {
-                        v.settings.sources.push(s.clone())
-                    } else {
-                        let old = &v.settings.sources[i];
-                        if old.host != s.host || old.port != s.port || old.database != s.database {
-                            v.settings
-                                .recent_tables
-                                .retain(|t| t.target != DatabaseTarget::Postgres(i));
+                    match v.save_source(i, &s) {
+                        Ok(old) => cleanup = old,
+                        Err(e) => {
+                            if let Some(f) = &mut v.data.form {
+                                f.feedback = format!("Could not save connection · {e}");
+                            }
+                            cx.notify();
+                            return;
                         }
-                        v.settings.sources[i] = s.clone()
                     }
-                    v.persist();
                     v.data.form = None;
                 }
                 let switch = v.data.active != Some(i) || save;
@@ -122,7 +123,49 @@ impl Ide {
                 }
                 cx.notify()
             });
+            if let Some(key) = cleanup {
+                let _ = weak.update(cx, |v, cx| v.delete_password(key, cx));
+            }
         })
         .detach()
     }
+
+    fn save_source(&mut self, i: usize, source: &Source) -> anyhow::Result<Option<String>> {
+        let mut next = self.settings.clone();
+        let mut obsolete = None;
+        if let Some(old) = next.sources.get_mut(i) {
+            if old.host != source.host || old.port != source.port || old.database != source.database
+            {
+                next.recent_tables
+                    .retain(|t| t.target != DatabaseTarget::Postgres(i));
+            }
+            if old.credential_id != source.credential_id {
+                obsolete = old.saved_account();
+            }
+            *old = source.clone();
+        } else {
+            next.sources.push(source.clone());
+        }
+        next.save(&self.root)?;
+        self.settings = next;
+        Ok(obsolete)
+    }
+
+    pub(super) fn delete_password(&self, account: String, cx: &mut Cx) {
+        let task = cx
+            .background_executor()
+            .spawn(async move { sources::Keychain::delete(&account) });
+        cx.spawn(async move |weak, cx| {
+            if let Err(e) = task.await {
+                let _ = weak.update(cx, |v, cx| {
+                    v.status = format!("Could not remove the old password from Keychain · {e}");
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
 }
+
+#[cfg(test)]
+mod tests;

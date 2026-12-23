@@ -45,7 +45,11 @@ Press **⌘Return** to run one statement at a time. Connections start read-only.
 
 ## PostgreSQL
 
-Enter the host, port, user, database, and SSL mode. Test the connection before saving. A password entered in the form lasts for the Relay session. Leave it blank to use libpq authentication such as `~/.pgpass`.
+Enter the host, port, user, database, and SSL mode. **Test connection** leaves saved credentials unchanged. **Save connection** checks the connection and stores any password you enter in macOS Keychain. After upgrading from a version that kept passwords in memory, edit each connection and save its password once.
+
+- On a new connection, leave the password blank for libpq authentication such as `~/.pgpass`.
+- On a connection with a saved password, leave the field blank to keep it or enter a replacement. Re-enter it if you change the host, port, user, or SSL mode.
+- To switch to libpq authentication, click **Clear password**, then **Save connection**. Relay removes the Keychain item after a successful save. Removing a connection also removes its saved password.
 
 Expand a schema and click a table to browse its rows. The **Columns** icon at the end of the row shows the definition. Refresh the tree after changing the schema.
 

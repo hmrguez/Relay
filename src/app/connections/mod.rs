@@ -11,6 +11,7 @@ use sources::{Kind, Listing, Source};
 pub enum SourceAction {
     Form(Kind, Option<usize>),
     Cancel,
+    ClearPassword,
     Save(bool),
     Open(usize),
     ToggleChildren,
@@ -34,6 +35,7 @@ pub struct Form {
     pub save: FocusHandle,
     pub kind: Kind,
     pub index: Option<usize>,
+    pub credential_id: Option<String>,
     pub fields: Vec<Field>,
     pub feedback: String,
 }

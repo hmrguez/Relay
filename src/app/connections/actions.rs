@@ -68,6 +68,7 @@ impl IdeAction for SourceAction {
                     fields,
                     kind,
                     index,
+                    credential_id: s.credential_id,
                     feedback: String::new(),
                 })
             }
@@ -75,6 +76,14 @@ impl IdeAction for SourceAction {
                 ide.data.id += 1;
                 ide.data.form = None;
                 ide.focus_page(w, cx)
+            }
+            ClearPassword => {
+                if let Some(f) = &mut ide.data.form {
+                    ide.data.id += 1;
+                    f.credential_id = None;
+                    f.fields[6].update(cx, |input, cx| input.set_value("", w, cx));
+                    f.feedback = "Save to remove the password from Keychain.".into();
+                }
             }
             Save(test) => {
                 let Some(f) = &ide.data.form else { return };
@@ -87,6 +96,7 @@ impl IdeAction for SourceAction {
                     user: get(3),
                     database: get(4),
                     mode: get(5),
+                    credential_id: f.credential_id.clone(),
                     password: f.fields[6].read(cx).value().to_string(),
                 };
                 ide.connect_source(
@@ -111,7 +121,17 @@ impl IdeAction for SourceAction {
             ToggleChildren => ide.data.children_collapsed = !ide.data.children_collapsed,
             Forget(i) => {
                 ide.data.id += 1;
-                ide.settings.remove_source(i);
+                let mut next = ide.settings.clone();
+                next.remove_source(i);
+                if let Err(e) = next.save(&ide.root) {
+                    ide.data.feedback = format!("Could not remove connection · {e}");
+                    return;
+                }
+                let account = ide.settings.sources[i].saved_account();
+                ide.settings = next;
+                if let Some(account) = account {
+                    ide.delete_password(account, cx);
+                }
                 if ide.data.active == Some(i) {
                     ide.reset_connection(w, cx);
                     ide.history.retain(|(p, _)| *p != Page::DataSource);
@@ -125,7 +145,6 @@ impl IdeAction for SourceAction {
                 {
                     ide.data.active = Some(a - 1)
                 }
-                ide.persist()
             }
             Refresh | More | Folder(_) => {
                 let more = matches!(a, More);

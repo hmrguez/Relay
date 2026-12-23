@@ -27,8 +27,8 @@ impl Source {
         if !self.user.is_empty() {
             cmd.env("PGUSER", &self.user);
         }
-        if !self.password.is_empty() {
-            cmd.env("PGPASSWORD", &self.password);
+        if let Some(password) = self.connection_password(&super::Keychain)? {
+            cmd.env("PGPASSWORD", password);
         }
         cmd.args([
             "-X",

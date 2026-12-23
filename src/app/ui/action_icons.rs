@@ -43,7 +43,8 @@ pub(super) fn command(action: &A) -> &'static str {
         A::Sessions(SessionAction::NewDefault)
         | A::Run(RunAction::Edit(_) | RunAction::EditSelected) => "compose",
         A::Data(SourceAction::Form(sources::Kind::S3, _)) => "bucket",
-        A::Data(SourceAction::Forget(_)) | A::Sql(DatabaseAction::Forget(_)) => "delete",
+        A::Data(SourceAction::ClearPassword | SourceAction::Forget(_))
+        | A::Sql(DatabaseAction::Forget(_)) => "delete",
         A::Data(SourceAction::Upload) => "upload",
         A::Data(SourceAction::Download(_)) => "download",
         A::Data(SourceAction::Folder(_)) => "folder",

@@ -16,7 +16,7 @@ pub struct SessionResult {
     pub failed: bool,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct RecentTable {
     pub target: DatabaseTarget,
     pub relation: Relation,
@@ -25,7 +25,7 @@ pub struct RecentTable {
     pub history_index: Option<usize>,
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     #[serde(skip)]
@@ -125,8 +125,9 @@ impl Settings {
         if let Some(error) = &self.load_error {
             anyhow::bail!("{error}");
         }
-        write_atomic(&project_path(dir, root), &serde_json::to_vec_pretty(self)?)?;
-        write_atomic(&dir.join("last"), root.as_os_str().as_encoded_bytes())
+        // The project file is the commit point for newly staged Keychain items.
+        write_atomic(&dir.join("last"), root.as_os_str().as_encoded_bytes())?;
+        write_atomic(&project_path(dir, root), &serde_json::to_vec_pretty(self)?)
     }
 }
 
