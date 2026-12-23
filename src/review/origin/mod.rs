@@ -148,7 +148,11 @@ fn attach(out: &mut Outline, a: &Block, b: &Block) {
     } else {
         "Matching block"
     };
-    let context = if a.context != b.context || a.file != b.file {
+    let context = if a.boundary != b.boundary {
+        " · Runtime boundary changed"
+    } else if a.bindings != b.bindings {
+        " · Imported bindings differ"
+    } else if a.context != b.context || a.file != b.file {
         " · Verify bindings and execution context"
     } else {
         ""
@@ -157,10 +161,11 @@ fn attach(out: &mut Outline, a: &Block, b: &Block) {
         &out.files[pair[s].file].source.as_ref().unwrap().text[s][pair[s].bytes.clone()]
     });
     let mut rows = Vec::new();
+    let parts = text.map(|s| s.split_inclusive('\n').collect::<Vec<_>>());
     let mut changed = [HashSet::new(), HashSet::new()];
     let diff = similar::TextDiff::configure()
         .timeout(std::time::Duration::from_millis(15))
-        .diff_lines(text[0], text[1]);
+        .diff_slices(&parts[0], &parts[1]);
     for change in diff.iter_all_changes() {
         let left = change.old_index().map(|n| n + a.lines.start);
         let right = change.new_index().map(|n| n + b.lines.start);
@@ -183,14 +188,21 @@ fn attach(out: &mut Outline, a: &Block, b: &Block) {
     for (side, block) in pair.into_iter().enumerate() {
         for &id in &block.edits {
             if out.origins.contains_key(&id) {
+                if let Some(other) = targets[1 - side] {
+                    out.edits[id].links.push((other, comparison.label.clone()));
+                }
                 continue;
             }
             let e = &mut out.edits[id];
             let span = &e.spans[side].lines;
             let residual = span.clone().any(|n| changed[side].contains(&n));
+            if (a.boundary != b.boundary || a.bindings != b.bindings) && Some(id) == targets[side] {
+                e.rank = super::rules::HIGH;
+                e.reason = format!("{} · {}", context.trim_start_matches(" · "), e.reason)
+            }
             if residual {
                 e.rank = super::rules::HIGH;
-                e.reason = format!("Changed inside move · {}", e.reason);
+                e.reason = format!("Changed in matched block · {}", e.reason);
             } else if e.rank != super::rules::HIGH
                 && span.start >= block.lines.start
                 && span.end <= block.lines.end

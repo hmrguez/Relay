@@ -16,6 +16,8 @@ pub(super) struct Block {
     pub edits: Vec<usize>,
     pub tokens: Vec<u64>,
     pub context: u64,
+    pub bindings: u64,
+    pub boundary: Option<&'static str>,
 }
 
 impl Block {
@@ -53,11 +55,10 @@ pub(super) fn index(out: &Outline, trees: &[[Syntax; 2]], rules: Rules, side: us
         let start = out.edits.partition_point(|e| e.file < file);
         let end = out.edits.partition_point(|e| e.file <= file);
         let mut cursor = tree.walk();
-        loop {
+        'nodes: loop {
             let n = cursor.node();
             let kind = n.kind();
             let statement = rules.fragments
-                && n.parent().is_some_and(|p| p.kind() == "statement_block")
                 && matches!(
                     kind,
                     "lexical_declaration"
@@ -65,7 +66,8 @@ pub(super) fn index(out: &Outline, trees: &[[Syntax; 2]], rules: Rules, side: us
                         | "expression_statement"
                         | "if_statement"
                         | "try_statement"
-                );
+                )
+                && n.parent().is_some_and(|p| p.kind() == "statement_block");
             let declaration = matches!(
                 kind,
                 "function_declaration"
@@ -113,7 +115,24 @@ pub(super) fn index(out: &Outline, trees: &[[Syntax; 2]], rules: Rules, side: us
                         n.parent().map(|p| p.kind()),
                         s.scope(&lines).map(|i| &s.scopes[i].name),
                     ));
+                    let mut imports = std::collections::BTreeSet::new();
+                    let first = s.uses.partition_point(|(l, ..)| *l < lines.start);
+                    for (line, name, _) in &s.uses[first..] {
+                        if *line >= lines.end {
+                            break;
+                        }
+                        if let Some((module, target)) = s.imports.get(name) {
+                            let dir = if module.starts_with('.') {
+                                std::path::Path::new(out.files[file].path(side)).parent()
+                            } else {
+                                None
+                            };
+                            imports.insert((name, dir, module, target, s.shadowed.contains(name)));
+                        }
+                    }
                     blocks.push(Block {
+                        bindings: hash(imports),
+                        boundary: s.boundary,
                         file,
                         role: if tail == n { kind } else { "statement run" },
                         lines,
@@ -129,11 +148,8 @@ pub(super) fn index(out: &Outline, trees: &[[Syntax; 2]], rules: Rules, side: us
             }
             while !cursor.goto_next_sibling() {
                 if !cursor.goto_parent() {
-                    break;
+                    break 'nodes;
                 }
-            }
-            if cursor.node().parent().is_none() {
-                break;
             }
         }
     }
