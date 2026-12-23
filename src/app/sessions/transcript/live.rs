@@ -107,7 +107,7 @@ impl Transcript {
                 view.pending = None;
                 let list = view.list();
                 let top = list.logical_scroll_top();
-                let start = view.messages.len() + restart.0;
+                let start = view.saved_rows() + restart.0;
                 let old = list.item_count();
                 let count = blocks.len();
                 view.live

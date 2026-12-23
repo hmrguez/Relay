@@ -181,4 +181,58 @@ fn long_stream_uses_scrollable_rows_and_keeps_the_reading_position(cx: &mut Test
     frame(cx, 50);
     assert_eq!(list.logical_scroll_top().item_ix, 15);
     assert_eq!(list.item_count(), 72);
+    let source = (0..70)
+        .map(|i| format!("- item **{i}**\n"))
+        .collect::<String>();
+    cx.update(|_, cx| {
+        ide.update(cx, |v, cx| {
+            let view = &mut v.sessions.chats[0].transcript;
+            view.append(
+                vec![
+                    crate::project::Message {
+                        offset: 1000,
+                        user: false,
+                        text: source.as_str().into(),
+                    }
+                    .into(),
+                ],
+                false,
+            );
+            cx.notify();
+        })
+    });
+    cx.run_until_parked();
+    assert_eq!(list.item_count(), 72);
+    assert_eq!(list.logical_scroll_top().item_ix, 15);
+    assert_eq!(list.logical_scroll_top().offset_in_item, gpui::px(5.));
+    list.scroll_to(gpui::ListOffset {
+        item_ix: 72,
+        offset_in_item: gpui::px(0.),
+    });
+    cx.update(|_, cx| ide.update(cx, |_, cx| cx.notify()));
+    cx.run_until_parked();
+    let at = cx.debug_bounds("copy-message-2").unwrap().center();
+    cx.simulate_click(at, Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), source);
+}
+
+#[test]
+fn history_limit_trims_whole_messages_and_reindexes_rows() {
+    let turn = |offset| {
+        crate::project::Message {
+            offset,
+            user: false,
+            text: "- test\n".repeat(10).into(),
+        }
+        .into()
+    };
+    let mut view = Transcript::default();
+    view.append((0..200).map(turn).collect(), true);
+    view.append(vec![turn(200)], false);
+    assert_eq!(view.saved_rows(), 2000);
+    assert_eq!(view.list().item_count(), 2000);
+    assert_eq!(view.saved_at(0).unwrap().1.message.offset, 1);
+    assert_eq!(view.saved_at(1999).unwrap().1.message.offset, 200);
+    assert!(view.saved_at(2000).is_none());
 }

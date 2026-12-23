@@ -12,8 +12,8 @@ impl Ide {
             let Some(chat) = ide.sessions.chats.iter().find(|c| c.info.id == id) else {
                 return div().into_any_element();
             };
-            let Some(turn) = chat.transcript.messages.get(i) else {
-                let index = i - chat.transcript.messages.len();
+            let Some((message_index, turn)) = chat.transcript.saved_at(i) else {
+                let index = i - chat.transcript.saved_rows();
                 let Some(live) = &chat.transcript.live else {
                     return div().into_any_element();
                 };
@@ -40,12 +40,14 @@ impl Ide {
                     )
                     .into_any_element();
             };
+            let index = i - turn.start;
+            let last = index + 1 == turn.rows();
             let msg = &turn.message;
-            let key = SharedString::from(format!("reply-{id}-{}", msg.offset));
+            let key = SharedString::from(format!("reply-{id}-{}-{index}", msg.offset));
             let raw = msg.text.clone();
             let copy = row()
                 .id("copy-markdown")
-                .debug_selector(move || format!("copy-message-{i}"))
+                .debug_selector(move || format!("copy-message-{message_index}"))
                 .flex_none()
                 .size(px(20.))
                 .justify_center()
@@ -57,7 +59,13 @@ impl Ide {
                     cx.write_to_clipboard(ClipboardItem::new_string(raw.to_string()));
                 })
                 .child(icon("copy").size(px(11.)));
-            let body = w.with_id(key.clone(), |w| reading::message(&turn.blocks, w, cx));
+            let body = w.with_id(key.clone(), |w| {
+                if turn.rows() == 1 {
+                    reading::message(&turn.blocks, w, cx)
+                } else {
+                    reading::message_row(&turn.blocks, index, w, cx)
+                }
+            });
             let block = row()
                 .id(key)
                 .debug_selector(move || format!("message-{i}"))
@@ -73,12 +81,13 @@ impl Ide {
                         .py(px(6.))
                 })
                 .child(body.w_auto().flex_auto())
-                .child(copy);
+                .when_else(last, |d| d.child(copy), |d| d.pr(px(28.)));
             row()
                 .w_full()
                 .justify_center()
                 .px(px(20.))
-                .py(px(6.))
+                .when(index == 0, |d| d.pt(px(6.)))
+                .when(last, |d| d.pb(px(6.)))
                 .whitespace_normal()
                 .text_size(px(14.))
                 .line_height(px(22.))

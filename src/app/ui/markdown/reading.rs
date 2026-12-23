@@ -164,6 +164,19 @@ pub(in crate::app::ui) fn message(blocks: &[Block], w: &mut Window, cx: &mut App
     read_only(blocks, false, w, cx)
 }
 
+pub(in crate::app::ui) fn message_row(
+    blocks: &[Block],
+    i: usize,
+    w: &mut Window,
+    cx: &mut App,
+) -> Div {
+    let text = body(&blocks[i], None, w, cx);
+    col()
+        .w_full()
+        .whitespace_normal()
+        .child(reading_row(blocks, i, false, text))
+}
+
 fn read_only(blocks: &[Block], compact: bool, w: &mut Window, cx: &mut App) -> Div {
     let mut view = col().w_full().whitespace_normal();
     for (i, block) in blocks.iter().enumerate() {

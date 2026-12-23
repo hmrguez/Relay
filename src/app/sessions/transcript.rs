@@ -7,12 +7,28 @@ use project::{LogCursor, MAX_MESSAGES};
 pub(in crate::app) struct Turn {
     pub(in crate::app) message: project::Message,
     pub(in crate::app) blocks: Vec<Block>,
+    pub(in crate::app) start: usize,
 }
 
 impl From<project::Message> for Turn {
     fn from(message: project::Message) -> Self {
         let blocks = Document::message(&message.text);
-        Self { message, blocks }
+        Self {
+            message,
+            blocks,
+            start: 0,
+        }
+    }
+}
+
+impl Turn {
+    pub(in crate::app) fn rows(&self) -> usize {
+        // Keep prompts and short answers together for compact bubble layout.
+        if self.message.user || self.blocks.len() <= 8 {
+            1
+        } else {
+            self.blocks.len()
+        }
     }
 }
 
@@ -31,6 +47,15 @@ pub(in crate::app) struct Transcript {
 }
 
 impl Transcript {
+    pub(in crate::app) fn saved_rows(&self) -> usize {
+        self.messages.last().map_or(0, |t| t.start + t.rows())
+    }
+
+    pub(in crate::app) fn saved_at(&self, row: usize) -> Option<(usize, &Turn)> {
+        let i = self.messages.partition_point(|t| t.start + t.rows() <= row);
+        Some((i, self.messages.get(i)?))
+    }
+
     pub(in crate::app) fn model(&self) -> Option<&str> {
         self.cursor.model.as_deref()
     }
@@ -46,7 +71,7 @@ impl Transcript {
         self.logged_frame = None;
         self.pending = None;
         if let Some(live) = self.live.take() {
-            let i = self.messages.len();
+            let i = self.saved_rows();
             self.list().splice(i..i + live.blocks.len(), 0);
         }
     }
@@ -63,12 +88,18 @@ impl Transcript {
         }
     }
 
-    fn append(&mut self, messages: Vec<Turn>, reset: bool) {
+    fn append(&mut self, mut messages: Vec<Turn>, reset: bool) {
         let list = self.list();
+        let mut top = list.logical_scroll_top();
+        let reading_live = (self.saved_rows()..list.item_count()).contains(&top.item_ix);
+        let mut anchor = None;
         if let Some(last) = messages.last() {
             if last.message.user {
                 self.logged_frame = None;
             } else {
+                if reading_live {
+                    anchor = Some(top.item_ix - self.saved_rows());
+                }
                 let frame = self.latest().cloned();
                 self.clear_live();
                 self.logged_frame = frame;
@@ -78,13 +109,28 @@ impl Transcript {
             self.messages.clear();
             list.reset(self.live.as_ref().map_or(0, |t| t.blocks.len()));
         }
-        let count = self.messages.len();
-        list.splice(count..count, messages.len());
+        let count = self.saved_rows();
+        let mut end = count;
+        for turn in &mut messages {
+            turn.start = end;
+            end += turn.rows();
+        }
+        list.splice(count..count, end - count);
         self.messages.extend(messages);
         let excess = self.messages.len().saturating_sub(MAX_MESSAGES);
         if excess > 0 {
+            let removed = self.messages[excess].start;
             self.messages.drain(..excess);
-            list.splice(0..excess, 0);
+            for turn in &mut self.messages {
+                turn.start -= removed;
+            }
+            list.splice(0..removed, 0);
+        }
+        if let Some(block) = anchor
+            && let Some(last) = self.messages.last()
+        {
+            top.item_ix = last.start + block.min(last.rows() - 1);
+            list.scroll_to(top);
         }
     }
 
