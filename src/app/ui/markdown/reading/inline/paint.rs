@@ -8,7 +8,7 @@ pub(super) fn contains_code(line: Range<usize>, span: &Range<usize>) -> bool {
 
 pub(super) fn background(
     layout: TextLayout,
-    prose: Rc<Prose>,
+    prose: Arc<Prose>,
     selection: Option<Range<usize>>,
 ) -> impl IntoElement {
     canvas(

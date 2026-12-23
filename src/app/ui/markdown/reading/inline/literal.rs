@@ -19,7 +19,7 @@ pub(in super::super) fn literal(
             syntax.update(None, &Rope::from(body));
             syntax.styles(&(0..body.len()), &theme)
         };
-        let prose = Rc::new(Prose {
+        let prose = Arc::new(Prose {
             text: body.to_string(),
             ..Default::default()
         });

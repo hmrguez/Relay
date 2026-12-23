@@ -1,7 +1,7 @@
 use super::*;
 
 impl Prose {
-    pub(super) fn parse(source: &str, origin: Origin) -> Option<Self> {
+    pub(in super::super) fn parse(source: &str, origin: Origin) -> Option<Self> {
         let Node::Root(root) = to_mdast(source, &ParseOptions::gfm()).ok()? else {
             return None;
         };

@@ -5,14 +5,14 @@ use ::markdown::{
     to_mdast,
 };
 
-struct Table {
+pub(super) struct Table {
     align: Vec<AlignKind>,
     widths: Vec<f32>,
     rows: Vec<Vec<inline::Content>>,
 }
 
 impl Table {
-    fn parse(source: &str, origin: Origin) -> Option<Self> {
+    pub(super) fn parse(source: &str, origin: Origin) -> Option<Self> {
         let Node::Root(root) = to_mdast(source, &ParseOptions::gfm()).ok()? else {
             return None;
         };
@@ -71,6 +71,10 @@ pub(super) fn render(
         });
     }
     let table = cache.read(cx).1.clone()?;
+    Some(grid(&table, preview, w, cx))
+}
+
+pub(super) fn grid(table: &Table, preview: Option<Preview>, w: &mut Window, cx: &mut App) -> Div {
     let mut grid = col().w_full().min_w(px(106. * table.align.len() as f32));
     for (r, cells) in table.rows.iter().enumerate() {
         let mut line = div()
@@ -111,13 +115,11 @@ pub(super) fn render(
         }
         grid = grid.child(line);
     }
-    Some(
-        div()
-            .w_full()
-            .rounded(px(11.))
-            .border_1()
-            .border_color(tone(EDGE))
-            .overflow_hidden()
-            .child(div().id("table-scroll").overflow_x_scroll().child(grid)),
-    )
+    div()
+        .w_full()
+        .rounded(px(11.))
+        .border_1()
+        .border_color(tone(EDGE))
+        .overflow_hidden()
+        .child(div().id("table-scroll").overflow_x_scroll().child(grid))
 }

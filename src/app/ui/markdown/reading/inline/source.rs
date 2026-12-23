@@ -143,7 +143,7 @@ fn substitution(s: &str, value: &str, c: char, code: bool) -> Option<(usize, usi
     Some((c.len_utf8(), s.chars().next()?.len_utf8()))
 }
 
-pub(super) fn register(view: Preview, layout: TextLayout, prose: Rc<Prose>) -> impl IntoElement {
+pub(super) fn register(view: Preview, layout: TextLayout, prose: Arc<Prose>) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |_, _, w, _| {

@@ -7,6 +7,7 @@ mod history;
 mod interaction;
 mod popup;
 pub(super) mod reading;
+pub(in crate::app) use reading::Prepared;
 mod selection;
 mod view;
 

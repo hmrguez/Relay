@@ -1,5 +1,7 @@
+mod live;
 use super::*;
 use editor::markdown::{Block, Document};
+use live::Live;
 use project::{LogCursor, MAX_MESSAGES};
 
 pub(in crate::app) struct Turn {
@@ -18,7 +20,8 @@ impl From<project::Message> for Turn {
 pub(in crate::app) struct Transcript {
     pub(in crate::app) terminal_only: bool,
     pub(in crate::app) messages: Vec<Turn>,
-    pub(in crate::app) live: Option<Turn>,
+    pub(in crate::app) live: Option<Live>,
+    pending: Option<(Arc<str>, Task<()>)>,
     finished: Option<Instant>,
     logged_frame: Option<Arc<str>>,
     pub(in crate::app) list: Option<ListState>,
@@ -41,9 +44,10 @@ impl Transcript {
     pub(in crate::app) fn clear_live(&mut self) {
         self.finished = None;
         self.logged_frame = None;
-        if self.live.take().is_some() {
+        self.pending = None;
+        if let Some(live) = self.live.take() {
             let i = self.messages.len();
-            self.list().splice(i..i + 1, 0);
+            self.list().splice(i..i + live.blocks.len(), 0);
         }
     }
 
@@ -51,50 +55,12 @@ impl Transcript {
         use terminal::Activity::*;
         match status {
             // The final screen and the log can arrive in either order.
-            Done | Idle if self.live.is_some() => {
+            Done | Idle if self.live.is_some() || self.pending.is_some() => {
                 self.finished.get_or_insert_with(Instant::now);
             }
             Working if self.finished.is_none() => {}
             _ => self.clear_live(),
         }
-    }
-
-    pub(super) fn preview(&mut self, term: &Entity<Terminal>, agent: Agent, cx: &mut Cx) {
-        let previous = self.live.as_ref().map(|t| t.message.text.as_ref());
-        let Some(text) = term.read(cx).live_reply(agent, previous) else {
-            return;
-        };
-        if text.len() > 32 * 1024
-            || previous == Some(&text)
-            || self.logged_frame.as_deref() == Some(&text)
-        {
-            return;
-        }
-        // The CLI can keep repainting a saved message during tool use.
-        // Formatting and line breaks may differ from the original Markdown.
-        if let Some(last) = self.messages.last()
-            && !last.message.user
-            && same_reply(&last.message.text, &text)
-        {
-            return;
-        }
-        let i = self.messages.len();
-        let list = self.list();
-        let top = list.logical_scroll_top();
-        let replace = self.live.is_some();
-        self.live = Some(
-            project::Message {
-                offset: u64::MAX,
-                user: false,
-                text: text.into(),
-            }
-            .into(),
-        );
-        list.splice(i..i + usize::from(replace), 1);
-        if replace && top.item_ix == i {
-            list.scroll_to(top);
-        }
-        cx.notify();
     }
 
     fn append(&mut self, messages: Vec<Turn>, reset: bool) {
@@ -103,14 +69,14 @@ impl Transcript {
             if last.message.user {
                 self.logged_frame = None;
             } else {
-                let frame = self.live.as_ref().map(|t| t.message.text.clone());
+                let frame = self.latest().cloned();
                 self.clear_live();
                 self.logged_frame = frame;
             }
         }
         if reset {
             self.messages.clear();
-            list.reset(usize::from(self.live.is_some()));
+            list.reset(self.live.as_ref().map_or(0, |t| t.blocks.len()));
         }
         let count = self.messages.len();
         list.splice(count..count, messages.len());

@@ -41,10 +41,7 @@ fn live_reply_is_repainted_in_place_then_replaced_by_saved_markdown(cx: &mut Tes
         let view = &ide.read(cx).sessions.chats[0].transcript;
         assert_eq!(view.messages.len(), 3);
         assert_eq!(view.list.as_ref().unwrap().item_count(), 4);
-        assert_eq!(
-            view.live.as_ref().unwrap().message.text.as_ref(),
-            "Hello world"
-        );
+        assert_eq!(view.live.as_ref().unwrap().text.as_ref(), "Hello world");
         assert!(view.at_bottom());
     });
     append(
@@ -84,7 +81,13 @@ fn codex_can_preview_before_indexing_and_clears_on_failure(cx: &mut TestAppConte
             );
             v.agent_event(&term, &Status(Working), w, cx);
             v.agent_event(&term, &Output, w, cx);
+        })
+    });
+    cx.run_until_parked();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
             let chat = &v.sessions.chats[0];
+            let term = chat.terminal.clone().unwrap();
             assert!(chat.has_transcript(cx));
             assert!(chat.transcript.messages.is_empty());
             assert_eq!(
@@ -95,4 +98,87 @@ fn codex_can_preview_before_indexing_and_clears_on_failure(cx: &mut TestAppConte
             assert!(!v.sessions.chats[0].has_transcript(cx));
         })
     });
+}
+
+#[gpui::test]
+fn queued_updates_cannot_resurrect_a_saved_reply(cx: &mut TestAppContext) {
+    let (_root, ide, cx) = open_session(cx);
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            let term = v.terminal("session").unwrap().clone();
+            v.agent_event(&term, &Status(Working), w, cx);
+            for text in ["one", "one two", "one two three"] {
+                term.read(cx)
+                    .simulate_output(format!("\x1b[2J\x1b[H⏺ {text}\r\n❯ ").as_bytes());
+                v.agent_event(&term, &Output, w, cx);
+            }
+            let view = &mut v.sessions.chats[0].transcript;
+            assert_eq!(view.latest().unwrap().as_ref(), "one two three");
+            view.append(
+                vec![
+                    crate::project::Message {
+                        offset: 1000,
+                        user: false,
+                        text: "one **two** three".into(),
+                    }
+                    .into(),
+                ],
+                false,
+            );
+        })
+    });
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let view = &ide.read(cx).sessions.chats[0].transcript;
+        assert!(view.latest().is_none());
+        assert_eq!(view.list.as_ref().unwrap().item_count(), 3);
+    });
+}
+
+#[gpui::test]
+fn long_stream_uses_scrollable_rows_and_keeps_the_reading_position(cx: &mut TestAppContext) {
+    let (_root, ide, cx) = open_session(cx);
+    let term = cx.update(|_, cx| ide.read(cx).terminal("session").unwrap().clone());
+    let frame = |cx: &mut VisualTestContext, n: usize| {
+        cx.update(|w, cx| {
+            ide.update(cx, |v, cx| {
+                let mut rows = if n == 0 {
+                    "⏺ - item 0\r\n".to_string()
+                } else {
+                    String::new()
+                };
+                for i in n.max(1)..n + 20 {
+                    rows.push_str(&format!("  - item {i}\r\n"));
+                }
+                term.read(cx)
+                    .simulate_output(format!("\x1b[2J\x1b[H{rows}❯ ").as_bytes());
+                if n == 0 {
+                    v.agent_event(&term, &Status(Working), w, cx);
+                }
+                v.agent_event(&term, &Output, w, cx);
+            })
+        });
+        cx.run_until_parked();
+    };
+    for n in [0, 10, 20, 30, 40] {
+        frame(cx, n);
+    }
+    let list = cx.update(|_, cx| {
+        ide.read(cx).sessions.chats[0]
+            .transcript
+            .list
+            .clone()
+            .unwrap()
+    });
+    assert_eq!(list.item_count(), 62);
+    let bottom = cx.debug_bounds("message-61").unwrap().bottom();
+    assert_eq!(bottom + gpui::px(6.), list.viewport_bounds().bottom());
+    assert_eq!(list.logical_scroll_top().item_ix, 62);
+    list.scroll_to(gpui::ListOffset {
+        item_ix: 15,
+        offset_in_item: gpui::px(5.),
+    });
+    frame(cx, 50);
+    assert_eq!(list.logical_scroll_top().item_ix, 15);
+    assert_eq!(list.item_count(), 72);
 }

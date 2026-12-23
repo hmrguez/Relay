@@ -12,9 +12,33 @@ impl Ide {
             let Some(chat) = ide.sessions.chats.iter().find(|c| c.info.id == id) else {
                 return div().into_any_element();
             };
-            let saved = chat.transcript.messages.get(i);
-            let Some(turn) = saved.or(chat.transcript.live.as_ref()) else {
-                return div().into_any_element();
+            let Some(turn) = chat.transcript.messages.get(i) else {
+                let index = i - chat.transcript.messages.len();
+                let Some(live) = &chat.transcript.live else {
+                    return div().into_any_element();
+                };
+                let key = SharedString::from(format!("stream-{id}-{index}"));
+                let body = w.with_id(key.clone(), |w| {
+                    live.prepared[index].live_row(&live.blocks, index, w, cx)
+                });
+                return row()
+                    .w_full()
+                    .justify_center()
+                    .px(px(20.))
+                    .when(index == 0, |d| d.pt(px(6.)))
+                    .when(index + 1 == live.blocks.len(), |d| d.pb(px(6.)))
+                    .whitespace_normal()
+                    .text_size(px(14.))
+                    .line_height(px(22.))
+                    .child(
+                        col()
+                            .id(key)
+                            .debug_selector(move || format!("message-{i}"))
+                            .w_full()
+                            .max_w(px(reading::WIDTH))
+                            .child(body),
+                    )
+                    .into_any_element();
             };
             let msg = &turn.message;
             let key = SharedString::from(format!("reply-{id}-{}", msg.offset));
@@ -49,7 +73,7 @@ impl Ide {
                         .py(px(6.))
                 })
                 .child(body.w_auto().flex_auto())
-                .when(saved.is_some(), |d| d.child(copy));
+                .child(copy);
             row()
                 .w_full()
                 .justify_center()

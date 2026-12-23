@@ -3,6 +3,8 @@ use gpui_component::text::{TextView, TextViewStyle};
 use selection::Preview;
 
 mod code;
+mod prepared;
+pub(in crate::app) use prepared::Prepared;
 mod discussion;
 pub(in crate::app::ui) use discussion::Discussion;
 mod inline;
@@ -165,28 +167,34 @@ pub(in crate::app::ui) fn message(blocks: &[Block], w: &mut Window, cx: &mut App
 fn read_only(blocks: &[Block], compact: bool, w: &mut Window, cx: &mut App) -> Div {
     let mut view = col().w_full().whitespace_normal();
     for (i, block) in blocks.iter().enumerate() {
-        let (font, height) = match block.kind {
-            Kind::Heading(1 | 2) if compact => (15., 21.),
-            Kind::Heading(_) if compact => (14., 20.),
-            _ if compact => (13., 19.),
-            _ => type_size(block.kind, false, false),
-        };
         let text = w.with_id(i, |w| body(block, None, w, cx));
-        let content = line(block, font, height)
-            .flex_none()
-            .w_full()
-            .when_some(
-                if let Kind::Task(done) = block.kind {
-                    Some(done)
-                } else {
-                    None
-                },
-                |d, done| d.child(row().h(px(height)).pr(px(10.)).child(check(done))),
-            )
-            .child(div().flex_1().min_w_0().child(text));
-        let gap = gap(blocks, i);
-        let spacing = if compact { gap.min(9.) } else { gap };
-        view = view.child(div().id(i).pt(px(spacing)).child(content));
+        view = view.child(reading_row(blocks, i, compact, text));
     }
     view
+}
+
+fn reading_row(blocks: &[Block], i: usize, compact: bool, text: Div) -> Stateful<Div> {
+    let block = &blocks[i];
+    let (font, height) = match block.kind {
+        Kind::Heading(1 | 2) if compact => (15., 21.),
+        Kind::Heading(_) if compact => (14., 20.),
+        _ if compact => (13., 19.),
+        _ => type_size(block.kind, false, false),
+    };
+
+    let content = line(block, font, height)
+        .flex_none()
+        .w_full()
+        .when_some(
+            if let Kind::Task(done) = block.kind {
+                Some(done)
+            } else {
+                None
+            },
+            |d, done| d.child(row().h(px(height)).pr(px(10.)).child(check(done))),
+        )
+        .child(div().flex_1().min_w_0().child(text));
+    let gap = gap(blocks, i);
+    let spacing = if compact { gap.min(9.) } else { gap };
+    div().id(i).pt(px(spacing)).child(content)
 }

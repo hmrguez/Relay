@@ -59,16 +59,16 @@ impl Prose {
 }
 
 struct State {
-    prose: Rc<Prose>,
+    prose: Arc<Prose>,
     focus: FocusHandle,
     anchor: usize,
     end: usize,
 }
 
-pub(super) type Content = Result<Rc<Prose>, SharedString>;
+pub(super) type Content = Result<Arc<Prose>, SharedString>;
 
 pub(super) fn content(prose: Option<Prose>, source: &str, origin: Origin) -> Content {
-    prose.map(Rc::new).ok_or_else(|| {
+    prose.map(Arc::new).ok_or_else(|| {
         if origin == Origin::Chat {
             project::Message::display_fragment(source).into()
         } else {
@@ -108,7 +108,7 @@ pub(super) fn render_content(
                 end: 0,
             };
             let state = w.use_keyed_state("selection", cx, |_, cx| init(cx));
-            if !Rc::ptr_eq(&state.read(cx).prose, &prose) {
+            if !Arc::ptr_eq(&state.read(cx).prose, &prose) {
                 state.update(cx, |v, cx| *v = init(cx));
             }
             div().w_full().child(Paragraph {
@@ -146,7 +146,7 @@ pub(super) fn render_content(
 
 #[derive(IntoElement)]
 struct Paragraph {
-    prose: Rc<Prose>,
+    prose: Arc<Prose>,
     state: Entity<State>,
     preview: Option<Preview>,
 }
