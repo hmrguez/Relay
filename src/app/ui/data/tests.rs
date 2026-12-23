@@ -88,6 +88,10 @@ fn table_and_query_console_are_independent(cx: &mut TestAppContext) {
     let pos = cx.debug_bounds("table-0").unwrap().center();
     cx.simulate_click(pos, Modifiers::default());
     cx.run_until_parked();
+    assert_eq!(
+        cx.debug_bounds("column-0").unwrap().left(),
+        cx.debug_bounds("result-0").unwrap().left()
+    );
     let before = cx.update(|_, cx| ide.read(cx).console.query_id);
     cx.simulate_keystrokes("cmd-enter");
     cx.run_until_parked();

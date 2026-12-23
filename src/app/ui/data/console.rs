@@ -124,24 +124,8 @@ impl Ide {
                 (content + 28.).clamp(54., 320.)
             })
             .collect();
-        let offset = self.row_offset(cx);
-        let gutter = offset.map_or(0., |start| {
-            ((start + grid.rows.len()).to_string().len() as f32 * 8. + 20.).max(42.)
-        });
-        let width = widths.iter().sum::<f32>() + gutter;
+        let width = widths.iter().sum::<f32>();
         let count = grid.columns.len();
-        let number = move |label: String| {
-            div()
-                .w(px(gutter))
-                .flex_none()
-                .text_right()
-                .pr(px(10.))
-                .text_size(px(11.))
-                .text_color(tone(MUTED))
-                .border_r_1()
-                .border_color(tone(LINE))
-                .child(label)
-        };
         let mut table = col()
             .id(("results", self.console.table_id as usize))
             .flex_1()
@@ -155,7 +139,6 @@ impl Ide {
                     .bg(tone(RAISED))
                     .flex_none()
                     .font_weight(FontWeight::MEDIUM)
-                    .when(offset.is_some(), |d| d.child(number("#".into())))
                     .children((0..count).map(|i| cells::Header {
                         index: i,
                         column: grid.columns[i].clone(),
@@ -218,9 +201,6 @@ impl Ide {
                                 .border_b_1()
                                 .border_color(tone(LINE))
                                 .hover(|d| d.bg(tone(HOVER)))
-                                .when_some(offset, |d, start| {
-                                    d.child(number((start + i + 1).to_string()))
-                                })
                                 .children((0..count).map(|j| {
                                     let value = values.get(j).cloned().unwrap_or_default();
                                     cells::result_cell(widths[j], (i, j), value, &hover, w, cx)

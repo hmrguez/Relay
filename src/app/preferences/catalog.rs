@@ -241,7 +241,6 @@ catalog! {
     Data "Table browser" {
         page_size: u16 = 100, "" [25, 50, 100, 200] => "Rows per page", "Default page size when opening a database table.";
         filter_ms: u16 = 240, " ms" [100, 150, 240, 350, 500, 750, 1000] => "Filter delay", "Wait after typing before updating table results.";
-        row_numbers: bool = true => "Row numbers", "Show the row position alongside table data.";
     }
     Data "Results" {
         result_height: u16 = 29, " pt" [22, 24, 26, 29, 32, 36, 40] => "Result row height", "Spacing for table rows and SQL query results.";
