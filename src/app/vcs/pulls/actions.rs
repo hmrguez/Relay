@@ -25,10 +25,9 @@ impl IdeAction for Action {
             Self::Decide(decision) => {
                 if let Some(r) = &p.review
                     && let Some(draft) = p.drafts.get_mut(&r.pull.url)
+                    && draft.matches(r)
                 {
-                    if draft.matches(r) {
-                        draft.decision = decision;
-                    }
+                    draft.decision = decision;
                 }
             }
             Self::Done => {
