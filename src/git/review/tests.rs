@@ -64,3 +64,67 @@ fn disk_capture_handles_staging_deletion_untracked_and_limits() -> Result<()> {
     assert!(limited.outline.files[1..].iter().all(|f| f.source.is_err()));
     Ok(())
 }
+
+#[test]
+fn commit_groups_use_first_parent_and_working_groups_pin_the_branch() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    git(root, &["init"])?;
+    let commit = || -> Result<()> {
+        git(root, &["add", "."])?;
+        git(
+            root,
+            &[
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "commit",
+                "-m",
+                "test",
+                "--no-gpg-sign",
+            ],
+        )?;
+        Ok(())
+    };
+    fs::write(root.join("file.ts"), "const a=1;")?;
+    fs::write(root.join("gone"), "deleted")?;
+    commit()?;
+    git(root, &["branch", "base"])?;
+    fs::remove_file(root.join("gone"))?;
+    fs::write(root.join("file.ts"), "const a=2;")?;
+    commit()?;
+    fs::write(root.join("file.ts"), "const a=3;")?;
+    let read = |range| {
+        Job::default().range(
+            root,
+            &range,
+            Rules::default(),
+            Budget {
+                files: 10,
+                bytes: 1024,
+            },
+        )
+    };
+    let (first, _) = read(Range::Commit("base".into()))?;
+    assert_eq!(first.outline.files.len(), 2);
+    assert!(first.outline.files.iter().all(|f| f.status == "A"));
+    let (commit, _) = read(Range::Commit("HEAD".into()))?;
+    let (work, pinned) = read(Range::Working("base".into()))?;
+    for (snapshot, expected) in [(&commit, "const a=2;"), (&work, "const a=3;")] {
+        let f = &snapshot.outline.files;
+        assert_eq!(
+            f[0].source.as_ref().unwrap().text,
+            [Arc::from("const a=1;"), Arc::from(expected)]
+        );
+        assert_eq!(f[1].status, "D");
+    }
+    assert!(
+        matches!(pinned,super::super::Revision::Against(h) if h==git(root,&["rev-parse","base"])?.trim())
+    );
+    fs::write(root.join("file.ts"), "another edit")?;
+    assert!(work.local.unwrap() != Range::Working("base".into()).stamp(root)?);
+    Ok(())
+}

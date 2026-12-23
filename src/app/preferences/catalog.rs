@@ -174,9 +174,11 @@ catalog! {
         log_date: bool = true => "Date column", "Show commit dates when the panel has room.";
     }
     Groups "Availability" {
-        review_groups: bool = true => "Enable review groups", "Turn off to hide Groups and stop all group analysis for local changes and pull requests.";
+        review_groups: bool = true => "Enable review groups", "Turn off to hide Groups and stop all group analysis across every review.";
         group_local: bool = true => "Local changes", "Show Groups in the Commit panel. Analyze saved files, including untracked files.";
         group_pulls: bool = true => "Pull requests", "Show Groups in PR reviews. Missing revision contents may be fetched from GitHub.";
+        group_history: bool = true => "Commit history", "Review a commit against its first parent from the Git log.";
+        group_branches: bool = true => "Branch comparisons", "Review the tracked working tree against a selected branch.";
         group_remember: bool = true => "Remember review view", "Reopen Files or Groups per project, separately for Commit and pull requests.";
     }
     Groups "Static rules" {

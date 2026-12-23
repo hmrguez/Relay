@@ -173,3 +173,5 @@ mod pull;
 #[cfg(test)]
 mod tests;
 pub use pull::Entry;
+mod range;
+pub use range::Range;

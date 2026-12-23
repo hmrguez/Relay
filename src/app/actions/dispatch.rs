@@ -21,6 +21,7 @@ impl IdeCommand {
             | Git(
                 GitAction::Toggle
                 | GitAction::Filter(_)
+                | GitAction::ReviewRange(_)
                 | GitAction::CommitFile
                 | GitAction::History(_),
             ) => true,

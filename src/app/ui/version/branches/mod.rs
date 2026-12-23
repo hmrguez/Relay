@@ -179,20 +179,37 @@ impl Ide {
                 .into_iter()
                 .filter(|e| utils::fuzzy(&e.label, &q).is_some())
                 .collect(),
-            Some(Picker::WorkingFiles(b)) => self
-                .picker
-                .branches
-                .files
-                .iter()
-                .filter(|f| utils::fuzzy(f, &q).is_some())
-                .map(|f| {
+            Some(Picker::WorkingFiles(b)) => {
+                let range = git::review::Range::Working(b.clone());
+                let label = "Review comparison in Groups";
+                let groups = (cx.global::<Preferences>().behavior.range_enabled(&range)
+                    && !self.picker.branches.files.is_empty()
+                    && utils::fuzzy(label, &q).is_some())
+                .then(|| {
                     Entry::action(
-                        f.clone(),
+                        label.to_string(),
                         "review",
-                        A::Git(GitAction::CompareFile(f.clone(), b.clone())),
+                        A::Git(GitAction::ReviewRange(range)),
                     )
-                })
-                .collect(),
+                });
+                groups
+                    .into_iter()
+                    .chain(
+                        self.picker
+                            .branches
+                            .files
+                            .iter()
+                            .filter(|f| utils::fuzzy(f, &q).is_some())
+                            .map(|f| {
+                                Entry::action(
+                                    f.clone(),
+                                    "review",
+                                    A::Git(GitAction::CompareFile(f.clone(), b.clone())),
+                                )
+                            }),
+                    )
+                    .collect()
+            }
             _ => entries(&self.vcs.repo, &self.picker.branches.folded, &q),
         }
     }

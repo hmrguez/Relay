@@ -203,3 +203,4 @@ fn saving_settings_disables_a_remembered_review_and_drops_snapshot(cx: &mut Test
         assert!(!g.diff.rows.is_empty());
     });
 }
+mod range;

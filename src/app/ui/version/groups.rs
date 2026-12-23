@@ -42,6 +42,11 @@ impl Ide {
             .px(px(7.))
             .text_size(px(12.));
         if q.job.is_some() {
+            if i == 2 {
+                return view.child(
+                    dim(format!("Analyzing comparison · {} files", q.progress())).p(px(8.)),
+                );
+            }
             let count = if i == 0 {
                 self.vcs.repo.changes.len()
             } else {
@@ -69,7 +74,7 @@ impl Ide {
                     }),
             );
         }
-        if i == 0 && self.editor.buffers.values().any(|b| b.dirty()) {
+        if (i == 0 || q.local.is_some()) && self.editor.buffers.values().any(|b| b.dirty()) {
             view = view.child(dim("Unsaved edits excluded").text_color(tone(WARNING)));
         }
         if out.edits.is_empty() {

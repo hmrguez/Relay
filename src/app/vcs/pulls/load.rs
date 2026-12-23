@@ -33,6 +33,7 @@ impl Ide {
         }
         if !keep_position {
             self.vcs.diff_id += 1;
+            self.vcs.queues[2] = Default::default();
             self.vcs.revision = None;
             self.vcs.diff = Arc::new(Diff {
                 loading: true,

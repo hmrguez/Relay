@@ -27,7 +27,7 @@ impl Ide {
             }
             return true;
         }
-        if !prefs.groups(i == 1)
+        if !prefs.available(i, q)
             || !prefs.group_keys
             || key.modifiers.modified()
             || self.page != Page::Review

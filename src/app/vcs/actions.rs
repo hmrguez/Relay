@@ -23,6 +23,7 @@ impl IdeAction for GitAction {
         use GitAction::*;
         let g = &mut ide.vcs;
         match self {
+            ReviewRange(range) => ide.review_range(range, w, cx),
             Guided(action) => ide.group_action(action, w, cx),
             Pull(action) => action.perform(ide, w, cx),
             Toggle => {
@@ -36,7 +37,7 @@ impl IdeAction for GitAction {
                     ide.focus_page(w, cx)
                 }
             }
-            Refresh if ide.panel == Panel::Commit && g.queues[0].active => {
+            Refresh if ide.panel == Panel::Commit && (g.queues[0].active || g.queues[2].active) => {
                 ide.group_action(groups::Action::Refresh, w, cx)
             }
             Refresh => ide.git_refresh(false, cx),
@@ -67,6 +68,7 @@ impl IdeAction for GitAction {
                 ide.select_commit(i, cx)
             }
             CompareFile(path, base) => {
+                g.queues[0].active = false;
                 ide.visit(Page::Review, cx);
                 ide.load_diff(path, Some(git::Revision::Against(base)), false, cx);
                 ide.focus_page(w, cx)

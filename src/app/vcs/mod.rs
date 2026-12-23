@@ -8,6 +8,7 @@ pub use log::{BranchRow, GraphRow, RefGroup};
 #[derive(Clone, PartialEq)]
 pub enum GitAction {
     Guided(groups::Action),
+    ReviewRange(git::review::Range),
     Pull(pulls::Action),
     Toggle,
     Refresh,
@@ -38,7 +39,7 @@ pub enum GitAction {
     CloseMenu,
 }
 pub struct Vcs {
-    pub queues: [groups::Queue; 2],
+    pub queues: [groups::Queue; 3],
     pub pulls: pulls::Pulls,
     pub repo: Repo,
     branch_rows: OnceCell<Vec<BranchRow>>,

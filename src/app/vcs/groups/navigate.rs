@@ -8,8 +8,8 @@ impl Ide {
     ) {
         let prefs = cx.global::<Preferences>().behavior;
         let pull = self.panel == Panel::Pulls;
-        let i = usize::from(pull);
-        if !prefs.groups(pull)
+        let i = self.group_mode().unwrap_or(usize::from(pull));
+        if !prefs.available(i, &self.vcs.queues[i])
             || (!pull && self.panel != Panel::Commit)
             || (pull
                 && (self.vcs.pulls.browsing
@@ -36,6 +36,13 @@ impl Ide {
             return self.group_action(Action::Show(true), w, cx);
         }
         if let Action::Show(on) = action {
+            if i == 2 {
+                if !on {
+                    self.vcs.queues[i] = Queue::default();
+                }
+                self.focus_page(w, cx);
+                return;
+            }
             if pull {
                 self.vcs.pulls.tab = if on {
                     pulls::Tab::Groups
@@ -71,7 +78,9 @@ impl Ide {
                 pulls::Action::Refresh.perform(self, w, cx)
             } else {
                 self.index_groups(i, cx);
-                self.git_refresh(false, cx);
+                if i == 0 {
+                    self.git_refresh(false, cx);
+                }
             }
             return;
         }

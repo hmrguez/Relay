@@ -1,8 +1,35 @@
 use super::*;
 impl Ide {
+    pub(in crate::app::vcs) fn review_range(
+        &mut self,
+        range: git::review::Range,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) {
+        if !cx.global::<Preferences>().behavior.range_enabled(&range)
+            || self.vcs.pulls.editor.is_some()
+        {
+            return;
+        }
+        self.vcs.queues[0].active = false;
+        self.vcs.queues[2] = Queue::default();
+        self.vcs.queues[2].range = Some(range);
+        self.vcs.queues[2].active = true;
+        self.panel = Panel::Commit;
+        self.visit(Page::Review, cx);
+        self.vcs.diff_id += 1;
+        self.vcs.diff = Arc::new(Diff {
+            message: "Select a change to review".into(),
+            ..Default::default()
+        });
+        self.vcs.revision = None;
+        self.index_groups(2, cx);
+        self.focus_page(w, cx);
+    }
+
     pub(in crate::app) fn index_groups(&mut self, i: usize, cx: &mut Cx) {
         let prefs = cx.global::<Preferences>().behavior;
-        if !prefs.groups(i == 1) || self.vcs.queues[i].job.is_some() {
+        if !prefs.available(i, &self.vcs.queues[i]) || self.vcs.queues[i].job.is_some() {
             return;
         }
         let entries = if i == 1 {
@@ -35,12 +62,19 @@ impl Ide {
         let q = &mut self.vcs.queues[i];
         q.message.clear();
         q.job = Some(job.clone());
+        let range = q.range.clone();
         let worker = job.clone();
         let task = cx.background_executor().spawn(async move {
+            if let Some(range) = range {
+                return worker
+                    .range(&root, &range, prefs.rules(), prefs.budget())
+                    .map(|(snap, pin)| (snap, Some(pin)));
+            }
             match entries {
                 Some(entries) => worker.pull(&root, entries, prefs.rules(), prefs.budget()),
                 None => worker.local(&root, prefs.rules(), prefs.budget()),
             }
+            .map(|snap| (snap, None))
         });
         cx.spawn(async move |weak, cx| {
             let result = task.await;
@@ -48,7 +82,7 @@ impl Ide {
                 let prefs = cx.global::<Preferences>().behavior;
                 let q = &mut v.vcs.queues[i];
                 if load != v.load_id
-                    || !prefs.groups(i == 1)
+                    || !prefs.available(i, q)
                     || !q.job.as_ref().is_some_and(|j| Arc::ptr_eq(j, &job))
                 {
                     return;
@@ -57,19 +91,26 @@ impl Ide {
                 match result {
                     Err(e) => {
                         q.message = e.to_string();
+                        if i == 2 && !q.ready && diff_id == v.vcs.diff_id {
+                            v.vcs.diff = Arc::new(Diff {
+                                message: e.to_string(),
+                                ..Default::default()
+                            });
+                        }
                         q.stale = true
                     }
-                    Ok(snapshot) => {
+                    Ok((snapshot, pin)) => {
+                        q.pinned = pin;
                         q.publish(snapshot, prefs.group_resume);
                         q.configure_folds(prefs);
                         if diff_id == v.vcs.diff_id
                             && v.group_mode() == Some(i)
                             && v.page == Page::Review
-                            && (i == 0 || !v.vcs.pulls.busy)
+                            && (i != 1 || !v.vcs.pulls.busy)
                         {
                             if v.vcs.queues[i].current.is_some() {
                                 v.jump_group(i, false, cx)
-                            } else if i == 0 {
+                            } else if i != 1 {
                                 v.vcs.diff_id += 1;
                                 v.vcs.diff = Arc::new(Diff {
                                     message: "No changes".into(),
@@ -102,7 +143,7 @@ impl Ide {
                 .scroll_to_item(edit.file, ScrollStrategy::Center);
             g.pulls.source(edit.file).map(git::Revision::Pull)
         } else {
-            None
+            q.pinned.clone()
         };
         self.visit(Page::Review, cx);
         if let Ok(source) = source {

@@ -122,7 +122,7 @@ fn git_action(action: &GitAction) -> &'static str {
         Commit(false) | CommitFile | Amend | Select(_) => "commit",
         Check(_) | Group(_) => "check",
         Fold(_) => "collapse-all",
-        Diff(..) | CompareFile(..) | FileDiff => "review",
+        ReviewRange(_) | Diff(..) | CompareFile(..) | FileDiff => "review",
         Next(true) => "arrow-down",
         Next(false) => "arrow-up",
         ToggleDiff(false) => "split",

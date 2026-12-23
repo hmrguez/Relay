@@ -15,6 +15,14 @@ impl Ide {
         let f = self.vcs.filter.clone();
         let load = self.vcs.visible || self.picker.mode == Some(Picker::Messages);
         let prefs = cx.global::<Preferences>().behavior;
+        if review && self.panel == Panel::Commit {
+            self.vcs.queues[2] = Default::default();
+        }
+        let range = self.vcs.queues[2].range.clone().filter(|r| {
+            matches!(r, git::review::Range::Working(_))
+                && prefs.range_enabled(r)
+                && self.vcs.queues[2].ready
+        });
         let watch = prefs.groups(false) && self.vcs.queues[0].ready;
         let task = cx.background_executor().spawn(async move {
             let repo = git::status(&root);
@@ -24,10 +32,11 @@ impl Ide {
                 .filter(|_| watch)
                 .map(|r| git::review::Stamp::read(&root, &r.changes));
             let log = (load && repo.is_ok()).then(|| git::log(&root, &f));
-            (repo, log, stamp)
+            let other = range.as_ref().map(|r| r.stamp(&root).ok());
+            (repo, log, stamp, range, other)
         });
         cx.spawn(async move |weak, cx| {
-            let (repo, log, stamp) = task.await;
+            let (repo, log, stamp, range, other) = task.await;
             let _ = weak.update(cx, |v, cx| {
                 if v.load_id != id || v.vcs.version != version {
                     return;
@@ -58,6 +67,13 @@ impl Ide {
                     }
                 }
                 let prefs = cx.global::<Preferences>().behavior;
+                if let Some(other) = other
+                    && g.queues[2].range == range
+                    && g.queues[2].local != other
+                {
+                    g.queues[2].stale = true;
+                }
+                let history = g.queues[2].active;
                 let q = &mut g.queues[0];
                 if review && !prefs.group_remember {
                     q.active = false
@@ -66,6 +82,7 @@ impl Ide {
                     q.stale = true
                 }
                 if v.panel == Panel::Commit
+                    && !history
                     && prefs.groups(false)
                     && (q.active
                         || (prefs.group_remember
@@ -145,6 +162,14 @@ impl Ide {
         cx: &mut Cx,
     ) {
         if !preserve {
+            if source.is_none()
+                || !matches!(
+                    hash,
+                    Some(git::Revision::Against(_) | git::Revision::Commit(_))
+                )
+            {
+                self.vcs.queues[2] = Default::default();
+            }
             self.vcs.line_target = None;
         }
         self.vcs.revision = hash.clone();

@@ -11,6 +11,40 @@ impl Ide {
             top - 155.,
         );
         let g = &self.vcs;
+        if let Some(range) = &g.queues[2].range
+            && cx.global::<Preferences>().behavior.range_enabled(range)
+        {
+            let name = match range {
+                git::review::Range::Commit(hash) => {
+                    format!("Commit {}", hash.chars().take(8).collect::<String>())
+                }
+                git::review::Range::Working(branch) => format!("{branch} → Local"),
+            };
+            return panel()
+                .child(
+                    strip()
+                        .px(px(7.))
+                        .gap(px(4.))
+                        .child(fitted(name, false).font_weight(FontWeight::SEMIBOLD))
+                        .child(tool(
+                            "refresh",
+                            "Refresh Groups",
+                            groups::guided(vcs::groups::Action::Refresh),
+                            cx,
+                        ))
+                        .child(
+                            click(
+                                "leave-range",
+                                groups::guided(vcs::groups::Action::Show(false)),
+                                cx,
+                            )
+                            .debug_selector(|| "leave-range".into())
+                            .text_color(tone(LINK))
+                            .child("Done"),
+                        ),
+                )
+                .child(self.groups_list(2, cx));
+        }
         let groups = cx.global::<Preferences>().behavior.groups(false);
         let active = groups && g.queues[0].active;
         let mut tools = strip()

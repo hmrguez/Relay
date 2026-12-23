@@ -57,6 +57,26 @@ impl Ide {
                                 cx,
                             ))
                         })
+                        .when(
+                            cx.global::<Preferences>()
+                                .behavior
+                                .range_enabled(&git::review::Range::Commit(r.hash.clone())),
+                            |d| {
+                                d.child(
+                                    click(
+                                        "commit-groups",
+                                        A::Git(GitAction::ReviewRange(git::review::Range::Commit(
+                                            r.hash.clone(),
+                                        ))),
+                                        cx,
+                                    )
+                                    .debug_selector(|| "commit-groups".into())
+                                    .px(px(6.))
+                                    .text_color(tone(LINK))
+                                    .child("Groups"),
+                                )
+                            },
+                        )
                         .child(tool(
                             "copy",
                             "Copy Revision Number",

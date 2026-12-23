@@ -77,6 +77,8 @@ pub enum Level {
 }
 #[derive(Default)]
 pub struct Queue {
+    pub range: Option<git::review::Range>,
+    pub pinned: Option<git::Revision>,
     pub folds: folds::Folds,
     pub comparing: bool,
     pub active: bool,
@@ -189,6 +191,9 @@ impl Queue {
 
 impl Ide {
     pub(in crate::app) fn group_mode(&self) -> Option<usize> {
+        if self.panel == Panel::Commit && self.vcs.queues[2].active {
+            return Some(2);
+        }
         let i = usize::from(self.panel == Panel::Pulls);
         (self.panel == Panel::Commit || (i == 1 && !self.vcs.pulls.browsing))
             .then_some(i)

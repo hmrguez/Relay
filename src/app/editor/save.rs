@@ -86,6 +86,9 @@ impl Ide {
                 cx.notify();
                 return false;
             }
+            if self.vcs.queues[2].local.is_some() {
+                self.vcs.queues[2].stale = true;
+            }
             if self.vcs.queues[0].ready {
                 self.vcs.queues[0].stale = true
             }

@@ -27,7 +27,7 @@ impl Diff {
         let (left, right) = match revision {
             Some(Revision::Pull(source)) => (short(&source.base), short(&source.head)),
             Some(Revision::Against(base)) => (base.clone(), "Local".into()),
-            Some(Revision::Commit(h)) => (String::new(), short(h)),
+            Some(Revision::Commit(h)) => ("Before".into(), short(h)),
             None => ("HEAD".into(), "Local".into()),
         };
         Self {
