@@ -1,7 +1,9 @@
+mod outbox;
 use super::{registry::ServerConfig, uri};
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, anyhow, bail, ensure};
 use futures::channel::oneshot;
 use lsp_types::PublishDiagnosticsParams;
+use outbox::Outbox;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -55,18 +57,44 @@ pub enum Event {
 type Reply = oneshot::Sender<Result<Value>>;
 type Pending = Arc<Mutex<HashMap<u64, Reply>>>;
 pub struct Server {
-    child: Child,
-    tx: mpsc::Sender<Value>,
+    child: Mutex<Option<Child>>,
+    tx: Arc<Outbox>,
+    events: mpsc::Sender<Event>,
     pending: Pending,
     id: AtomicU64,
 }
 impl Drop for Server {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        self.tx.close();
+        if let Some(mut child) = self.child.get_mut().unwrap().take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+struct RequestGuard {
+    pending: Pending,
+    outbox: Arc<Outbox>,
+    id: u64,
+}
+impl Drop for RequestGuard {
+    fn drop(&mut self) {
+        if self.pending.lock().unwrap().remove(&self.id).is_some() {
+            self.outbox.cancel(self.id);
+        }
     }
 }
 impl Server {
+    fn fail(&self, message: String) {
+        if self.tx.close() {
+            self.pending.lock().unwrap().clear();
+            if let Some(mut child) = self.child.lock().unwrap().take() {
+                let _ = child.kill();
+                thread::spawn(move || child.wait());
+            }
+            let _ = self.events.send(Event::Error(message));
+        }
+    }
     pub(super) fn spawn(
         root: &Path,
         events: mpsc::Sender<Event>,
@@ -81,10 +109,11 @@ impl Server {
             .spawn()?;
         let mut output = child.stdin.take().unwrap();
         let mut input = BufReader::new(child.stdout.take().unwrap());
-        let (tx, rx) = mpsc::channel::<Value>();
+        let tx = Arc::new(Outbox::default());
         let pending: Pending = Default::default();
         let server = Arc::new(Self {
-            child,
+            child: Mutex::new(Some(child)),
+            events: events.clone(),
             tx: tx.clone(),
             pending: pending.clone(),
             id: AtomicU64::new(1),
@@ -95,25 +124,16 @@ impl Server {
             "capabilities":{"textDocument":{"hover":{"contentFormat":["markdown","plaintext"]},
             "completion":{"completionItem":{"snippetSupport":false}},"publishDiagnostics":{"versionSupport":true}}}
         }});
-        let (ready, wait) = mpsc::channel();
+        let owner = Arc::downgrade(&server);
+        let writer = tx.clone();
         thread::spawn(move || {
-            if write_message(&mut output, &init).is_err() || wait.recv().is_err() {
-                return;
-            }
-            if write_message(
-                &mut output,
-                &json!({"jsonrpc":"2.0","method":"initialized","params":{}}),
-            )
-            .is_err()
+            if let Err(e) = writer.write(&mut output, init)
+                && let Some(server) = owner.upgrade()
             {
-                return;
-            }
-            for msg in rx {
-                if write_message(&mut output, &msg).is_err() {
-                    break;
-                }
+                server.fail(format!("{name}: {e}"));
             }
         });
+        let owner = Arc::downgrade(&server);
         thread::spawn(move || {
             while let Ok(msg) = read_message(&mut input) {
                 if let Some(method) = msg["method"].as_str() {
@@ -127,16 +147,24 @@ impl Server {
                         } else {
                             Value::Null
                         };
-                        let _ = tx.send(json!({"jsonrpc":"2.0","id":msg["id"],"result":result}));
+                        if tx
+                            .send(json!({"jsonrpc":"2.0","id":msg["id"],"result":result}))
+                            .is_err()
+                        {
+                            break;
+                        }
                     }
                 } else if let Some(id) = msg["id"].as_u64() {
                     if id == 0 {
                         if msg.get("error").is_some() {
                             break;
                         }
-                        let _ = ready.send(());
+                        tx.ready();
                         let _ = events.send(Event::Ready);
-                    } else if let Some(reply) = pending.lock().unwrap().remove(&id) {
+                    } else {
+                        let Some(reply) = pending.lock().unwrap().remove(&id) else {
+                            continue;
+                        };
                         let _ = reply.send(if let Some(e) = msg.get("error") {
                             Err(anyhow!("{}", e["message"]))
                         } else {
@@ -145,31 +173,54 @@ impl Server {
                     }
                 }
             }
-            pending.lock().unwrap().clear();
-            let _ = events.send(Event::Error(format!("{name} server stopped")));
+            if let Some(server) = owner.upgrade() {
+                server.fail(format!("{name} server stopped"));
+            }
         });
         Ok(server)
     }
     pub fn notify(&self, method: &str, params: Value) {
-        let _ = self
-            .tx
-            .send(json!({"jsonrpc":"2.0","method":method,"params":params}));
+        let mut msg = json!({"jsonrpc":"2.0","method":method});
+        msg["params"] = params;
+        if let Err(e) = self.tx.send(msg) {
+            // Losing document sync would invalidate all subsequent responses.
+            self.fail(e.to_string());
+        }
     }
     pub(super) fn request(
         &self,
         method: &str,
         params: Value,
     ) -> impl Future<Output = Result<Value>> + Send + use<> {
+        use futures::future::{Either, select};
         let id = self.id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
-        self.pending.lock().unwrap().insert(id, tx);
-        if self
-            .tx
-            .send(json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}))
-            .is_err()
-        {
-            self.pending.lock().unwrap().remove(&id);
+        let guard = RequestGuard {
+            pending: self.pending.clone(),
+            outbox: self.tx.clone(),
+            id,
+        };
+        let mut pending = self.pending.lock().unwrap();
+        if pending.len() >= 256 {
+            let _ = tx.send(Err(anyhow!("Too many pending language server requests")));
+        } else {
+            pending.insert(id, tx);
+            drop(pending);
+            let mut msg = json!({"jsonrpc":"2.0","id":id,"method":method});
+            msg["params"] = params;
+            if let Err(e) = self.tx.send(msg)
+                && let Some(reply) = self.pending.lock().unwrap().remove(&id)
+            {
+                let _ = reply.send(Err(e));
+            }
         }
-        async move { rx.await? }
+        let timeout = gpui::Timer::after(std::time::Duration::from_secs(30));
+        async move {
+            let _guard = guard;
+            match select(rx, Box::pin(timeout)).await {
+                Either::Left((reply, _)) => reply?,
+                Either::Right(_) => Err(anyhow!("Language server request timed out")),
+            }
+        }
     }
 }
