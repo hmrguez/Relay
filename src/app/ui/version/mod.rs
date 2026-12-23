@@ -3,6 +3,7 @@ use git::Operation as Op;
 pub(in crate::app) mod branches;
 mod commit;
 mod diff;
+mod groups;
 mod log;
 mod pulls;
 fn text_field(f: &Field) -> Div {

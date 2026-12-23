@@ -115,7 +115,7 @@ impl ShortcutContext {
             A::Git(GitAction::Commit(false)) => self.committing,
             A::Sql(DatabaseAction::Query) => !self.committing && self.query,
             A::Pick(Picker::Sources) => self.database,
-            A::Git(GitAction::Expand | GitAction::Next(_)) => self.review,
+            A::Git(GitAction::Guided(_) | GitAction::Expand | GitAction::Next(_)) => self.review,
             _ => true,
         }
     }

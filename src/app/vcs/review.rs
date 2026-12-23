@@ -140,6 +140,9 @@ impl Vcs {
 
 impl Ide {
     pub(super) fn next_difference(&mut self, next: bool, w: &mut Window, cx: &mut Cx) {
+        if let Some(i) = self.group_mode() {
+            return self.step_group(i, next, cx);
+        }
         let g = &mut self.vcs;
         let n = g.diff.hunks.len();
         if g.pull_source().is_some() && (n == 0 || if next { g.hunk + 1 >= n } else { g.hunk == 0 })

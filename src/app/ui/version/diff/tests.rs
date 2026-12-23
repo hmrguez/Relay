@@ -189,3 +189,4 @@ fn diff_thumb_tracks_visible_lines_and_available_width(cx: &mut TestAppContext) 
     cx.run_until_parked();
     assert!(overflow(cx));
 }
+mod groups;

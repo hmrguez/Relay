@@ -14,13 +14,20 @@ impl Ide {
         let version = self.vcs.version;
         let f = self.vcs.filter.clone();
         let load = self.vcs.visible || self.picker.mode == Some(Picker::Messages);
+        let prefs = cx.global::<Preferences>().behavior;
+        let watch = prefs.groups(false) && self.vcs.queues[0].ready;
         let task = cx.background_executor().spawn(async move {
             let repo = git::status(&root);
+            let stamp = repo
+                .as_ref()
+                .ok()
+                .filter(|_| watch)
+                .map(|r| git::review::Stamp::read(&root, &r.changes));
             let log = (load && repo.is_ok()).then(|| git::log(&root, &f));
-            (repo, log)
+            (repo, log, stamp)
         });
         cx.spawn(async move |weak, cx| {
-            let (repo, log) = task.await;
+            let (repo, log, stamp) = task.await;
             let _ = weak.update(cx, |v, cx| {
                 if v.load_id != id || v.vcs.version != version {
                     return;
@@ -49,6 +56,26 @@ impl Ide {
                         g.files.clear();
                         g.details += 1;
                     }
+                }
+                let prefs = cx.global::<Preferences>().behavior;
+                let q = &mut g.queues[0];
+                if watch && q.ready && q.local != stamp {
+                    q.stale = true
+                }
+                if v.panel == Panel::Commit
+                    && prefs.groups(false)
+                    && (q.active
+                        || (prefs.group_remember
+                            && v.settings.review_groups[0]
+                            && !q.ready
+                            && q.message.is_empty()))
+                {
+                    q.active = true;
+                    if review || (!q.ready && q.message.is_empty()) {
+                        v.index_groups(0, cx)
+                    }
+                    cx.notify();
+                    return;
                 }
                 if review && v.panel == Panel::Commit {
                     g.revision = None;
@@ -92,7 +119,21 @@ impl Ide {
         preserve: bool,
         cx: &mut Cx,
     ) {
-        self.vcs.line_target = None;
+        let source = preserve.then(|| self.vcs.diff.comparison.clone()).flatten();
+        self.request_diff(path, hash, preserve, source, None, cx)
+    }
+    pub(super) fn request_diff(
+        &mut self,
+        path: String,
+        hash: Option<git::Revision>,
+        preserve: bool,
+        source: Option<Arc<crate::review::Comparison>>,
+        target: Option<pulls::Target>,
+        cx: &mut Cx,
+    ) {
+        if !preserve {
+            self.vcs.line_target = None;
+        }
         self.vcs.revision = hash.clone();
         self.vcs.diff_id += 1;
         let id = (self.load_id, self.vcs.diff_id);
@@ -105,9 +146,13 @@ impl Ide {
             });
         }
         let theme = Theme::global(cx).highlight_theme.clone();
-        let task = cx
-            .background_executor()
-            .spawn(async move { git::diff(&root, &path, hash.as_ref(), &theme) });
+        let task = cx.background_executor().spawn(async move {
+            if let Some(source) = source {
+                git::render(Diff::for_path(&path, hash.as_ref()), source, &theme)
+            } else {
+                git::diff(&root, &path, hash.as_ref(), &theme)
+            }
+        });
         cx.spawn(async move |weak, cx| {
             let result = task.await;
             let _ = weak.update(cx, |v, cx| {
@@ -126,7 +171,7 @@ impl Ide {
                 }
                 v.vcs.diff = Arc::new(d);
                 if !preserve {
-                    v.vcs.finish_pull_jump();
+                    v.vcs.finish_jump(target);
                     v.vcs.scroll_hunk();
                 } else {
                     v.vcs.hunk = v.vcs.hunk.min(v.vcs.diff.hunks.len().saturating_sub(1))

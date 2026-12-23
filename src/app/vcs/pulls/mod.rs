@@ -57,7 +57,6 @@ pub struct Pulls {
     loaded: bool,
     generation: u64,
     sources: VecDeque<(usize, Source)>,
-    pub(super) target: Option<Target>,
 }
 pub(super) enum Target {
     Last,
@@ -99,7 +98,6 @@ impl Pulls {
             loaded: false,
             generation: 0,
             sources: Default::default(),
-            target: None,
         }
     }
 

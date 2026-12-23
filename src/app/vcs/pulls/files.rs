@@ -21,11 +21,8 @@ impl Vcs {
             .position(|f| f.filename == self.diff.path)
     }
 
-    pub(in crate::app::vcs) fn finish_pull_jump(&mut self) {
-        if self.pull_source().is_none() {
-            return;
-        }
-        match self.pulls.target.take() {
+    pub(in crate::app::vcs) fn finish_jump(&mut self, target: Option<Target>) {
+        match target {
             Some(Target::Last) => self.hunk = self.diff.hunks.len().saturating_sub(1),
             Some(Target::Line(left, line)) => {
                 if let Some(row) = self.diff.rows.iter().position(|r| {
@@ -71,9 +68,16 @@ impl Ide {
         };
         let path = p.review.as_ref().unwrap().files[index].filename.clone();
         p.file_scroll.scroll_to_item(index, ScrollStrategy::Center);
-        p.target = target;
+
         let prefetch = p.source(index + 1);
-        self.load_diff(path, Some(git::Revision::Pull(source)), false, cx);
+        self.request_diff(
+            path,
+            Some(git::Revision::Pull(source)),
+            false,
+            None,
+            target,
+            cx,
+        );
         if let Some(source) = prefetch {
             let root = self.root.clone();
             cx.background_executor()

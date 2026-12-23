@@ -15,6 +15,11 @@ impl Ide {
         let pull = g.pull_source().is_some();
         let gutter_width = g.gutter_width();
         let show_tooltips = !self.overlay_active();
+        let ranges = self
+            .active_groups()
+            .filter(|_| cx.global::<Preferences>().behavior.group_gutter)
+            .map(|q| q.outline.edits[q.current.unwrap()].spans.clone());
+        let guided = self.active_groups().is_some();
         let active = g.diff.hunks.get(g.hunk).copied();
         let mut threads = HashMap::new();
         if pull && let Some(review) = &g.pulls.review {
@@ -116,12 +121,12 @@ impl Ide {
                         .h(px(22.))
                         .flex_none()
                         .text_right()
-                        .when(pull, |d| {
-                            d.border_l_2().border_color(tone(if active == Some(i) {
-                                LINK
-                            } else {
-                                bg
-                            }))
+                        .when(pull || ranges.is_some(), |d| {
+                            let selected = ranges.as_ref().map_or(pull && active == Some(i), |s| {
+                                s[usize::from(!left)].lines.contains(&number)
+                            });
+                            d.border_l_2()
+                                .border_color(tone(if selected { LINK } else { bg }))
                         })
                         .map(|d| {
                             if pull && (l.changed || thread.is_some()) {
@@ -138,6 +143,13 @@ impl Ide {
                             }
                         });
                     line = line
+                        .when(guided && l.changed, |d| {
+                            let weak = weak.clone();
+                            d.on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                let _ =
+                                    weak.update(cx, |v, cx| v.select_review_line(left, number, cx));
+                            })
+                        })
                         .child(gutter)
                         .when(unified, |d| {
                             d.child(div().w(MARKER).flex_none().child(if !l.changed {

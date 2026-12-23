@@ -1,6 +1,6 @@
 use super::*;
 mod changes;
-use changes::check;
+pub(super) use changes::check;
 impl Ide {
     pub(in crate::app::ui) fn commit_panel(&self, top: f32, cx: &Cx) -> Div {
         // Keep the group heading and multiple changes above the editor.
@@ -11,6 +11,8 @@ impl Ide {
             top - 155.,
         );
         let g = &self.vcs;
+        let groups = cx.global::<Preferences>().behavior.groups(false);
+        let active = groups && g.queues[0].active;
         let mut tools = strip()
             .when(top < 400., |d| d.h(px(32.)))
             .px(px(8.))
@@ -60,38 +62,47 @@ impl Ide {
                         cx,
                     )),
             )
-            .child(
-                tools
-                    .child(tool("review", "Show Diff", A::Review, cx))
-                    .child(tool(
-                        "branch",
-                        "Git Branches",
-                        A::Pick(Picker::Branches),
-                        cx,
-                    ))
-                    .child(tool(
-                        "git-log",
-                        "Open Git Log",
-                        A::Git(GitAction::Filter(Default::default())),
-                        cx,
-                    ))
-                    .child(tool(
-                        "target",
-                        "Select Opened File",
-                        A::Explorer(ExplorerAction::Reveal),
-                        cx,
-                    ))
-                    .child(tool(
-                        "collapse-all",
-                        "Collapse Changes",
-                        A::Git(GitAction::Fold(false)),
-                        cx,
-                    )),
-            )
+            .when(!active, |d| {
+                d.child(
+                    tools
+                        .child(tool("review", "Show Diff", A::Review, cx))
+                        .child(tool(
+                            "branch",
+                            "Git Branches",
+                            A::Pick(Picker::Branches),
+                            cx,
+                        ))
+                        .child(tool(
+                            "git-log",
+                            "Open Git Log",
+                            A::Git(GitAction::Filter(Default::default())),
+                            cx,
+                        ))
+                        .child(tool(
+                            "target",
+                            "Select Opened File",
+                            A::Explorer(ExplorerAction::Reveal),
+                            cx,
+                        ))
+                        .child(tool(
+                            "collapse-all",
+                            "Collapse Changes",
+                            A::Git(GitAction::Fold(false)),
+                            cx,
+                        )),
+                )
+            })
+            .when(groups, |d| d.child(self.group_tabs(cx)))
             .when(!g.error.is_empty(), |d| {
                 d.child(dim(g.error.clone()).px(px(10.)))
             })
-            .child(self.commit_changes(top - h < 254., cx))
+            .map(|d| {
+                if active {
+                    d.child(self.groups_list(0, cx))
+                } else {
+                    d.child(self.commit_changes(top - h < 286., cx))
+                }
+            })
             .child(divider(Pane::Commit, h, cx))
             .child(
                 col()

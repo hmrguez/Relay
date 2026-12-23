@@ -118,6 +118,7 @@ impl Ide {
         if old.page_size != new.page_size {
             self.console.page_size = new.page_size.into();
         }
+        self.apply_groups(old, cx);
         self.vcs.apply_defaults(old, new);
         cx.set_global(new.terminal_style());
         cx.refresh_windows();

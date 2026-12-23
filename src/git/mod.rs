@@ -2,11 +2,12 @@ mod diff;
 mod history;
 mod operation;
 pub mod pulls;
+pub mod review;
 mod status;
 #[cfg(test)]
 mod tests;
 
-pub use diff::{Diff, Revision, diff};
+pub use diff::{Diff, Revision, diff, render};
 pub use history::{Commit, Filter, blame, files, log, working_files};
 pub use operation::{Operation, run};
 pub use status::{Change, Repo, current_branch, status};

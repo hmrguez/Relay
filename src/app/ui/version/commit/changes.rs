@@ -1,5 +1,5 @@
 use super::*;
-pub(super) fn check(on: bool) -> Div {
+pub(in crate::app::ui::version) fn check(on: bool) -> Div {
     row()
         .justify_center()
         .size(px(15.))

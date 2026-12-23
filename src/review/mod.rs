@@ -10,18 +10,7 @@ pub struct Comparison {
 
 impl Comparison {
     pub fn new(old: Arc<str>, new: Arc<str>) -> Result<Self> {
-        ensure!(
-            !old.contains('\0') && !new.contains('\0'),
-            "Binary files differ"
-        );
-        // Use the renderer's LF boundaries even for a literal CR in a line.
-        let a = old.split_inclusive('\n').collect::<Vec<_>>();
-        let b = new.split_inclusive('\n').collect::<Vec<_>>();
-        let ops = TextDiff::configure()
-            .timeout(Duration::from_millis(300))
-            .diff_slices(&a, &b)
-            .ops()
-            .to_vec();
+        let ops = line_ops(&old, &new)?;
         Ok(Self {
             text: [old, new],
             ops,
@@ -158,4 +147,20 @@ impl Default for Rules {
             prioritize: true,
         }
     }
+}
+
+pub fn line_ops(old: &str, new: &str) -> Result<Vec<DiffOp>> {
+    ensure!(
+        !old.contains('\0') && !new.contains('\0'),
+        "Binary files differ"
+    );
+    // Use the renderer's LF boundaries even for a literal CR in a line.
+    let a = old.split_inclusive('\n').collect::<Vec<_>>();
+    let b = new.split_inclusive('\n').collect::<Vec<_>>();
+    let ops = TextDiff::configure()
+        .timeout(Duration::from_millis(300))
+        .diff_slices(&a, &b)
+        .ops()
+        .to_vec();
+    Ok(ops)
 }

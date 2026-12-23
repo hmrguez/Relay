@@ -1,0 +1,96 @@
+use super::*;
+use crate::app::vcs::groups::{Action as G, Level};
+use std::process::Command;
+
+fn click(cx: &mut VisualTestContext, id: &'static str) {
+    let p = cx
+        .debug_bounds(id)
+        .unwrap_or_else(|| panic!("missing {id}"))
+        .center();
+    cx.simulate_click(p, Modifiers::default());
+    cx.run_until_parked();
+}
+#[gpui::test]
+fn local_groups_are_explicit_and_never_stage_or_check_on_visit(cx: &mut TestAppContext) {
+    let (dir, ide, cx) = review(cx, "unrelated");
+    let root = dir.path();
+    assert!(
+        Command::new("git")
+            .current_dir(root)
+            .arg("init")
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    fs::write(root.join("flow.ts"),"export function save() {\n db.create();\n return 1;\n}\nexport function read() { return 1 }").unwrap();
+    cx.update(|_, cx| {
+        ide.update(cx, |v, cx| {
+            v.panel = Panel::Commit;
+            v.vcs.checked.insert("flow.ts".into());
+            v.git_refresh(true, cx);
+        })
+    });
+    cx.run_until_parked();
+    cx.update(|_, cx| assert!(ide.read(cx).vcs.queues[0].job.is_none()));
+    click(cx, "review-Groups");
+    cx.update(|_, cx| {
+        let v = ide.read(cx);
+        let q = &v.vcs.queues[0];
+        assert!(q.ready, "{}", q.message);
+        assert!(q.checked.is_empty());
+        assert_eq!(q.current, Some(1));
+        assert_eq!(v.vcs.diff.path, "flow.ts");
+    });
+    cx.simulate_keystrokes("k enter");
+    cx.run_until_parked();
+    click(cx, "check-edit-1");
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let q = &ide.read(cx).vcs.queues[0];
+        assert!(q.level == Level::Group(0));
+        assert_ne!(q.current, Some(1));
+        assert!(q.checked.contains(&1));
+    });
+    click(cx, "review-Files");
+    click(cx, "review-Groups");
+    fs::write(root.join("test.txt"), "updated on disk").unwrap();
+    cx.update(|_, cx| ide.update(cx, |v, cx| v.git_refresh(false, cx)));
+    cx.run_until_parked();
+    click(cx, "groups-stale");
+    cx.update(|_, cx| {
+        let g = &ide.read(cx).vcs;
+        assert!(g.queues[0].checked.contains(&1));
+        assert_eq!(g.checked.len(), 1);
+        assert!(g.checked.contains("flow.ts"));
+    });
+    cx.simulate_keystrokes("escape escape");
+    cx.run_until_parked();
+    cx.update(|_, cx| assert!(!ide.read(cx).vcs.queues[0].active));
+}
+#[gpui::test]
+fn master_switch_cancels_pending_and_skips_new_reviews(cx: &mut TestAppContext) {
+    let (_dir, ide, cx) = review(cx, "hello");
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            v.panel = Panel::Commit;
+            v.act(A::Git(GitAction::Guided(G::Show(true))), w, cx);
+            let job = v.vcs.queues[0].job.clone().unwrap();
+            let mut prefs = cx.global::<Preferences>().clone();
+            let old = prefs.behavior;
+            prefs.behavior.review_groups = false;
+            cx.set_global(prefs);
+            v.apply_groups(old, cx);
+            assert!(job.cancelled.load(std::sync::atomic::Ordering::Relaxed));
+            v.act(A::Review, w, cx);
+            v.act(A::Git(GitAction::Guided(G::Show(true))), w, cx);
+        })
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("review-Groups").is_none());
+    cx.update(|_, cx| {
+        let q = &ide.read(cx).vcs.queues[0];
+        assert!(!q.ready && !q.active && q.job.is_none() && q.outline.files.is_empty());
+    });
+}

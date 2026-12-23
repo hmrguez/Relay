@@ -23,6 +23,7 @@ impl IdeAction for GitAction {
         use GitAction::*;
         let g = &mut ide.vcs;
         match self {
+            Guided(action) => ide.group_action(action, w, cx),
             Pull(action) => action.perform(ide, w, cx),
             Toggle => {
                 g.visible = !g.visible;
@@ -34,6 +35,9 @@ impl IdeAction for GitAction {
                 } else {
                     ide.focus_page(w, cx)
                 }
+            }
+            Refresh if ide.panel == Panel::Commit && g.queues[0].active => {
+                ide.group_action(groups::Action::Refresh, w, cx)
             }
             Refresh => ide.git_refresh(false, cx),
             Console(on) => {

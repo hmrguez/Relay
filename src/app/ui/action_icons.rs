@@ -110,6 +110,7 @@ pub(super) fn picker(mode: &Picker) -> &'static str {
 fn git_action(action: &GitAction) -> &'static str {
     use GitAction::*;
     match action {
+        Guided(_) => "review",
         Pull(_) => "pull-request",
         Toggle | Filter(_) | More => "git-log",
         History(_) => "file-history",

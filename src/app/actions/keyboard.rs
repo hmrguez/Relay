@@ -67,7 +67,9 @@ impl Ide {
             && let Some(a) = self.shortcut(key, w, cx)
         {
             self.act(a, w, cx)
-        } else if self.picker.mode.is_none() && self.pull_key(key, w, cx) {
+        } else if self.picker.mode.is_none()
+            && (self.group_key(key, w, cx) || self.pull_key(key, w, cx))
+        {
             cx.notify()
         } else if k == "tab"
             && self.picker.mode.is_none()

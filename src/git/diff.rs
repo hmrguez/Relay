@@ -106,7 +106,7 @@ pub fn diff(
     let mut d = Diff::for_path(path, revision);
     if let Some(Revision::Pull(source)) = revision {
         let (before, after) = source.read(root)?;
-        return render(d, Arc::new(Comparison::new(before, after)?), theme);
+        return compare(d, &before, &after, theme);
     }
     let (a, b) = if let Some(Revision::Against(base)) = revision {
         (base.clone(), String::new())
@@ -148,35 +148,38 @@ pub fn diff(
     } else {
         blob(&b)?
     };
-    render(
-        d,
-        Arc::new(Comparison::new(before.into(), after.into())?),
-        theme,
-    )
+    compare(d, &before, &after, theme)
 }
-#[cfg(test)]
 fn compare(
     d: Diff,
     before: &str,
     after: &str,
     theme: &gpui_component::highlighter::HighlightTheme,
 ) -> Result<Diff> {
-    render(
-        d,
-        Arc::new(Comparison::new(before.into(), after.into())?),
-        theme,
-    )
+    let ops = crate::review::line_ops(before, after)?;
+    Ok(rows(d, before, after, &ops, theme))
 }
 pub fn render(
-    mut d: Diff,
+    d: Diff,
     comparison: Arc<Comparison>,
     theme: &gpui_component::highlighter::HighlightTheme,
 ) -> Result<Diff> {
-    let path = &d.path;
     let [before, after] = &comparison.text;
+    let mut d = rows(d, before, after, &comparison.ops, theme);
+    d.comparison = Some(comparison);
+    Ok(d)
+}
+fn rows(
+    mut d: Diff,
+    before: &str,
+    after: &str,
+    ops: &[similar::DiffOp],
+    theme: &gpui_component::highlighter::HighlightTheme,
+) -> Diff {
+    let path = &d.path;
     let mut old = highlighted(before, path, theme);
     let mut new = highlighted(after, path, theme);
-    for op in &comparison.ops {
+    for op in ops {
         let left = op.old_range();
         let right = op.new_range();
         let changed = op.tag() != similar::DiffTag::Equal;
@@ -204,14 +207,14 @@ pub fn render(
             });
         }
     }
-    d.comparison = Some(comparison);
+
     words::highlight(&mut d.rows);
     d.compact = compact_rows(d.rows.iter().map(|l| l.changed));
     d.compact_unified = compact_rows(d.unified.iter().map(|(i, _)| d.rows[*i].changed));
     if d.hunks.is_empty() {
         d.message = "No text differences".into()
     }
-    Ok(d)
+    d
 }
 #[cfg(test)]
 mod syntax_tests;
