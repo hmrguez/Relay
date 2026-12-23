@@ -74,6 +74,7 @@ impl Ide {
                 .when(!msg.user, |d| d.w_full())
                 .when(msg.user, |d| {
                     d.max_w(relative(0.9))
+                        .my(px(6.))
                         .bg(tone(RAISED))
                         .rounded(px(11.))
                         .pl(px(12.))
