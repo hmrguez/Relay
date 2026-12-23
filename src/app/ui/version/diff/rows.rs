@@ -35,7 +35,7 @@ impl Ide {
         let pending = g
             .pulls
             .draft()
-            .filter(|d| g.pull_source().is_some_and(|s| s.head == d.head))
+            .filter(|d| pull && g.pulls.review.as_ref().is_some_and(|r| d.matches(r)))
             .map(|d| {
                 d.notes(cx)
                     .into_iter()

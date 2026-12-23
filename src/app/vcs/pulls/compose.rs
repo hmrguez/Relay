@@ -12,10 +12,31 @@ pub enum Editor {
 pub struct Draft {
     pub decision: Decision,
     pub fields: HashMap<Editor, Field>,
-    pub head: String,
+    head: String,
+    base: String,
+    base_name: String,
+    merge_base: String,
 }
 
 impl Draft {
+    pub fn matches(&self, r: &Review) -> bool {
+        self.head == r.pull.head_ref_oid
+            && self.base == r.pull.base_ref_oid
+            && self.base_name == r.pull.base_ref_name
+            && self.merge_base == r.base
+    }
+    pub(super) fn reconcile(&mut self, r: &Review, cx: &App) {
+        if !self.matches(r) {
+            self.decision = Decision::Comment;
+            // Keep old notes attached to their original comparison until removed.
+            if self.notes(cx).is_empty() {
+                self.head.clone_from(&r.pull.head_ref_oid);
+                self.base.clone_from(&r.pull.base_ref_oid);
+                self.base_name.clone_from(&r.pull.base_ref_name);
+                self.merge_base.clone_from(&r.base);
+            }
+        }
+    }
     pub fn notes(&self, cx: &App) -> Vec<(Anchor, String)> {
         let mut notes = self
             .fields
@@ -47,7 +68,7 @@ impl Pulls {
             Editor::Reply(_) => !empty,
             Editor::Summary => {
                 let notes = !draft.notes(cx).is_empty();
-                if (notes && draft.head != r.pull.head_ref_oid)
+                if !draft.matches(r)
                     || (r.discussion.viewer_did_author && draft.decision != Decision::Comment)
                 {
                     return false;
@@ -64,9 +85,8 @@ impl Pulls {
     fn edit(&mut self, mut editor: Editor, w: &mut Window, cx: &mut Cx) {
         let Some(r) = &self.review else { return };
         let draft = self.drafts.entry(r.pull.url.clone()).or_default();
-        if draft.notes(cx).is_empty() {
-            draft.head.clone_from(&r.pull.head_ref_oid)
-        } else if draft.head != r.pull.head_ref_oid && matches!(editor, Editor::Line(_)) {
+        draft.reconcile(r, cx);
+        if !draft.matches(r) && matches!(editor, Editor::Line(_)) {
             // Surface stale notes in the popup even with the sidebar hidden.
             editor = Editor::Summary;
         }

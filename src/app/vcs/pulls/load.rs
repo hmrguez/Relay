@@ -63,6 +63,7 @@ impl Ide {
                         let unchanged = p.review.as_ref().is_some_and(|r| {
                             r.pull.head_ref_oid == review.pull.head_ref_oid
                                 && r.base == review.base
+                                && r.pull.base_ref_name == review.pull.base_ref_name
                                 && r.pull.base_ref_oid == review.pull.base_ref_oid
                                 && r.files
                                     .iter()
@@ -80,10 +81,8 @@ impl Ide {
                             .position(|f| Some(&f.filename) == path.as_ref())
                             .unwrap_or_default();
                         let empty = review.files.is_empty();
-                        if let Some(draft) = p.drafts.get_mut(&review.pull.url)
-                            && draft.head != review.pull.head_ref_oid
-                        {
-                            draft.decision = api::Decision::Comment;
+                        if let Some(draft) = p.drafts.get_mut(&review.pull.url) {
+                            draft.reconcile(&review, cx);
                         }
                         if let Some(rows) = rows {
                             p.rows = rows;

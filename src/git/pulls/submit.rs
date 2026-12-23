@@ -81,7 +81,8 @@ impl Submission {
         ensure!(current["state"] == "open", "This pull request is closed");
         ensure!(
             current["head"]["sha"] == pull.head_ref_oid
-                && current["base"]["sha"] == pull.base_ref_oid,
+                && current["base"]["sha"] == pull.base_ref_oid
+                && current["base"]["ref"] == pull.base_ref_name,
             "The pull request changed. Refresh and check the new diff before submitting."
         );
         gh(

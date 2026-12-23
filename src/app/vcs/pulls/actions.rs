@@ -15,6 +15,7 @@ impl IdeAction for Action {
                     && let Some(draft) = p.drafts.get_mut(&r.pull.url)
                 {
                     draft.fields.remove(&key);
+                    draft.reconcile(r, cx);
                     if p.editor.as_ref() == Some(&key) {
                         p.editor = None;
                         ide.focus_page(w, cx)
@@ -25,7 +26,9 @@ impl IdeAction for Action {
                 if let Some(r) = &p.review
                     && let Some(draft) = p.drafts.get_mut(&r.pull.url)
                 {
-                    draft.decision = decision;
+                    if draft.matches(r) {
+                        draft.decision = decision;
+                    }
                 }
             }
             Self::Done => {

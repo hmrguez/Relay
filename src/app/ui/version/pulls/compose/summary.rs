@@ -41,7 +41,7 @@ pub(super) fn pending(r: &Review, draft: &Draft, cx: &Cx) -> Option<Div> {
         .flex_none()
         .gap(px(5.))
         .child(heading("Pending comments"));
-    if draft.head != r.pull.head_ref_oid {
+    if !draft.matches(r) {
         let warning = "The pull request changed. Remove older comments and review the new diff.";
         list = list.child(prose(warning).text_color(tone(WARNING)));
     }
