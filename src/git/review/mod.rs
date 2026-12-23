@@ -23,10 +23,11 @@ pub struct Snapshot {
     pub outline: Outline,
     pub local: Option<Stamp>,
 }
+type FileStamp = (String, String, Option<(SystemTime, u64, bool)>);
 #[derive(PartialEq, Eq)]
 pub struct Stamp {
     base: Option<String>,
-    files: Vec<(String, String, Option<(SystemTime, u64, bool)>)>,
+    files: Vec<FileStamp>,
 }
 fn configs(changes: &[Change]) -> BTreeSet<String> {
     changes
@@ -157,7 +158,7 @@ impl Job {
             }
         }
         ensure!(!self.cancelled.load(Relaxed), "Cancelled");
-        let outline = Outline::build(files, cfg, rules);
+        let outline = Outline::build(files, cfg, rules, &self.cancelled)?;
         ensure!(
             Stamp::read(root, &super::status(root)?.changes) == stamp,
             "Changes during analysis · refresh to retry"

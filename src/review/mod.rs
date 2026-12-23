@@ -120,6 +120,7 @@ mod tests {
         assert!(Comparison::new("".into(), "\0".into()).is_err());
     }
 }
+mod next;
 mod outline;
 mod rules;
 mod syntax;

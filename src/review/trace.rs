@@ -92,6 +92,9 @@ impl Graph<'_> {
                 }
             }
             let mut found = s.scopes.iter().enumerate().filter(|(_, scope)| {
+                if !scope.module_binding {
+                    return false;
+                }
                 if depth == 0 || edge.is_some() {
                     scope.name == name
                 } else {
@@ -114,7 +117,8 @@ pub fn connect(
     configs: &Configs,
     seeds: &mut [usize],
     next: bool,
-) {
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> anyhow::Result<()> {
     let mut targets = BTreeMap::<usize, BTreeSet<usize>>::new();
     let mut callers = BTreeMap::<usize, BTreeSet<usize>>::new();
     for side in 0..2 {
@@ -131,6 +135,10 @@ pub fn connect(
             configs,
         };
         for id in 0..out.edits.len() {
+            anyhow::ensure!(
+                !cancelled.load(std::sync::atomic::Ordering::Relaxed),
+                "Cancelled"
+            );
             let file = out.edits[id].file;
             let lines = out.edits[id].spans[side].lines.clone();
             let s = &trees[file][side];
@@ -164,7 +172,7 @@ pub fn connect(
                     out.edits[id].reason.push_str(" · check runtime boundary");
                     continue;
                 }
-                if *verb == "uses type" || *verb == "passes" {
+                if verb == "uses type" || verb == "passes" {
                     continue;
                 }
                 targets.entry(a).or_default().insert(b);
@@ -172,6 +180,13 @@ pub fn connect(
             }
         }
     }
+    let effects = out
+        .edits
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.reason.starts_with("Destructive") || e.reason.starts_with("Write,"))
+        .map(|(i, _)| seeds[i])
+        .collect::<BTreeSet<_>>();
     let initial = seeds.to_vec();
     for seed in seeds.iter_mut() {
         let mut current = *seed;
@@ -182,6 +197,9 @@ pub fn connect(
             };
             let next = *dest.first().unwrap();
             let test = rules::test(&out.files[out.edits[current].file].path);
+            if !test && effects.contains(&current) && effects.contains(&next) {
+                break;
+            }
             if !test
                 && callers[&next]
                     .iter()
@@ -199,4 +217,5 @@ pub fn connect(
         }
         *seed = current;
     }
+    Ok(())
 }

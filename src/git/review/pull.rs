@@ -78,7 +78,7 @@ impl Job {
         }
         ensure!(!self.cancelled.load(Relaxed), "Cancelled");
         Ok(Snapshot {
-            outline: Outline::build(files, cfg, rules),
+            outline: Outline::build(files, cfg, rules, &self.cancelled)?,
             local: None,
         })
     }

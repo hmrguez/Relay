@@ -84,9 +84,23 @@ pub fn classify(
         (SUPPORT, "Test evidence")
     } else if has(&a, &guards) && !has(&b, &guards) {
         (HIGH, "Removed guard or failure path")
+    } else if problem.is_none()
+        && [old, new].iter().all(|s| {
+            s.lines()
+                .all(|l| l.trim().is_empty() || l.trim_start().starts_with("//"))
+        })
+    {
+        (NORMAL, "Comments or spacing")
+    } else if problem.is_none()
+        && [old, new]
+            .iter()
+            .all(|s| s.is_empty() || s.trim_start().starts_with("import "))
+    {
+        (NORMAL, "Module dependency")
     } else if has(&a, &auth)
         || has(&b, &auth)
-        || has(&path.to_lowercase(), &["middleware.", "proxy.", "/auth/"])
+        || path.contains("/auth/")
+        || (rules.next && has(path, &["middleware.", "proxy."]))
     {
         (HIGH, "Access or runtime boundary")
     } else if rules.next
@@ -172,4 +186,20 @@ pub fn classify(
         (NORMAL, "Changed behavior")
     };
     (result.0, result.1.into())
+}
+
+// Differentiate destructive edits and removed guards from broader keyword hints.
+pub fn priority(reason: &str) -> u8 {
+    if reason.starts_with("Removed guard")
+        || reason.starts_with("Destructive")
+        || reason.starts_with("Route moved")
+    {
+        0
+    } else if reason.starts_with("Write,") || reason.starts_with("Next.js") {
+        1
+    } else if reason.starts_with("Removed or changed") {
+        3
+    } else {
+        2
+    }
 }

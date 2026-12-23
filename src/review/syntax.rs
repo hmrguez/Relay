@@ -9,6 +9,7 @@ pub struct Scope {
     pub name: String,
     pub lines: Range<usize>,
     pub exported: Option<String>,
+    pub module_binding: bool,
 }
 
 #[derive(Default)]
@@ -17,7 +18,8 @@ pub struct Syntax {
     pub scopes: Vec<Scope>,
     pub imports: BTreeMap<String, (String, String)>,
     pub exports: BTreeMap<String, (String, String)>,
-    pub uses: Vec<(usize, String, &'static str)>,
+    pub uses: Vec<(usize, String, String)>,
+    pub cache: Vec<(usize, String)>,
     pub shadowed: BTreeSet<String>,
     pub problem: Option<&'static str>,
     pub boundary: Option<&'static str>,
@@ -78,7 +80,7 @@ impl Syntax {
         let line = n.start_position().row;
         let kind = n.kind();
         let top = parent.kind() == "program";
-        if (top
+        let boundary = (top
             && (!matches!(kind, "import_statement" | "comment")
                 || n.prev_named_sibling().is_none_or(|p| p.kind() != kind)))
             || kind == "method_definition"
@@ -94,13 +96,12 @@ impl Syntax {
                         | "expression_statement"
                         | "lexical_declaration"
                 ))
-            || matches!(kind, "catch_clause" | "else_clause" | "finally_clause")
-        {
-            if n.prev_named_sibling()
+            || matches!(kind, "catch_clause" | "else_clause" | "finally_clause");
+        if boundary
+            && n.prev_named_sibling()
                 .is_none_or(|p| p.end_position().row < line)
-            {
-                self.cuts.push(line);
-            }
+        {
+            self.cuts.push(line);
         }
         if top && kind == "expression_statement" {
             match raw(n).trim_end_matches(';').trim_matches(['\'', '"']) {
@@ -140,51 +141,7 @@ impl Syntax {
                 );
             }
         }
-        let call = match kind {
-            "call_expression" => n.child_by_field_name("function").map(|v| (v, "calls")),
-            "jsx_opening_element" | "jsx_self_closing_element" => {
-                n.child_by_field_name("name").map(|v| (v, "renders"))
-            }
-            "type_identifier" if parent.kind() == "type_annotation" => Some((n, "uses type")),
-            "identifier"
-                if matches!(
-                    parent.kind(),
-                    "arguments" | "jsx_expression" | "return_statement"
-                ) =>
-            {
-                Some((n, "passes"))
-            }
-            _ => None,
-        };
-        if let Some((target, verb)) = call
-            && matches!(target.kind(), "identifier" | "type_identifier")
-        {
-            let name = raw(target);
-            self.uses.push((line + 1, name.into(), verb));
-            if matches!(name, "it" | "test" | "describe")
-                && let Some(title) = n
-                    .child_by_field_name("arguments")
-                    .and_then(|a| a.named_child(0))
-                    .filter(|n| n.kind() == "string")
-            {
-                self.scopes.push(Scope {
-                    name: raw(title)
-                        .trim_matches(['\'', '"'])
-                        .chars()
-                        .take(90)
-                        .collect(),
-                    lines: line + 1..n.end_position().row + 2,
-                    exported: None,
-                });
-            }
-            if name.starts_with("use") && name.chars().nth(3).is_some_and(char::is_uppercase) {
-                self.scopes.push(Scope {
-                    name: name.into(),
-                    lines: line + 1..n.end_position().row + 2,
-                    exported: None,
-                });
-            }
-        }
+        self.reference(n, parent, text);
         let wrapper = if kind == "variable_declarator" {
             parent
         } else {
@@ -215,6 +172,7 @@ impl Syntax {
             self.scopes.push(Scope {
                 name: name.chars().take(80).collect(),
                 lines: wrapper.start_position().row + 1..wrapper.end_position().row + 2,
+                module_binding: matches!(owner.kind(), "program" | "export_statement"),
                 exported: (owner.kind() == "export_statement").then(|| {
                     if default {
                         "default".into()

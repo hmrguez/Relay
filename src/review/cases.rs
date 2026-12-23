@@ -11,7 +11,13 @@ fn file(path: &str, old: &str, new: &str) -> File {
 }
 fn build(files: Vec<File>) -> Outline {
     crate::language::register_syntax();
-    let out = Outline::build(files, Configs::default(), Rules::default());
+    let out = Outline::build(
+        files,
+        Configs::default(),
+        Rules::default(),
+        &Default::default(),
+    )
+    .unwrap();
     let mut ids = out
         .groups
         .iter()
@@ -132,67 +138,75 @@ fn hook_identity_uncertain_syntax_and_client_edges_stay_expanded() {
     assert!(out.edits.last().unwrap().reason.contains("incomplete"));
 }
 
+mod replay;
 #[test]
-#[ignore = "Set RELAY_REPLAY to a before tree with the corresponding after/ tree"]
-fn replay() {
-    use std::{collections::BTreeSet, fs, path::Path, time::Instant};
-    fn paths(root: &Path, dir: &Path, set: &mut BTreeSet<String>) {
-        for entry in fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
-            if path == root.join("after") {
-                continue;
-            }
-            if path.is_dir() {
-                paths(root, &path, set)
-            } else {
-                set.insert(path.strip_prefix(root).unwrap().to_str().unwrap().into());
-            }
-        }
+fn next_links_are_context_and_multiline_props_keep_their_source() {
+    let out = build(vec![
+        file(
+            "app/layout.tsx",
+            "",
+            "export default function Layout(){return null}",
+        ),
+        file(
+            "app/(shop)/page.tsx",
+            "",
+            "import {Footer} from '../../footer';\nexport default function Page(){\n cacheTag('items');\n return <Footer\n  canRefund={true} />;\n}",
+        ),
+        file(
+            "footer.tsx",
+            "",
+            "'use client';\nexport function Footer(){return null}",
+        ),
+        file(
+            "actions.ts",
+            "",
+            "export function update(){revalidateTag('items')}",
+        ),
+        file("package.json", "", r#"{"dependencies":{"next":"^15"}}"#),
+    ]);
+    let links = out
+        .edits
+        .iter()
+        .flat_map(|e| &e.links)
+        .map(|(_, why)| why.as_str())
+        .collect::<Vec<_>>();
+    for text in [
+        "Same tag items",
+        "Layout for page /",
+        "passes canRefund to Footer · new L5",
+    ] {
+        assert!(links.iter().any(|why| why.contains(text)), "{links:?}");
     }
-    let root = std::env::var("RELAY_REPLAY").unwrap();
-    let root = Path::new(&root);
-    let new = root.join("after");
-    let mut set = BTreeSet::new();
-    paths(root, root, &mut set);
-    paths(&new, &new, &mut set);
-    let start = Instant::now();
-    let read = |path: std::path::PathBuf| {
-        if path.exists() {
-            fs::read_to_string(path).unwrap()
-        } else {
-            String::new()
-        }
+    assert!(out.edits.iter().any(|e| e.reason.contains("Next.js ^15")));
+    let owners = out
+        .edits
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| matches!(e.symbol.as_str(), "Footer" | "Layout" | "Page" | "update"))
+        .map(|(i, _)| out.owners[i])
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(owners.len(), 4);
+}
+#[test]
+fn disabling_rules_still_accounts_for_every_operation_and_stops_pending_analysis() {
+    let files = || {
+        vec![file(
+            "app/new/route.ts",
+            "",
+            "export function POST(){\n db.create();\n return 1;\n}",
+        )]
     };
-    let out = build(
-        set.iter()
-            .map(|p| file(p, &read(root.join(p)), &read(new.join(p))))
-            .collect(),
-    );
-    let totals = [0, 1].map(|i| {
-        out.edits
-            .iter()
-            .map(|e| e.spans[i].lines.len())
-            .sum::<usize>()
-    });
-    println!(
-        "{} files, {:?} lines, {} groups, {} edits in {:?}",
-        set.len(),
-        totals,
-        out.groups.len(),
-        out.edits.len(),
-        start.elapsed()
-    );
-    for g in &out.groups {
-        for &id in &g.members {
-            let e = &out.edits[id];
-            println!(
-                "{} | {} {:?} {} {:?}",
-                g.title,
-                out.files[e.file].path,
-                e.spans.each_ref().map(|s| &s.lines),
-                e.reason,
-                e.links
-            );
-        }
-    }
+    let rules = Rules {
+        syntax: false,
+        react: false,
+        links: false,
+        next: false,
+        prioritize: false,
+    };
+    let out = Outline::build(files(), Configs::default(), rules, &Default::default()).unwrap();
+    assert_eq!(out.edits.len(), 1);
+    assert_eq!(out.edits[0].spans[1].lines, 1..5);
+    assert!(out.edits[0].symbol.is_empty());
+    assert_eq!(out.groups[0].title, "route.ts");
+    assert!(Outline::build(files(), Configs::default(), rules, &true.into()).is_err());
 }

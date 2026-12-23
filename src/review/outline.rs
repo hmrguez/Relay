@@ -23,6 +23,7 @@ pub struct Outline {
     pub edits: Vec<Edit>,
     pub groups: Vec<Group>,
     pub owners: Vec<usize>,
+    pub config_id: u64,
 }
 pub struct Edit {
     pub file: usize,
@@ -47,7 +48,12 @@ pub struct Group {
 
 pub type Configs = [BTreeMap<String, Arc<str>>; 2];
 impl Outline {
-    pub fn build(files: Vec<File>, mut configs: Configs, rules: super::Rules) -> Self {
+    pub fn build(
+        files: Vec<File>,
+        mut configs: Configs,
+        rules: super::Rules,
+        cancelled: &std::sync::atomic::AtomicBool,
+    ) -> anyhow::Result<Self> {
         let mut out = Self {
             files,
             ..Default::default()
@@ -56,6 +62,10 @@ impl Outline {
         let mut scopes = BTreeMap::new();
         let mut seeds = Vec::new();
         for (index, f) in out.files.iter().enumerate() {
+            anyhow::ensure!(
+                !cancelled.load(std::sync::atomic::Ordering::Relaxed),
+                "Cancelled"
+            );
             let text = f.source.as_ref().ok();
             let syntax: [Syntax; 2] = std::array::from_fn(|i| {
                 let Some(c) = text else {
@@ -88,7 +98,14 @@ impl Outline {
                     spans: Default::default(),
                     symbol: String::new(),
                     reason,
-                    rank: rules::NORMAL,
+                    rank: if rules.next
+                        && f.previous.is_some()
+                        && rules::route(f.path(0)) != rules::route(&f.path)
+                    {
+                        rules::HIGH
+                    } else {
+                        rules::NORMAL
+                    },
                     links: vec![],
                 });
             }
@@ -146,8 +163,17 @@ impl Outline {
             }
             trees.push(syntax);
         }
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        configs.hash(&mut h);
+        out.config_id = h.finish();
+        if rules.links && rules.next {
+            super::next::relate(&mut out, &trees, &configs)
+        }
         if rules.links {
-            trace::connect(&mut out, &trees, &scopes, &configs, &mut seeds, rules.next)
+            trace::connect(
+                &mut out, &trees, &scopes, &configs, &mut seeds, rules.next, cancelled,
+            )?
         }
         // Unexplained sites are a checklist, not evidence for a common behavior.
         let mut unconnected = BTreeMap::new();
@@ -161,7 +187,7 @@ impl Outline {
             }
         }
         out.order(seeds, rules);
-        out
+        Ok(out)
     }
 
     fn order(&mut self, seeds: Vec<usize>, rules: super::Rules) {
@@ -173,9 +199,9 @@ impl Outline {
             let e = &self.edits[*id];
             (
                 if rules.prioritize {
-                    (e.rank, e.reason.starts_with("Route entry"))
+                    (e.rank, rules::priority(&e.reason))
                 } else {
-                    (0, false)
+                    (0, 0)
                 },
                 &self.files[e.file].path,
                 e.spans[0].lines.start,

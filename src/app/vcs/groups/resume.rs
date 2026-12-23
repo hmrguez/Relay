@@ -42,7 +42,7 @@ impl Queue {
             }
         }
         let mut checked = HashSet::new();
-        if resume {
+        if resume && new.config_id == old.config_id {
             for &j in &self.checked {
                 if let Some(&i) = matched.get(&j) {
                     let before = &old.edits[j].links;
@@ -55,11 +55,12 @@ impl Queue {
                     let members = &old.groups[old.owners[j]].members;
                     let next = &new.groups[new.owners[i]].members;
                     if links_match
-                        && members.len() == next.len()
-                        && members
-                            .iter()
-                            .zip(next)
-                            .all(|(a, b)| matched.get(a) == Some(b))
+                        && (old.groups[old.owners[j]].title == "Unconnected changes"
+                            || (members.len() == next.len()
+                                && members
+                                    .iter()
+                                    .zip(next)
+                                    .all(|(a, b)| matched.get(a) == Some(b))))
                     {
                         checked.insert(i);
                     }
