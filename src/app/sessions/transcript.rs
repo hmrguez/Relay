@@ -134,7 +134,7 @@ impl Transcript {
         }
     }
 
-    pub(super) fn at_bottom(&self) -> bool {
+    pub(in crate::app) fn at_bottom(&self) -> bool {
         self.terminal_only
             || self
                 .list

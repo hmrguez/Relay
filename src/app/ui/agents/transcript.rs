@@ -101,9 +101,44 @@ impl Ide {
                 .into_any_element()
         });
         div()
+            .relative()
             .flex_1()
             .min_h_0()
             .overflow_hidden()
             .child(list(state.clone(), render).size_full())
+            .when(!chat.transcript.at_bottom(), |d| {
+                d.child(scroll_to_bottom(state.clone(), cx))
+            })
     }
+}
+
+fn scroll_to_bottom(state: ListState, cx: &Cx) -> Div {
+    let button = button_control(row().id("scroll-to-bottom"))
+        .debug_selector(|| "scroll-to-bottom".into())
+        .block_mouse_except_scroll()
+        .size(px(30.))
+        .justify_center()
+        .rounded_full()
+        .border_1()
+        .border_color(tone(EDGE))
+        .bg(tone(RAISED))
+        .shadow_sm()
+        .cursor_pointer()
+        .hover(|d| d.bg(tone(HOVER)))
+        .active(|d| d.bg(tone(SELECTED)))
+        .tooltip(|w, cx| Tooltip::new("Scroll to bottom").build(w, cx))
+        .child(icon("chevron-down").size(px(16.)).text_color(tone(INK)))
+        .on_click(cx.listener(move |_, _, _, cx| {
+            state.scroll_to(ListOffset {
+                item_ix: state.item_count(),
+                offset_in_item: px(0.),
+            });
+            cx.notify();
+        }));
+    row()
+        .absolute()
+        .bottom(px(12.))
+        .w_full()
+        .justify_center()
+        .child(button)
 }

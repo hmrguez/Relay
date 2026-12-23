@@ -1,6 +1,8 @@
 use super::super::transcript_test::open_session;
 use super::{Agent, Transcript, editor, fs, terminal};
-use gpui::{Modifiers, TestAppContext, VisualTestContext};
+use gpui::{
+    Modifiers, ScrollDelta, ScrollWheelEvent, TestAppContext, VisualTestContext, point, px,
+};
 use std::io::Write;
 use terminal::{Activity::*, AgentEvent::*};
 
@@ -164,19 +166,30 @@ fn long_stream_uses_scrollable_rows_and_keeps_the_reading_position(cx: &mut Test
         frame(cx, n);
     }
     let list = cx.update(|_, cx| {
-        ide.read(cx).sessions.chats[0]
-            .transcript
-            .list
-            .clone()
-            .unwrap()
+        let view = &ide.read(cx).sessions.chats[0].transcript;
+        view.list.clone().unwrap()
     });
     assert_eq!(list.item_count(), 62);
     let bottom = cx.debug_bounds("message-61").unwrap().bottom();
-    assert_eq!(bottom + gpui::px(6.), list.viewport_bounds().bottom());
+    assert_eq!(bottom + px(6.), list.viewport_bounds().bottom());
     assert_eq!(list.logical_scroll_top().item_ix, 62);
+    assert!(cx.debug_bounds("scroll-to-bottom").is_none());
+    let scroll = |cx: &mut VisualTestContext, position, delta| {
+        cx.simulate_event(ScrollWheelEvent {
+            position,
+            delta: ScrollDelta::Pixels(point(px(0.), px(delta))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    };
+    scroll(cx, list.viewport_bounds().center(), 80.);
+    let jump = cx.debug_bounds("scroll-to-bottom").unwrap().center();
+    assert_eq!(jump.x, list.viewport_bounds().center().x);
+    scroll(cx, jump, -100.);
+    assert_eq!(list.logical_scroll_top().item_ix, list.item_count());
     list.scroll_to(gpui::ListOffset {
         item_ix: 15,
-        offset_in_item: gpui::px(5.),
+        offset_in_item: px(5.),
     });
     frame(cx, 50);
     assert_eq!(list.logical_scroll_top().item_ix, 15);
@@ -204,13 +217,11 @@ fn long_stream_uses_scrollable_rows_and_keeps_the_reading_position(cx: &mut Test
     cx.run_until_parked();
     assert_eq!(list.item_count(), 72);
     assert_eq!(list.logical_scroll_top().item_ix, 15);
-    assert_eq!(list.logical_scroll_top().offset_in_item, gpui::px(5.));
-    list.scroll_to(gpui::ListOffset {
-        item_ix: 72,
-        offset_in_item: gpui::px(0.),
-    });
-    cx.update(|_, cx| ide.update(cx, |_, cx| cx.notify()));
+    assert_eq!(list.logical_scroll_top().offset_in_item, px(5.));
+    let jump = cx.debug_bounds("scroll-to-bottom").unwrap().center();
+    cx.simulate_click(jump, Modifiers::default());
     cx.run_until_parked();
+    assert_eq!(list.logical_scroll_top().item_ix, list.item_count());
     let at = cx.debug_bounds("copy-message-2").unwrap().center();
     cx.simulate_click(at, Modifiers::default());
     cx.run_until_parked();
