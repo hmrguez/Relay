@@ -1,13 +1,6 @@
 use super::*;
 use gpui_component::scroll::{Scrollbar, ScrollbarShow};
 
-// GPUI picks the dominant wheel delta only when it sees both axes. The list
-// spans the full grid width, so only the parent can pan and only the rows can scroll.
-fn dominant_axis<T: Styled>(mut view: T) -> T {
-    view.style().overflow.x = Some(Overflow::Scroll);
-    view.style().overflow.y = Some(Overflow::Scroll);
-    view
-}
 impl Ide {
     pub(in crate::app::ui) fn console(&self, top: f32, width: f32, cx: &Cx) -> Div {
         let fraction = f32::from(cx.global::<Preferences>().behavior.query_percent) / 100.;
@@ -51,6 +44,14 @@ impl Ide {
             DataView::Table(table) => return self.table_view(table, source, width, cx),
             DataView::Console => {}
         }
+        let query = A::Sql(DatabaseAction::Query);
+        let run = if self.console.running.is_some() {
+            dim("Running…").into_any_element()
+        } else {
+            primary_button("query", "Run", query.clone(), cx)
+                .child(hint(&query, cx))
+                .into_any_element()
+        };
         panel()
             .flex_1()
             .child(
@@ -76,10 +77,7 @@ impl Ide {
                         )
                         .when(self.console.writes, |d| d.text_color(tone(WARNING))),
                     )
-                    .child(
-                        primary_button("query", "Run", A::Sql(DatabaseAction::Query), cx)
-                            .child(hint(&A::Sql(DatabaseAction::Query), cx)),
-                    ),
+                    .child(run),
             )
             .child(
                 div()

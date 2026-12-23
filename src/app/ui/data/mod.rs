@@ -9,6 +9,14 @@ mod table;
 #[cfg(test)]
 mod tests;
 
+// GPUI picks the dominant wheel delta only when it sees both axes. The list
+// spans the full grid width, so only the parent can pan and only the rows can scroll.
+fn dominant_axis<T: Styled>(mut view: T) -> T {
+    view.style().overflow.x = Some(Overflow::Scroll);
+    view.style().overflow.y = Some(Overflow::Scroll);
+    view
+}
+
 impl Ide {
     pub(super) fn db_panel(&self, width: f32, cx: &Cx) -> Div {
         let add = A::Pick(Picker::Sources);

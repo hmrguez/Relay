@@ -20,6 +20,8 @@ pub(in crate::app) struct Console {
     pub(in crate::app) table_id: u64,
     pub(in crate::app) grid: database::Grid,
     pub(in crate::app) query_id: u64,
+    // A connection switch invalidates the grid, but cannot cancel a submitted statement.
+    pub(in crate::app) running: Option<String>,
 }
 impl Console {
     pub(in crate::app) fn new(w: &mut Window, cx: &mut Cx) -> Self {
@@ -35,6 +37,7 @@ impl Console {
             table_id: 0,
             grid: Default::default(),
             query_id: 0,
+            running: None,
         }
     }
 
@@ -94,6 +97,16 @@ impl Ide {
         if self.bucket().is_some() || (path.is_none() && source.is_none()) {
             return;
         }
+        if let Some(target) = &self.console.running {
+            self.status = format!("Query still running on {target}");
+            return;
+        }
+        let target = source
+            .as_ref()
+            .map(|s| s.name.clone())
+            .or_else(|| path.as_deref().map(name))
+            .unwrap_or_default();
+        self.console.running = Some(target.clone());
         let sql = self.console.sql.read(cx).value();
         let write = self.console.writes;
         self.console.query_id += 1;
@@ -113,7 +126,19 @@ impl Ide {
         cx.spawn(async move |weak, cx| {
             let (result, tables) = task.await;
             let _ = weak.update(cx, |v, cx| {
+                v.console.running = None;
+                if id != v.console.query_id
+                    || (write
+                        && (v.page != Page::DataSource
+                            || !matches!(v.console.view, DataView::Console)))
+                {
+                    v.status = match &result {
+                        Ok(grid) => format!("{target} query finished. {}", grid.message),
+                        Err(error) => format!("{target} query failed. {error}"),
+                    };
+                }
                 if id != v.console.query_id {
+                    cx.notify();
                     return;
                 }
                 if let Ok(t) = tables {
