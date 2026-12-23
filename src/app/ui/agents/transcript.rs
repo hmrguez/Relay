@@ -19,7 +19,8 @@ impl Ide {
             let copy = row()
                 .id("copy-markdown")
                 .debug_selector(move || format!("copy-message-{i}"))
-                .size(px(24.))
+                .flex_none()
+                .size(px(20.))
                 .justify_center()
                 .rounded(px(5.))
                 .cursor_pointer()
@@ -28,39 +29,39 @@ impl Ide {
                 .on_click(move |_, _, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(raw.to_string()));
                 })
-                .child(icon("copy").size(px(13.)));
+                .child(icon("copy").size(px(11.)));
             let body = w.with_id(key.clone(), |w| reading::message(&turn.blocks, w, cx));
-            let block = col()
+            let block = row()
                 .id(key)
                 .debug_selector(move || format!("message-{i}"))
-                .w_full()
-                .max_w(px(reading::WIDTH))
-                .gap(px(9.))
+                .items_end()
+                .gap(px(8.))
+                .when(!msg.user, |d| d.w_full())
                 .when(msg.user, |d| {
-                    d.bg(tone(RAISED)).rounded(px(11.)).px(px(15.)).py(px(10.))
+                    d.max_w(relative(0.9))
+                        .bg(tone(RAISED))
+                        .rounded(px(11.))
+                        .pl(px(12.))
+                        .pr(px(7.))
+                        .py(px(6.))
                 })
-                .child(
-                    row()
-                        .gap(px(7.))
-                        .when(!msg.user, |d| d.child(agent(chat.info.agent)))
-                        .child(heading(if msg.user {
-                            "You"
-                        } else {
-                            chat.info.agent.label()
-                        }))
-                        .child(spacer())
-                        .child(copy),
-                )
-                .child(body);
+                .child(body.w_auto().flex_auto())
+                .child(copy);
             row()
                 .w_full()
                 .justify_center()
                 .px(px(20.))
-                .py(px(12.))
+                .py(px(6.))
                 .whitespace_normal()
                 .text_size(px(14.))
                 .line_height(px(22.))
-                .child(block)
+                .child(
+                    row()
+                        .w_full()
+                        .max_w(px(reading::WIDTH))
+                        .justify_end()
+                        .child(block),
+                )
                 .into_any_element()
         });
         div()

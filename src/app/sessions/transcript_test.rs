@@ -49,6 +49,45 @@ pub(super) fn open_session(
 }
 
 #[gpui::test]
+fn compact_messages_keep_copy_at_the_bottom_right(cx: &mut TestAppContext) {
+    let (root, ide, cx) = open_session(cx);
+    let long = "Please review these changes. ".repeat(6);
+    writeln!(
+        fs::OpenOptions::new()
+            .append(true)
+            .open(root.path().join("chat.jsonl"))
+            .unwrap(),
+        r#"{{"type":"user","message":{{"content":"{long}"}}}}"#
+    )
+    .unwrap();
+    cx.update(|_, cx| ide.update(cx, |v, cx| v.refresh_transcript(cx)));
+    for width in [1400., 700.] {
+        cx.simulate_resize(size(px(width), px(750.)));
+        cx.run_until_parked();
+        let prompt = cx.debug_bounds("message-0").unwrap();
+        let reply = cx.debug_bounds("message-1").unwrap();
+        let wrapped = cx.debug_bounds("message-2").unwrap();
+        assert!(prompt.size.height <= px(40.), "{prompt:?}");
+        assert!(wrapped.size.height > prompt.size.height);
+        for user in [prompt, wrapped] {
+            assert!(user.left() > reply.left(), "{user:?} {reply:?}");
+            assert_eq!(user.right(), reply.right());
+        }
+        for (id, message) in [
+            ("copy-message-0", prompt),
+            ("copy-message-1", reply),
+            ("copy-message-2", wrapped),
+        ] {
+            let copy = cx.debug_bounds(id).unwrap();
+            assert!(copy.size.width < px(24.) && copy.size.height < px(24.));
+            let inset = px(0.)..=px(8.);
+            assert!(inset.contains(&(message.right() - copy.right())));
+            assert!(inset.contains(&(message.bottom() - copy.bottom())));
+        }
+    }
+}
+
+#[gpui::test]
 fn markdown_and_terminal_share_the_same_session(cx: &mut TestAppContext) {
     let (_root, ide, cx) = open_session(cx);
     let term = cx.update(|_, cx| ide.read(cx).terminal("session").unwrap().clone());
