@@ -131,3 +131,31 @@ mod tests {
         assert!(Comparison::new("".into(), "\0".into()).is_err());
     }
 }
+mod outline;
+mod rules;
+mod syntax;
+mod trace;
+pub use outline::{Configs, File, Outline};
+mod bindings;
+#[cfg(test)]
+mod cases;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Rules {
+    pub syntax: bool,
+    pub next: bool,
+    pub react: bool,
+    pub links: bool,
+    pub prioritize: bool,
+}
+impl Default for Rules {
+    fn default() -> Self {
+        Self {
+            syntax: true,
+            next: true,
+            react: true,
+            links: true,
+            prioritize: true,
+        }
+    }
+}
