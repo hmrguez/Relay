@@ -12,7 +12,7 @@ mod source;
 // in one shaped text layout so a padded, rounded span can wrap with its prose.
 #[derive(Default)]
 pub(super) struct Prose {
-    text: String,
+    pub(super) text: String,
     map: source::Map,
     spans: Vec<(usize, HighlightStyle)>,
     code: Vec<Range<usize>>,
@@ -20,7 +20,7 @@ pub(super) struct Prose {
 }
 
 impl Prose {
-    fn runs(&self, base: &TextStyle, mono: &SharedString) -> Vec<TextRun> {
+    pub(super) fn runs(&self, base: &TextStyle, mono: &SharedString) -> Vec<TextRun> {
         let mut start = 0;
         let mut code = self.code.iter().peekable();
         self.spans

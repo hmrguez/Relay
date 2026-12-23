@@ -1,10 +1,12 @@
 use super::*;
 use editor::markdown::{Block, Document, Kind};
-use gpui_component::scroll::ScrollableElement;
+use gpui_component::{input::Rope, scroll::ScrollableElement};
 mod commands;
 mod history;
 #[cfg(test)]
 mod interaction;
+mod layout;
+mod load;
 mod popup;
 pub(super) mod reading;
 pub(in crate::app) use reading::Prepared;
@@ -26,12 +28,14 @@ pub(in crate::app) struct Markdown {
     selection: selection::Selection,
     raw: Field,
     doc: Document,
+    prepared: load::Cache,
     list: ListState,
+    remeasure: bool,
     editing: Option<Editing>,
     menu: Option<usize>,
     slash: bool,
-    undo: Vec<String>,
-    redo: Vec<String>,
+    undo: Vec<Rope>,
+    redo: Vec<Rope>,
     typing: Option<Instant>,
 }
 
@@ -42,20 +46,24 @@ fn wrap_preview(cx: &App) -> bool {
 
 impl Markdown {
     pub(in crate::app) fn new(raw: Field, cx: &mut App) -> Entity<Self> {
-        let doc = Document::parse(&raw.read(cx).value());
-        cx.new(|cx| Self {
-            focus: cx.focus_handle(),
-            selection: Default::default(),
-            compact: Default::default(),
-            raw,
-            list: ListState::new(doc.blocks.len() + 1, ListAlignment::Top, px(350.)),
-            doc,
-            editing: None,
-            menu: None,
-            slash: false,
-            undo: vec![],
-            redo: vec![],
-            typing: None,
+        cx.new(|cx| {
+            Self::load(&raw, cx);
+            Self {
+                focus: cx.focus_handle(),
+                selection: Default::default(),
+                compact: Default::default(),
+                raw,
+                list: ListState::new(0, ListAlignment::Top, px(350.)),
+                remeasure: true,
+                doc: Document::default(),
+                prepared: Default::default(),
+                editing: None,
+                menu: None,
+                slash: false,
+                undo: vec![],
+                redo: vec![],
+                typing: None,
+            }
         })
     }
 
@@ -65,7 +73,7 @@ impl Markdown {
         }
         let top = self.list.logical_scroll_top();
         self.list.reset(self.list.item_count());
-        self.list.clone().measure_all();
+        self.remeasure = true;
         self.list.scroll_to(ListOffset {
             item_ix: top.item_ix,
             offset_in_item: px(0.),
@@ -94,6 +102,13 @@ impl Markdown {
                 })
                 .default_value(block.body.clone())
         });
+        // Structural changes reopen the editor. Within a typing session
+        // the block starts at a fixed byte offset in the raw buffer.
+        let start = self.doc.blocks[..i]
+            .iter()
+            .map(|b| b.before.len() + b.prefix.len() + b.body.len() + b.suffix.len())
+            .sum::<usize>()
+            + block.before.len();
         let sub = cx.subscribe_in(&input, w, move |v, input, event: &InputEvent, w, cx| {
             if v.editing.as_ref().is_none_or(|e| e.input != *input) {
                 return;
@@ -102,6 +117,7 @@ impl Markdown {
                 InputEvent::Change => {
                     let body = input.read(cx).value();
                     let b = &mut v.doc.blocks[i];
+                    let old = b.source();
                     v.slash = (b.body.is_empty() || v.slash)
                         && body.starts_with('/')
                         && !body.contains('\n')
@@ -123,7 +139,8 @@ impl Markdown {
                         v.choose(commands::Command::Turn(kind), w, cx);
                         return;
                     }
-                    v.sync(true, w, cx);
+                    let new = b.source();
+                    v.sync(Some((start, old, new)), w, cx);
                 }
                 InputEvent::Blur => {
                     v.raw.update(cx, |_, cx| cx.emit(InputEvent::Blur));
@@ -188,7 +205,7 @@ impl Markdown {
 
     fn insert(&mut self, after: usize, w: &mut Window, cx: &mut ContextMd) {
         self.doc.insert(after + 1, Block::text(""));
-        self.sync(false, w, cx);
+        self.sync(None, w, cx);
         self.edit(after + 1, 0, w, cx);
     }
 
@@ -198,7 +215,7 @@ impl Markdown {
         }
         self.finish(cx);
         self.doc.move_to(from, to);
-        self.sync(false, w, cx);
+        self.sync(None, w, cx);
     }
 
     fn check(&mut self, i: usize, w: &mut Window, cx: &mut ContextMd) {
@@ -209,31 +226,8 @@ impl Markdown {
             block
                 .prefix
                 .replace_range(mark..mark + 1, if checked { " " } else { "x" });
-            self.sync(false, w, cx);
+            self.sync(None, w, cx);
         }
-    }
-}
-
-impl Render for Markdown {
-    fn render(&mut self, _: &mut Window, cx: &mut ContextMd) -> impl IntoElement {
-        let render = cx.processor(|v, i, w, cx| v.block(i, w, cx).into_any_element());
-        let state = self.list.clone();
-        // GPUI discards block heights on width changes. Request a full measurement
-        // before the list's first prepaint at each width, including initial load.
-        let measure = canvas(
-            move |bounds, _, _| {
-                if bounds.size.width != state.viewport_bounds().size.width {
-                    state.measure_all();
-                }
-            },
-            |_, _, _, _| {},
-        );
-        self.gestures(cx)
-            .size_full()
-            .relative()
-            .child(measure.absolute().inset_0())
-            .child(list(self.list.clone(), render).size_full())
-            .vertical_scrollbar(&self.list)
     }
 }
 

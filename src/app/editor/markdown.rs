@@ -1,6 +1,6 @@
 use markdown::{ParseOptions, mdast::Node, to_mdast};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
     Text,
     Heading(u8),
@@ -144,6 +144,7 @@ impl Block {
     }
 }
 
+#[derive(Default)]
 pub struct Document {
     pub blocks: Vec<Block>,
     pub nl: &'static str,
@@ -245,6 +246,5 @@ impl Document {
         }
     }
 }
-
 #[cfg(test)]
 mod tests;

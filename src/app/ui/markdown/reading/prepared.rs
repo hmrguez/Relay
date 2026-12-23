@@ -15,7 +15,7 @@ impl Prepared {
         Self::parse(block, Origin::Chat)
     }
 
-    fn parse(block: &Block, origin: Origin) -> Self {
+    pub(in super::super) fn parse(block: &Block, origin: Origin) -> Self {
         if block.kind.literal() || block.kind == Kind::Divider {
             return Self(Content::Framed);
         }
@@ -39,7 +39,13 @@ impl Prepared {
         )))
     }
 
-    fn render(&self, block: &Block, preview: Option<Preview>, w: &mut Window, cx: &mut App) -> Div {
+    pub(in super::super) fn render(
+        &self,
+        block: &Block,
+        preview: Option<Preview>,
+        w: &mut Window,
+        cx: &mut App,
+    ) -> Div {
         match &self.0 {
             Content::Inline(content) => inline::render_content(content.clone(), preview, w, cx),
             Content::Table(table) => table::grid(table, preview, w, cx),
@@ -56,5 +62,38 @@ impl Prepared {
     ) -> Stateful<Div> {
         let text = self.render(&blocks[i], None, w, cx);
         reading_row(blocks, i, false, text)
+    }
+}
+
+impl Prepared {
+    // Match the visible paragraph's text shaping without building its input
+    // handlers, selection overlays, drag handles or menu for offscreen rows.
+    pub(in super::super) fn height(
+        &self,
+        kind: Kind,
+        font: f32,
+        height: f32,
+        width: Pixels,
+        w: &Window,
+        cx: &App,
+    ) -> Option<Pixels> {
+        let Content::Inline(Ok(prose)) = &self.0 else {
+            return None;
+        };
+        let mut style = w.text_style();
+        if matches!(kind, Kind::Heading(_)) {
+            style.font_weight = FontWeight::SEMIBOLD;
+        }
+        let runs = prose.runs(&style, &Theme::global(cx).mono_font_family);
+        let wrap = wrap_preview(cx).then_some(width);
+        let lines = w
+            .text_system()
+            .shape_text(prose.text.clone().into(), px(font), &runs, wrap, None)
+            .ok()?;
+        let h = lines
+            .iter()
+            .map(|line| line.size(px(height)).height)
+            .fold(px(0.), |a, b| a + b);
+        Some(h.max(px(height)))
     }
 }

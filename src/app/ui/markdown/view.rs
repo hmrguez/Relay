@@ -107,7 +107,12 @@ impl Markdown {
                     })
                 } else {
                     item.child(w.with_id(("md-body", i), |w| {
-                        reading::body(block, Some(self.preview(i, w)), w, cx)
+                        let preview = Some(self.preview(i, w));
+                        if let Some(prepared) = self.prepared.get(block) {
+                            prepared.render(block, preview, w, cx)
+                        } else {
+                            reading::body(block, preview, w, cx)
+                        }
                     }))
                 },
             )

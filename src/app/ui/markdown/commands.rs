@@ -87,7 +87,7 @@ impl Markdown {
                 i = i.min(self.doc.blocks.len() - 1);
             }
         }
-        self.sync(false, w, cx);
+        self.sync(None, w, cx);
         self.edit(i, usize::MAX, w, cx);
     }
 
@@ -195,7 +195,7 @@ impl Markdown {
                         }
                     }
                     self.doc.insert(i + 1, b);
-                    self.sync(false, w, cx);
+                    self.sync(None, w, cx);
                     self.edit(i + 1, 0, w, cx);
                 }
             }
@@ -206,7 +206,7 @@ impl Markdown {
                     let offset = self.doc.blocks[i - 1].body.len();
                     let body = self.doc.blocks.remove(i).body;
                     self.doc.blocks[i - 1].body.push_str(&body);
-                    self.sync(false, w, cx);
+                    self.sync(None, w, cx);
                     self.edit(i - 1, offset, w, cx);
                 } else {
                     return false;

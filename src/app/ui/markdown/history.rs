@@ -1,24 +1,30 @@
 use super::*;
 impl Markdown {
-    pub(super) fn sync(&mut self, typing: bool, w: &mut Window, cx: &mut ContextMd) {
+    pub(super) fn sync(
+        &mut self,
+        edit: Option<(usize, String, String)>,
+        w: &mut Window,
+        cx: &mut ContextMd,
+    ) {
         self.selection = Default::default();
-        let old = self.raw.read(cx).value();
-        let new = self.doc.source();
-        if old.as_str() != new {
+        let typing = edit.is_some();
+        let source = self.raw.read(cx).text();
+        let (start, old, new) = edit.unwrap_or_else(|| (0, source.to_string(), self.doc.source()));
+        if old != new {
             if !typing
                 || self
                     .typing
                     .is_none_or(|t| t.elapsed() > Duration::from_millis(650))
             {
-                self.undo.push(old.to_string());
-                let limit = (12_000_000 / old.len().max(1)).clamp(2, 80);
+                self.undo.push(source.clone());
+                let limit = (12_000_000 / source.len().max(1)).clamp(2, 80);
                 if self.undo.len() > limit {
                     self.undo.drain(..self.undo.len() - limit);
                 }
             }
             self.redo.clear();
             self.typing = typing.then(Instant::now);
-            self.patch(&old, &new, w, cx);
+            self.patch(start, &old, &new, w, cx);
         }
         self.resize();
         cx.notify();
@@ -34,12 +40,12 @@ impl Markdown {
 
     // Only replace the changed span. The source buffer owns autosave, conflict checks
     // and source-mode undo. GPUI input ranges count UTF-16 code units.
-    pub(super) fn patch(&self, old: &str, new: &str, w: &mut Window, cx: &mut ContextMd) {
+    fn patch(&self, start: usize, old: &str, new: &str, w: &mut Window, cx: &mut ContextMd) {
         let (range, value) = change(old, new);
         self.raw.update(cx, |s, cx| {
             let text = s.text();
-            let utf16 =
-                text.offset_to_offset_utf16(range.start)..text.offset_to_offset_utf16(range.end);
+            let utf16 = text.offset_to_offset_utf16(start + range.start)
+                ..text.offset_to_offset_utf16(start + range.end);
             s.replace_text_in_range(Some(utf16), value, w, cx);
         });
     }
@@ -51,9 +57,10 @@ impl Markdown {
             (&mut self.undo, &mut self.redo)
         };
         let Some(next) = from.pop() else { return };
-        let old = self.raw.read(cx).value();
-        to.push(old.to_string());
-        self.patch(&old, &next, w, cx);
+        let old = self.raw.read(cx).text().clone();
+        to.push(old.clone());
+        let next = next.to_string();
+        self.patch(0, &old.to_string(), &next, w, cx);
         self.doc = Document::parse(&next);
         self.resize();
         let i = self
