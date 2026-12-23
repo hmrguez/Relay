@@ -1,4 +1,5 @@
 use super::*;
+use gpui_component::scroll::{Scrollbar, ScrollbarShow};
 
 // GPUI picks the dominant wheel delta only when it sees both axes. The list
 // spans the full grid width, so only the parent can pan and only the rows can scroll.
@@ -101,10 +102,10 @@ impl Ide {
                         d.child(dim(self.console.grid.message.clone()))
                     }),
             )
-            .child(self.results(cx))
+            .child(self.results(width, cx))
     }
 
-    pub(super) fn results(&self, cx: &Cx) -> Stateful<Div> {
+    pub(super) fn results(&self, panel_width: f32, cx: &Cx) -> impl IntoElement + use<> {
         let prefs = cx.global::<Preferences>().behavior;
         let grid = self.console.grid();
         let widths: Vec<f32> = grid
@@ -126,10 +127,7 @@ impl Ide {
             .collect();
         let width = widths.iter().sum::<f32>();
         let count = grid.columns.len();
-        let mut table = col()
-            .id(("results", self.console.table_id as usize))
-            .flex_1()
-            .map(dominant_axis);
+        let mut table = col().id("results").flex_1().map(dominant_axis);
         if width > 0. {
             table = table.child(
                 row()
@@ -172,18 +170,12 @@ impl Ide {
             );
         }
         if width > 0. && grid.rows.is_empty() {
-            let filtered =
-                matches!(&self.console.view, DataView::Table(t) if !t.request.filter.is_empty());
-            return table.child(
-                dim(if filtered {
-                    "No matching rows"
-                } else {
-                    "No rows"
-                })
-                .p(px(12.)),
-            );
-        }
-        if width > 0. {
+            let message = match &self.console.view {
+                DataView::Table(t) if !t.request.filter.is_empty() => "No matching rows",
+                _ => "No rows",
+            };
+            table = table.child(dim(message).p(px(12.)));
+        } else if width > 0. {
             table = table.child(
                 uniform_list(
                     "result-rows",
@@ -215,6 +207,43 @@ impl Ide {
                 .min_w_full(),
             );
         }
-        table
+        ResultGrid {
+            table,
+            id: match self.console.view {
+                DataView::Table(_) => ("table-results", self.console.table_id as usize),
+                _ => ("query-results", self.console.query_id as usize),
+            },
+            overflowing: width > panel_width - 2., // Exclude the panel borders.
+        }
+    }
+}
+
+#[derive(IntoElement)]
+struct ResultGrid {
+    table: Stateful<Div>,
+    id: (&'static str, usize),
+    overflowing: bool,
+}
+
+impl RenderOnce for ResultGrid {
+    fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
+        let scroll = w.use_keyed_state(self.id, cx, |_, _| ScrollHandle::new());
+        let handle = scroll.read(cx);
+        let table = self.table.debug_selector(|| "results-viewport".into());
+        col()
+            .id(self.id)
+            .flex_1()
+            .child(table.track_scroll(handle))
+            .when(self.overflowing, |d| {
+                d.child(
+                    div()
+                        .relative()
+                        .w_full()
+                        .h(px(16.))
+                        .flex_none()
+                        .debug_selector(|| "results-horizontal-scrollbar".into())
+                        .child(Scrollbar::horizontal(handle).scrollbar_show(ScrollbarShow::Always)),
+                )
+            })
     }
 }

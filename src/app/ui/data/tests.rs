@@ -1,15 +1,72 @@
 use super::{DataView, Ide, Panel, Preferences, database};
 use gpui::{AppContext, Focusable, Modifiers, MouseButton, TestAppContext, px, size};
 
-#[gpui::test]
-fn source_chevron_preserves_nested_folds(cx: &mut TestAppContext) {
-    use super::{Kind, sources::Source};
+fn init(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_component::init(cx);
         let mut prefs = Preferences::default();
         prefs.reduce_motion = true;
         cx.set_global(prefs);
     });
+}
+
+#[gpui::test]
+fn result_thumb_scrolls_headers_and_rows_together(cx: &mut TestAppContext) {
+    use super::Page;
+    use gpui::{ScrollDelta, ScrollWheelEvent, point};
+    init(cx);
+    let root = tempfile::tempdir().unwrap();
+    let (_, cx) = cx.add_window_view(|w, cx| {
+        let ide = cx.new(|cx| {
+            let mut v = Ide::new(root.path().to_owned(), w, cx);
+            v.load_id += 1;
+            v.ready = true;
+            v.panel = Panel::Hidden;
+            v.page = Page::DataSource;
+            v.console.view = DataView::Console;
+            v.console.grid.columns = vec![database::Column::default(); 4];
+            v.console.grid.rows = vec![vec!["x".repeat(40); 4]; 50];
+            v
+        });
+        gpui_component::Root::new(ide, w, cx)
+    });
+    cx.simulate_resize(size(px(800.), px(600.)));
+    cx.run_until_parked();
+    let track = cx.debug_bounds("results-horizontal-scrollbar").unwrap();
+    let viewport = "results-viewport";
+    assert_eq!(cx.debug_bounds(viewport).unwrap().bottom(), track.top());
+    let start = point(track.left() + px(12.), track.center().y);
+    let m = Modifiers::default();
+    cx.simulate_mouse_move(start, None, m);
+    cx.simulate_mouse_down(start, MouseButton::Left, m);
+    // GPUI throttles thumb movement to 120 Hz.
+    std::thread::sleep(std::time::Duration::from_millis(12));
+    cx.simulate_mouse_move(track.center(), MouseButton::Left, m);
+    cx.simulate_mouse_up(track.center(), MouseButton::Left, m);
+    cx.run_until_parked();
+    let row = cx.debug_bounds("result-0").unwrap();
+    assert!(row.left() < track.left());
+    assert_eq!(cx.debug_bounds("column-0").unwrap().left(), row.left());
+    cx.simulate_event(ScrollWheelEvent {
+        position: row.center(),
+        delta: ScrollDelta::Pixels(point(px(50.), px(0.))),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        cx.debug_bounds("result-0").unwrap().left(),
+        row.left() + px(50.)
+    );
+    cx.simulate_resize(size(px(1500.), px(600.)));
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds(viewport).unwrap().bottom(), track.bottom());
+    assert_eq!(cx.debug_bounds("column-0").unwrap().left(), track.left());
+}
+
+#[gpui::test]
+fn source_chevron_preserves_nested_folds(cx: &mut TestAppContext) {
+    use super::{Kind, sources::Source};
+    init(cx);
     let root = tempfile::tempdir().unwrap();
     let (_, cx) = cx.add_window_view(|w, cx| {
         let ide = cx.new(|cx| {
@@ -46,12 +103,7 @@ fn source_chevron_preserves_nested_folds(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn table_and_query_console_are_independent(cx: &mut TestAppContext) {
-    cx.update(|cx| {
-        gpui_component::init(cx);
-        let mut prefs = Preferences::default();
-        prefs.reduce_motion = true;
-        cx.set_global(prefs);
-    });
+    init(cx);
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("example.db");
     let other = root.path().join("other.db");
