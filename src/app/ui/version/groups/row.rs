@@ -14,7 +14,18 @@ pub(super) fn group_row(q: &Queue, id: usize, cx: &Cx) -> Option<Stateful<Div>> 
     } else {
         e.symbol.clone()
     };
-    let tip = format!("{title}\n{path} {position}\n{}", e.reason);
+    let reason = if let Level::Links(origin) = q.level {
+        out.edits[origin]
+            .links
+            .iter()
+            .filter(|(to, _)| *to == id)
+            .map(|(_, why)| why.as_str())
+            .collect::<Vec<_>>()
+            .join(" · ")
+    } else {
+        e.reason.clone()
+    };
+    let tip = format!("{title}\n{path} {position}\n{reason}");
     let done = group
         .members
         .iter()
@@ -56,7 +67,7 @@ pub(super) fn group_row(q: &Queue, id: usize, cx: &Cx) -> Option<Stateful<Div>> 
                                 )
                             }),
                     )
-                    .child(row().child(fitted(e.reason.clone(), false).text_color(tone(ink))))
+                    .child(row().child(fitted(reason, false).text_color(tone(ink))))
                     .child(
                         row()
                             .gap(px(3.))

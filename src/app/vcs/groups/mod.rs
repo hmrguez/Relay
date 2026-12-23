@@ -46,7 +46,8 @@ pub enum Action {
     File,
     Unchecked,
     Refresh,
-    Related(usize),
+    Related,
+    Search,
 }
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
 pub enum Level {
@@ -54,11 +55,15 @@ pub enum Level {
     Overview,
     Group(usize),
     File(usize),
+    Links(usize),
+    Search,
     Unchecked,
 }
 #[derive(Default)]
 pub struct Queue {
     pub active: bool,
+    pub search: Option<Field>,
+    pub query: String,
     pub level: Level,
     pub current: Option<usize>,
     pub outline: Outline,
@@ -92,6 +97,32 @@ impl Queue {
                 .enumerate()
                 .filter(|(_, e)| e.file == i)
                 .map(|(i, _)| i)
+                .collect(),
+            Level::Links(i) => {
+                let mut seen = HashSet::new();
+                out.edits[i]
+                    .links
+                    .iter()
+                    .map(|(id, _)| *id)
+                    .filter(|id| seen.insert(*id))
+                    .collect()
+            }
+            Level::Search => out
+                .groups
+                .iter()
+                .flat_map(|g| {
+                    g.members.iter().copied().filter(|&id| {
+                        let e = &out.edits[id];
+                        let text = format!(
+                            "{} {} {} {}",
+                            g.title, out.files[e.file].path, e.symbol, e.reason
+                        )
+                        .to_lowercase();
+                        self.query
+                            .split_whitespace()
+                            .all(|word| text.contains(word))
+                    })
+                })
                 .collect(),
             Level::Unchecked => out
                 .groups

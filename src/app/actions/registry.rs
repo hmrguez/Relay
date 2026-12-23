@@ -84,6 +84,7 @@ shortcuts! {
         ReviewAlt "review_alt" => "Review changes (alternate)", A::Review, "cmd-shift-r";
         ReviewGroups "review_groups" => "Show review groups", A::Git(GitAction::Guided(crate::app::vcs::groups::Action::Show(true))), "";
         ReviewFiles "review_files" => "Show review files", A::Git(GitAction::Guided(crate::app::vcs::groups::Action::Show(false))), "";
+        ReviewSearch "review_search" => "Find review edits", A::Git(GitAction::Guided(crate::app::vcs::groups::Action::Search)), "";
         ReviewCheck "review_check" => "Toggle edit check", A::Git(GitAction::Guided(crate::app::vcs::groups::Action::ToggleCheck)), "";
         Previous "previous" => "Previous difference", A::Git(GitAction::Next(false)), "";
         Next "next" => "Next difference", A::Git(GitAction::Next(true)), "";

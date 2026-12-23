@@ -87,6 +87,8 @@ impl Ide {
                 out.files.len()
             ),
             Level::Group(n) => out.groups[n].title.clone(),
+            Level::Links(_) => "Related edits".into(),
+            Level::Search => "Find edits".into(),
             Level::File(n) => out.files[n].path.clone(),
             Level::Unchecked => format!("{remaining} unchecked"),
         };
@@ -98,7 +100,13 @@ impl Ide {
                 .when(!overview, |d| {
                     d.child(click("all-groups", guided(G::Overview), cx).child(icon("arrow-left")))
                 })
-                .child(fitted(title, !overview).font_weight(FontWeight::SEMIBOLD)),
+                .child(fitted(title, !overview).font_weight(FontWeight::SEMIBOLD))
+                .child(
+                    click("group-search", guided(G::Search), cx)
+                        .debug_selector(|| "group-search".into())
+                        .p(px(4.))
+                        .child(icon("search").size(px(14.))),
+                ),
         );
         if let Some((new, lost)) = q.changed
             && new + lost > 0
@@ -127,7 +135,22 @@ impl Ide {
                 );
             }
         }
+        if q.level == Level::Search
+            && let Some(field) = &q.search
+        {
+            view = view.child(text_field(field).flex_none())
+        }
         let ids = q.ids();
+        if ids.is_empty() {
+            view = view.child(
+                dim(if q.level == Level::Unchecked {
+                    "All edits checked"
+                } else {
+                    "No matches"
+                })
+                .p(px(8.)),
+            )
+        }
         let list = uniform_list(
             ("groups", i),
             ids.len(),
@@ -152,14 +175,17 @@ impl Ide {
                             .text_color(tone(LINK))
                             .child("In this file"),
                     )
-                    .when_some(edit.links.first(), |d, (id, why)| {
-                        let reason = why.clone();
-                        d.child(
-                            click("group-related", guided(G::Related(*id)), cx)
-                                .flex_1()
+                    .when(!edit.links.is_empty(), |d| {
+                        let sites = edit
+                            .links
+                            .iter()
+                            .map(|(id, _)| id)
+                            .collect::<HashSet<_>>()
+                            .len();
+                        d.child(spacer()).child(
+                            click("group-related", guided(G::Related), cx)
                                 .text_color(tone(LINK))
-                                .child(fitted(reason.clone(), false))
-                                .tooltip(move |w, cx| Tooltip::new(reason.clone()).build(w, cx)),
+                                .child(format!("{sites} related")),
                         )
                     }),
             )

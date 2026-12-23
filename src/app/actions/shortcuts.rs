@@ -63,6 +63,7 @@ fn sessions_visible(panel: Panel, zoom: Option<Area>) -> bool {
 impl Shortcut {
     pub fn label(&self, prefs: &Preferences) -> Option<&'static str> {
         match self.action {
+            A::Git(GitAction::Guided(_)) if !prefs.behavior.review_groups => None,
             // Keep an existing dedicated binding editable when it still works.
             A::Sessions(SessionAction::New(agent)) if prefs.only_agent.is_some() => {
                 (prefs.agent_enabled(agent) && !prefs.key(self).is_empty()).then_some(self.name)
@@ -77,6 +78,7 @@ impl Shortcut {
     // Distinct bindings stay global. Only a shared key depends on the sidebar.
     fn active_in_panel(&self, sessions: bool, prefs: &Preferences) -> bool {
         let preferred = match self.action {
+            A::Git(GitAction::Guided(_)) => return prefs.behavior.review_groups,
             A::Sessions(SessionAction::New(agent)) => return prefs.agent_enabled(agent),
             A::Sessions(SessionAction::NewDefault) => sessions,
             A::Pick(Picker::NewFile) => !sessions,

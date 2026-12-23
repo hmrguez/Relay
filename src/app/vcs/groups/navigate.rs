@@ -69,17 +69,46 @@ impl Ide {
                     q.check(id)
                 }
             }
-            Action::Select(id) | Action::Related(id) if id < q.outline.edits.len() => {
-                if q.level == Level::Overview || matches!(action, Action::Related(_)) {
+            Action::Select(id) if id < q.outline.edits.len() => {
+                if matches!(
+                    q.level,
+                    Level::Overview | Level::Links(_) | Level::Search | Level::File(_)
+                ) {
                     q.level = Level::Group(q.outline.owners[id]);
                 }
                 q.current = Some(id);
                 q.anchor = None;
                 self.jump_group(i, false, cx)
             }
-            Action::Inspect | Action::Overview | Action::File | Action::Unchecked => {
+            Action::Search => {
+                let field = q.search.get_or_insert_with(|| {
+                    let input =
+                        cx.new(|cx| InputState::new(w, cx).placeholder("Symbol, file or reason"));
+                    cx.subscribe(&input, move |v, field, event: &InputEvent, cx| {
+                        let q = &mut v.vcs.queues[i];
+                        if matches!(event, InputEvent::Change) && q.search.as_ref() == Some(&field)
+                        {
+                            q.query = field.read(cx).value().trim().to_lowercase();
+                            q.scroll = Default::default();
+                            cx.notify()
+                        }
+                    })
+                    .detach();
+                    input
+                });
+                q.level = Level::Search;
+                q.scroll = Default::default();
+                w.focus(&field.focus_handle(cx));
+                return;
+            }
+            Action::Inspect
+            | Action::Overview
+            | Action::File
+            | Action::Unchecked
+            | Action::Related => {
                 if let Some(id) = q.current {
                     q.level = match action {
+                        Action::Related => Level::Links(id),
                         Action::File => Level::File(q.outline.edits[id].file),
                         Action::Unchecked => Level::Unchecked,
                         Action::Overview => Level::Overview,
@@ -126,6 +155,23 @@ impl Ide {
             return false;
         };
         let prefs = cx.global::<Preferences>().behavior;
+        let q = &self.vcs.queues[i];
+        if q.level == Level::Search
+            && !key.modifiers.modified()
+            && q.search
+                .as_ref()
+                .is_some_and(|s| s.focus_handle(cx).is_focused(w))
+        {
+            let action = match key.key.as_str() {
+                "enter" => q.ids().first().copied().map(Action::Select),
+                "escape" => Some(Action::Overview),
+                _ => return false,
+            };
+            if let Some(action) = action {
+                self.act(IdeCommand::Git(GitAction::Guided(action)), w, cx)
+            }
+            return true;
+        }
         if !prefs.groups(i == 1)
             || !prefs.group_keys
             || key.modifiers.modified()

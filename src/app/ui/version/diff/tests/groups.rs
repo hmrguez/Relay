@@ -94,3 +94,59 @@ fn master_switch_cancels_pending_and_skips_new_reviews(cx: &mut TestAppContext) 
         assert!(!q.ready && !q.active && q.job.is_none() && q.outline.files.is_empty());
     });
 }
+#[gpui::test]
+fn search_accepts_navigation_letters_and_traces_both_directions(cx: &mut TestAppContext) {
+    let (dir, ide, cx) = review(cx, "unrelated");
+    let root = dir.path();
+    assert!(
+        Command::new("git")
+            .current_dir(root)
+            .arg("init")
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    fs::write(
+        root.join("job.ts"),
+        "export function kickJob() { return 1 }",
+    )
+    .unwrap();
+    fs::write(
+        root.join("view.ts"),
+        "import {kickJob} from './job';\nexport function render() { return kickJob() }",
+    )
+    .unwrap();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            v.panel = Panel::Commit;
+            v.act(A::Git(GitAction::Guided(G::Show(true))), w, cx);
+        })
+    });
+    cx.run_until_parked();
+    click(cx, "group-search");
+    cx.simulate_keystrokes("k i c k j o b");
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let q = &ide.read(cx).vcs.queues[0];
+        assert_eq!(q.query, "kickjob");
+        assert_eq!(q.ids().len(), 2);
+    });
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            assert_eq!(v.vcs.diff.path, "job.ts");
+            v.act(A::Git(GitAction::Guided(G::Related)), w, cx);
+            let q = &v.vcs.queues[0];
+            assert_eq!(q.ids().len(), 1);
+        })
+    });
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let g = &ide.read(cx).vcs;
+        assert_eq!(g.diff.path, "view.ts");
+        assert!(g.queues[0].checked.is_empty());
+    });
+}
