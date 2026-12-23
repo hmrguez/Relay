@@ -5,6 +5,7 @@ pub use activity::{Activity, AgentEvent};
 mod links;
 mod process;
 mod render;
+mod reply;
 use gpui::{prelude::*, *};
 use process::{Kind, Process};
 use std::{path::Path, sync::atomic::Ordering, time::Duration};
@@ -91,6 +92,9 @@ impl Terminal {
                                 }
                                 if let Some(status) = reports.status.take() {
                                     cx.emit(AgentEvent::Status(status));
+                                }
+                                if reports.agent.is_some() {
+                                    cx.emit(AgentEvent::Output);
                                 }
                                 cx.notify()
                             }

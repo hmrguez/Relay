@@ -70,7 +70,9 @@ The model button shows the session’s selected model, or **Model** until Relay 
 
 Click the terminal icon in the header for the full CLI or the book to return to Markdown. Codex keeps its terminal below the conversation and expands it for requests, errors, short panes or missing replies. Use the copy icon beside a message to copy its original Markdown.
 
-The conversation reads the local session log, so live output can appear in the terminal first. It shows up to 200 recent messages, starting with the last 8 MiB of the log. Images and HTML appear as text. Use the full terminal for older history or CLI features the conversation omits.
+While Codex or Claude Code is replying, Relay previews the text it can identify in the live terminal. The preview updates in chunks as the CLI draws them. When the CLI saves the reply, Relay replaces the preview with the original Markdown and enables copying. If Relay can't identify a reply, it waits for the log.
+
+The conversation shows up to 200 recent messages from the last 8 MiB of the local session log. Images and HTML appear as text. Use the full terminal for older history or CLI features the conversation omits.
 
 Sessions keep running as you navigate. They share the same files, branch, and Git index. To work on independent changes, use separate checkouts or worktrees. Switching projects or quitting Relay ends the running terminals.
 

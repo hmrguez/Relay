@@ -64,16 +64,29 @@ impl Ide {
         cx: &mut Cx,
     ) {
         // Find by entity, since a pending Codex chat changes IDs when indexed.
-        let Some(chat) = self
+        let Some(index) = self
             .sessions
             .chats
-            .iter_mut()
-            .find(|c| c.terminal.as_ref() == Some(term))
+            .iter()
+            .position(|c| c.terminal.as_ref() == Some(term))
         else {
             return;
         };
+        let preview = cx.global::<Preferences>().behavior.agent_markdown
+            && self.visible_chat() == Some(&self.sessions.chats[index].info.id);
+        let chat = &mut self.sessions.chats[index];
         let enabled = cx.global::<Preferences>().agent_enabled(chat.info.agent);
         match event {
+            AgentEvent::Output => {
+                if term.read(cx).ended() {
+                    chat.transcript.clear_live();
+                } else if preview
+                    && !chat.transcript.terminal_only
+                    && chat.activity == Activity::Working
+                {
+                    chat.transcript.preview(term, chat.info.agent, cx);
+                }
+            }
             AgentEvent::Thread(prefix) => {
                 if chat.pending && chat.thread_prefix.is_none() {
                     chat.thread_prefix = Some(prefix.clone());
@@ -84,6 +97,7 @@ impl Ide {
             }
             AgentEvent::Status(status) => {
                 chat.activity = *status;
+                chat.transcript.status(*status);
                 if let Some(draft) = &mut chat.composer {
                     draft.status(*status);
                 }
@@ -116,6 +130,9 @@ impl Ide {
                         self.persist();
                         if enabled && pending {
                             self.scan_chats(cx);
+                        }
+                        if preview {
+                            self.refresh_transcript(cx);
                         }
                     }
                     _ => {}

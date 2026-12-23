@@ -87,6 +87,7 @@ impl IdeAction for SessionAction {
             }
             Stop(id) => {
                 if let Some(c) = ide.sessions.chats.iter_mut().find(|c| c.info.id == id) {
+                    c.transcript.clear_live();
                     c.terminal = None
                 }
                 if ide.sessions.last_agent.as_ref() == Some(&id) {

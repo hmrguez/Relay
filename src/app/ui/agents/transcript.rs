@@ -12,7 +12,10 @@ impl Ide {
             let Some(chat) = ide.sessions.chats.iter().find(|c| c.info.id == id) else {
                 return div().into_any_element();
             };
-            let turn = &chat.transcript.messages[i];
+            let saved = chat.transcript.messages.get(i);
+            let Some(turn) = saved.or(chat.transcript.live.as_ref()) else {
+                return div().into_any_element();
+            };
             let msg = &turn.message;
             let key = SharedString::from(format!("reply-{id}-{}", msg.offset));
             let raw = msg.text.clone();
@@ -46,7 +49,7 @@ impl Ide {
                         .py(px(6.))
                 })
                 .child(body.w_auto().flex_auto())
-                .child(copy);
+                .when(saved.is_some(), |d| d.child(copy));
             row()
                 .w_full()
                 .justify_center()

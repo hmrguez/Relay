@@ -21,6 +21,7 @@ pub(super) struct Reports {
 }
 
 pub enum AgentEvent {
+    Output,
     Thread(String),
     Status(Activity),
 }
