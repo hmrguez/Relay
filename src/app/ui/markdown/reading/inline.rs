@@ -2,14 +2,18 @@ use super::*;
 use ::markdown::{ParseOptions, mdast::Node, to_mdast};
 use std::ops::Range;
 
+mod literal;
+pub(super) use literal::literal;
 mod paint;
 mod parse;
+mod source;
 
 // TextView's inline code highlight fills the line box. Keep the whole paragraph
 // in one shaped text layout so a padded, rounded span can wrap with its prose.
 #[derive(Default)]
 pub(super) struct Prose {
     text: String,
+    map: source::Map,
     spans: Vec<(usize, HighlightStyle)>,
     code: Vec<Range<usize>>,
     links: Vec<(Range<usize>, String)>,
@@ -73,7 +77,8 @@ pub(super) fn content(prose: Option<Prose>, source: &str, origin: Origin) -> Con
     })
 }
 
-pub(super) fn render(source: &str, origin: Origin, w: &mut Window, cx: &mut App) -> Div {
+pub(super) fn render(source: &str, preview: Option<Preview>, w: &mut Window, cx: &mut App) -> Div {
+    let origin = origin(&preview);
     let parse = || {
         let parsed = content(Prose::parse(source, origin), source, origin);
         (source.to_owned(), parsed)
@@ -84,15 +89,16 @@ pub(super) fn render(source: &str, origin: Origin, w: &mut Window, cx: &mut App)
     if cache.read(cx).0 != source {
         cache.update(cx, |v, _| *v = parse());
     }
-    render_content(cache.read(cx).1.clone(), origin, w, cx)
+    render_content(cache.read(cx).1.clone(), preview, w, cx)
 }
 
 pub(super) fn render_content(
     content: Content,
-    origin: Origin,
+    preview: Option<Preview>,
     w: &mut Window,
     cx: &mut App,
 ) -> Div {
+    let origin = origin(&preview);
     match content {
         Ok(prose) => {
             let init = |cx: &App| State {
@@ -108,15 +114,22 @@ pub(super) fn render_content(
             div().w_full().child(Paragraph {
                 prose,
                 state,
-                origin,
+                preview,
             })
         }
-        Err(text) => div().w_full().child(
-            TextView::markdown("prose", text, w, cx)
-                .style(TextViewStyle::default().paragraph_gap(rems(0.85)))
-                .h_auto()
-                .selectable(origin == Origin::Chat),
-        ),
+        Err(text) => {
+            let len = text.len();
+            div()
+                .relative()
+                .w_full()
+                .when_some(preview, |d, view| view.atomic(d, len))
+                .child(
+                    TextView::markdown("prose", text, w, cx)
+                        .style(TextViewStyle::default().paragraph_gap(rems(0.85)))
+                        .h_auto()
+                        .selectable(origin == Origin::Chat),
+                )
+        }
     }
     .when(origin == Origin::Editor && !wrap_preview(cx), |content| {
         div().w_full().child(
@@ -135,7 +148,7 @@ pub(super) fn render_content(
 struct Paragraph {
     prose: Rc<Prose>,
     state: Entity<State>,
-    origin: Origin,
+    preview: Option<Preview>,
 }
 
 impl RenderOnce for Paragraph {
@@ -143,7 +156,7 @@ impl RenderOnce for Paragraph {
         let Self {
             prose,
             state,
-            origin,
+            preview,
         } = self;
         let base = w.text_style();
         let mono = Theme::global(cx).mono_font_family.clone();
@@ -154,9 +167,10 @@ impl RenderOnce for Paragraph {
         if !prose.links.is_empty() {
             let (ranges, urls): (Vec<_>, Vec<_>) = prose.links.iter().cloned().unzip();
             let selection = state.clone();
+            let dragged = preview.as_ref().map(|p| p.dragged.clone());
             text = text.on_click(ranges, move |ix, _, cx| {
                 let s = selection.read(cx);
-                if s.anchor != s.end {
+                if s.anchor != s.end || dragged.as_ref().is_some_and(|d| d.get()) {
                     return;
                 }
                 cx.stop_propagation();
@@ -166,16 +180,24 @@ impl RenderOnce for Paragraph {
         let current = state.read(cx);
         let focus = current.focus.clone();
         let selection = current.anchor.min(current.end)..current.anchor.max(current.end);
-        let selected = (!selection.is_empty() && focus.is_focused(w)).then_some(selection.clone());
+        let selected = if let Some(view) = &preview {
+            let range = view.range(prose.text.len());
+            (!range.is_empty()).then_some(range)
+        } else {
+            (!selection.is_empty() && focus.is_focused(w)).then_some(selection.clone())
+        };
         let background = (!prose.code.is_empty() || selected.is_some())
             .then(|| paint::background(layout.clone(), prose.clone(), selected));
         div()
             .id("paragraph")
             .debug_selector(|| "prose".into())
             .relative()
+            .when_some(preview.clone(), |d, view| {
+                d.child(source::register(view, layout.clone(), prose.clone()))
+            })
             .children(background)
             .child(text)
-            .when(origin == Origin::Chat, |d| {
+            .when(preview.is_none(), |d| {
                 let down = state.clone();
                 let first = layout.clone();
                 d.key_context("TextView")

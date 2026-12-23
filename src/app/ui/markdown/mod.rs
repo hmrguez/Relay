@@ -7,6 +7,7 @@ mod history;
 mod interaction;
 mod popup;
 pub(super) mod reading;
+mod selection;
 mod view;
 
 type ContextMd<'a> = Context<'a, Markdown>;
@@ -20,6 +21,8 @@ struct Editing {
 
 pub(in crate::app) struct Markdown {
     pub(super) compact: std::cell::Cell<bool>,
+    focus: FocusHandle,
+    selection: selection::Selection,
     raw: Field,
     doc: Document,
     list: ListState,
@@ -39,7 +42,9 @@ fn wrap_preview(cx: &App) -> bool {
 impl Markdown {
     pub(in crate::app) fn new(raw: Field, cx: &mut App) -> Entity<Self> {
         let doc = Document::parse(&raw.read(cx).value());
-        cx.new(|_| Self {
+        cx.new(|cx| Self {
+            focus: cx.focus_handle(),
+            selection: Default::default(),
             compact: Default::default(),
             raw,
             list: ListState::new(doc.blocks.len() + 1, ListAlignment::Top, px(350.)),
@@ -73,6 +78,7 @@ impl Markdown {
     }
 
     fn edit(&mut self, i: usize, offset: usize, w: &mut Window, cx: &mut ContextMd) {
+        self.selection = Default::default();
         let block = &self.doc.blocks[i];
         let input = cx.new(|cx| {
             InputState::new(w, cx)
@@ -221,7 +227,7 @@ impl Render for Markdown {
             },
             |_, _, _, _| {},
         );
-        div()
+        self.gestures(cx)
             .size_full()
             .relative()
             .child(measure.absolute().inset_0())

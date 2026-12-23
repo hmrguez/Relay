@@ -87,6 +87,9 @@ impl Prose {
         } else {
             self.spans.push((self.text.len() - start, style));
         }
+        if origin == Origin::Editor {
+            self.map.add(node, source, start, &self.text[start..])?;
+        }
         Some(())
     }
 

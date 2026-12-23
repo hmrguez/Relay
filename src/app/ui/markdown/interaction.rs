@@ -1,6 +1,8 @@
 use super::{Markdown, code_input};
 use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext};
 
+mod selection;
+
 fn click(cx: &mut VisualTestContext, selector: &'static str) {
     let point = cx.debug_bounds(selector).expect(selector).center();
     cx.simulate_mouse_move(point, None, Modifiers::default());

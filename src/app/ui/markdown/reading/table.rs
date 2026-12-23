@@ -53,7 +53,13 @@ impl Table {
     }
 }
 
-pub(super) fn render(source: &str, origin: Origin, w: &mut Window, cx: &mut App) -> Option<Div> {
+pub(super) fn render(
+    source: &str,
+    preview: Option<Preview>,
+    w: &mut Window,
+    cx: &mut App,
+) -> Option<Div> {
+    let origin = origin(&preview);
     let cache = w.use_keyed_state(
         ("table-data", (origin == Origin::Chat) as usize),
         cx,
@@ -93,7 +99,12 @@ pub(super) fn render(source: &str, origin: Origin, w: &mut Window, cx: &mut App)
                 .when(*align == AlignKind::Center, |d| d.text_center())
                 .when_some(cells.get(c), |d, content| {
                     d.child(w.with_id(("cell", r * table.align.len() + c), |w| {
-                        inline::render_content(content.clone(), origin, w, cx)
+                        let mut view = preview.clone();
+                        if let Some(view) = &mut view {
+                            view.cell = r * table.align.len() + c;
+                            view.last_cell = r + 1 == table.rows.len() && c + 1 == cells.len();
+                        }
+                        inline::render_content(content.clone(), view, w, cx)
                     }))
                 });
             line = line.child(cell);

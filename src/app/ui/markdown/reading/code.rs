@@ -1,6 +1,7 @@
 use super::*;
 
-pub(super) fn panel(block: &Block, origin: Origin, w: &mut Window, cx: &mut App) -> Div {
+pub(super) fn panel(block: &Block, preview: Option<Preview>, w: &mut Window, cx: &mut App) -> Div {
+    let origin = origin(&preview);
     let lang = block
         .prefix
         .trim_start_matches(['`', '~'])
@@ -73,18 +74,27 @@ pub(super) fn panel(block: &Block, origin: Origin, w: &mut Window, cx: &mut App)
                 }),
         );
     let (font, height) = type_size(Kind::Code, false, false);
-    let style = TextViewStyle::default().code_block(
-        StyleRefinement::default()
-            .bg(transparent_black())
-            .p_0()
+    let code = if let Some(view) = preview {
+        inline::literal(&block.body, lang, view, w, cx)
             .font_family(Theme::global(cx).mono_font_family.clone())
             .text_size(px(font))
-            .line_height(px(height)),
-    );
-    let code = TextView::markdown("source", block.source(), w, cx)
-        .h_auto()
-        .style(style)
-        .selectable(origin == Origin::Chat);
+            .line_height(px(height))
+            .into_any_element()
+    } else {
+        let style = TextViewStyle::default().code_block(
+            StyleRefinement::default()
+                .bg(transparent_black())
+                .p_0()
+                .font_family(Theme::global(cx).mono_font_family.clone())
+                .text_size(px(font))
+                .line_height(px(height)),
+        );
+        TextView::markdown("source", block.source(), w, cx)
+            .h_auto()
+            .style(style)
+            .selectable(true)
+            .into_any_element()
+    };
     let source = div()
         .id("code-content")
         .debug_selector(|| "code-content".into())

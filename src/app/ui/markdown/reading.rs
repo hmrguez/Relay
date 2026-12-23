@@ -1,5 +1,6 @@
 use super::*;
 use gpui_component::text::{TextView, TextViewStyle};
+use selection::Preview;
 
 mod code;
 mod discussion;
@@ -11,6 +12,14 @@ mod table;
 pub(super) enum Origin {
     Editor,
     Chat,
+}
+
+fn origin(preview: &Option<Preview>) -> Origin {
+    if preview.is_some() {
+        Origin::Editor
+    } else {
+        Origin::Chat
+    }
 }
 
 pub(in crate::app::ui) const WIDTH: f32 = 736.;
@@ -89,9 +98,9 @@ pub(super) fn check(done: bool) -> Stateful<Div> {
         })
 }
 
-pub(super) fn body(block: &Block, origin: Origin, w: &mut Window, cx: &mut App) -> Div {
+pub(super) fn body(block: &Block, preview: Option<Preview>, w: &mut Window, cx: &mut App) -> Div {
     match block.kind {
-        Kind::Code => return code::panel(block, origin, w, cx),
+        Kind::Code => return code::panel(block, preview, w, cx),
         Kind::Metadata => {
             return col()
                 .debug_selector(|| "metadata".into())
@@ -118,13 +127,23 @@ pub(super) fn body(block: &Block, origin: Origin, w: &mut Window, cx: &mut App) 
                             .when(!wrap_preview(cx), |d| {
                                 d.overflow_x_scroll().whitespace_nowrap()
                             })
-                            .child(block.body.clone()),
+                            .child(if let Some(view) = preview {
+                                inline::literal(&block.body, "", view, w, cx).into_any_element()
+                            } else {
+                                block.body.clone().into_any_element()
+                            }),
                     )
                 });
         }
-        Kind::Divider => return div().py(px(11.)).child(div().h(px(1.)).bg(tone(EDGE))),
+        Kind::Divider => {
+            return div()
+                .relative()
+                .py(px(11.))
+                .when_some(preview, |d, view| view.atomic(d, 0))
+                .child(div().h(px(1.)).bg(tone(EDGE)));
+        }
         Kind::Other if block.body.contains('|') => {
-            if let Some(view) = table::render(&block.body, origin, w, cx) {
+            if let Some(view) = table::render(&block.body, preview.clone(), w, cx) {
                 return view;
             }
         }
@@ -133,9 +152,9 @@ pub(super) fn body(block: &Block, origin: Origin, w: &mut Window, cx: &mut App) 
     // Parse the heading as a heading. A synthetic prefix changes which
     // delimiters can open emphasis at the beginning of the line.
     if matches!(block.kind, Kind::Heading(_)) {
-        inline::render(&block.source(), origin, w, cx)
+        inline::render(&block.source(), preview, w, cx)
     } else {
-        inline::render(&block.body, origin, w, cx)
+        inline::render(&block.body, preview, w, cx)
     }
 }
 
@@ -152,7 +171,7 @@ fn read_only(blocks: &[Block], compact: bool, w: &mut Window, cx: &mut App) -> D
             _ if compact => (13., 19.),
             _ => type_size(block.kind, false, false),
         };
-        let text = w.with_id(i, |w| body(block, Origin::Chat, w, cx));
+        let text = w.with_id(i, |w| body(block, None, w, cx));
         let content = line(block, font, height)
             .flex_none()
             .w_full()

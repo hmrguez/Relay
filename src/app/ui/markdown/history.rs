@@ -1,6 +1,7 @@
 use super::*;
 impl Markdown {
     pub(super) fn sync(&mut self, typing: bool, w: &mut Window, cx: &mut ContextMd) {
+        self.selection = Default::default();
         let old = self.raw.read(cx).value();
         let new = self.doc.source();
         if old.as_str() != new {

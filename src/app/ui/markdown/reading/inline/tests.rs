@@ -25,12 +25,7 @@ fn chat_drag_copies_text_without_the_inline_padding(cx: &mut gpui::TestAppContex
                 w: &mut gpui::Window,
                 cx: &mut gpui::Context<Self>,
             ) -> impl gpui::IntoElement {
-                super::render(
-                    "Run `cargo test` with **care**.",
-                    super::Origin::Chat,
-                    w,
-                    cx,
-                )
+                super::render("Run `cargo test` with **care**.", None, w, cx)
             }
         }
         use gpui::AppContext;

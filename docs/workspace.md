@@ -119,6 +119,8 @@ The editor reads UTF-8 files up to 5 MB. File search respects ignore rules and i
 
 ## Write in Markdown
 
+Drag across text to select it in the rendered preview, even across blocks. **⌘C** copies the original Markdown, including formatting and line breaks.
+
 Click a paragraph, heading, or list item to edit it in place. Inline Markdown marks appear while you edit the block. **Raw** shows the entire source, and **Preview** returns to the document. Both views use the same file and autosave rules.
 
 If a file starts with YAML front matter between two `---` lines or TOML front matter between two `+++` lines, click **Metadata** to edit the fields. Relay keeps the delimiters in the source.

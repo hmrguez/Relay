@@ -93,13 +93,11 @@ impl Markdown {
                 .id(("read", i))
                 .debug_selector(|| format!("read-{i}"))
                 .cursor_text()
-                .on_click(cx.listener(move |v, _, w, cx| {
-                    if block_is_divider {
-                        v.insert(i, w, cx);
-                    } else {
-                        v.edit(i, usize::MAX, w, cx);
-                    }
-                }));
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|v, e: &MouseDownEvent, w, cx| v.press(e.position, w, cx)),
+                )
+                .on_click(cx.listener(move |v, _, w, cx| v.click(i, w, cx)));
             content.child(
                 if block.body.is_empty() && !block.kind.literal() && !block_is_divider {
                     item.text_color(tone(MUTED)).child(if i == 0 {
@@ -109,7 +107,7 @@ impl Markdown {
                     })
                 } else {
                     item.child(w.with_id(("md-body", i), |w| {
-                        reading::body(block, reading::Origin::Editor, w, cx)
+                        reading::body(block, Some(self.preview(i, w)), w, cx)
                     }))
                 },
             )
