@@ -14,6 +14,20 @@ Press **⌘4** or **⇧⌘R**. Relay opens the Commit panel and shows the first 
 - Scroll with the arrow keys, Page Up, Page Down, Home, and End. Escape returns from the diff.
 - Use the open-file arrow to edit the source or jump to a definition.
 
+## Review by group
+
+Choose **Groups** above the Commit change list or between **Files** and **Discussion** on a pull request. Files opens first. Relay remembers your choice separately for each project and each kind of review. Group analysis starts when you choose Groups or reopen a remembered Groups view.
+
+- **J** and **K** or the difference arrows step through groups. **Return** opens the selected group. Use the same keys to move through its edits. Navigation stops at each end. **Escape** returns to the overview, then to Files.
+- Select a changed line to follow its edit in the sidebar. The gutter marks the selected range. **−L** identifies a line on the old side. PR line numbers still open the comment box.
+- Choose **In this file** to list the file’s edits in source order. **Related** follows links such as a changed caller, a JSX prop or a matching cache tag. Use the magnifying glass to search by symbol, path or reason. Once the outline is ready, **File edits** in the Files diff opens the current file’s list.
+- Check an edit explicitly and click again to undo. **Unchecked** lists remaining work. Opening a group never checks it. These session checks are independent of staging, commit selection, PR Viewed, comments and approval.
+- Local review compares saved files with a fixed HEAD. When files change, use **Refresh** to replace the outline. Relay conservatively reopens changed files and affected checks. Switching projects, changing analysis rules or loading a different PR revision resets the relevant queue.
+
+TypeScript and TSX rules use syntax and explicit imports in the comparison to connect changed declarations and calls. Next.js and React hints flag likely routes, boundaries, mutations, effects and failure paths. These are inspection prompts. Dynamic imports, missing configuration, indirect calls and ambiguous bindings may remain unresolved. Other languages keep their line edits. **Unconnected changes** collects edits without a verified flow. Binary, unavailable and over-limit files have explicit entries. All edits stay accessible without automatic compression.
+
+Open **Settings → Review Groups** to adjust the rules, navigation, check retention and file or source size limits. Turn off **Enable review groups** and save to remove both Groups views, discard their queues and skip group analysis for future reviews. You can also disable local or PR groups individually. The analysis runs locally without executing project code. PRs may require GitHub reads for changed files, package manifests and TypeScript configuration at the two revisions.
+
 ## Review GitHub pull requests
 
 Install [GitHub CLI](https://cli.github.com/) and run `gh auth login` for github.com. Open **Git → Pull Requests** (⇧⌘P). Relay uses the current project’s GitHub repository. The refresh button reloads the list or the open review on demand.
