@@ -4,6 +4,7 @@ mod git;
 mod language;
 mod palette;
 mod project;
+mod review;
 mod sources;
 mod terminal;
 mod utils;

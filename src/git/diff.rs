@@ -1,14 +1,16 @@
 mod highlight;
 mod words;
 use super::git;
+use crate::review::Comparison;
 use anyhow::{Result, ensure};
 use highlight::{SourceLine, highlighted};
-use std::{path::Path, time::Duration};
+use std::{path::Path, sync::Arc};
 #[derive(Default)]
 pub struct Diff {
     pub path: String,
     pub left: String,
     pub right: String,
+    pub comparison: Option<Arc<Comparison>>,
     pub rows: Vec<Line>,
     pub unified: Vec<(usize, bool)>,
     pub unified_hunks: Vec<usize>,
@@ -104,7 +106,7 @@ pub fn diff(
     let mut d = Diff::for_path(path, revision);
     if let Some(Revision::Pull(source)) = revision {
         let (before, after) = source.read(root)?;
-        return compare(d, &before, &after, theme);
+        return render(d, Arc::new(Comparison::new(before, after)?), theme);
     }
     let (a, b) = if let Some(Revision::Against(base)) = revision {
         (base.clone(), String::new())
@@ -146,25 +148,35 @@ pub fn diff(
     } else {
         blob(&b)?
     };
-    compare(d, &before, &after, theme)
+    render(
+        d,
+        Arc::new(Comparison::new(before.into(), after.into())?),
+        theme,
+    )
 }
+#[cfg(test)]
 fn compare(
-    mut d: Diff,
+    d: Diff,
     before: &str,
     after: &str,
     theme: &gpui_component::highlighter::HighlightTheme,
 ) -> Result<Diff> {
+    render(
+        d,
+        Arc::new(Comparison::new(before.into(), after.into())?),
+        theme,
+    )
+}
+pub fn render(
+    mut d: Diff,
+    comparison: Arc<Comparison>,
+    theme: &gpui_component::highlighter::HighlightTheme,
+) -> Result<Diff> {
     let path = &d.path;
-    ensure!(
-        !before.contains('\0') && !after.contains('\0'),
-        "Binary files differ"
-    );
+    let [before, after] = &comparison.text;
     let mut old = highlighted(before, path, theme);
     let mut new = highlighted(after, path, theme);
-    let delta = similar::TextDiff::configure()
-        .timeout(Duration::from_millis(300))
-        .diff_lines(before, after);
-    for op in delta.ops() {
+    for op in &comparison.ops {
         let left = op.old_range();
         let right = op.new_range();
         let changed = op.tag() != similar::DiffTag::Equal;
@@ -192,6 +204,7 @@ fn compare(
             });
         }
     }
+    d.comparison = Some(comparison);
     words::highlight(&mut d.rows);
     d.compact = compact_rows(d.rows.iter().map(|l| l.changed));
     d.compact_unified = compact_rows(d.unified.iter().map(|(i, _)| d.rows[*i].changed));
