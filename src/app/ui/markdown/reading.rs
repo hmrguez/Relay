@@ -100,6 +100,13 @@ pub(super) fn check(done: bool) -> Stateful<Div> {
         })
 }
 
+fn metadata_language(block: &Block) -> &'static str {
+    match block.prefix.trim_end() {
+        "+++" => "toml",
+        _ => "yaml",
+    }
+}
+
 pub(super) fn body(block: &Block, preview: Option<Preview>, w: &mut Window, cx: &mut App) -> Div {
     match block.kind {
         Kind::Code => return code::panel(block, preview, w, cx),
@@ -130,7 +137,8 @@ pub(super) fn body(block: &Block, preview: Option<Preview>, w: &mut Window, cx: 
                                 d.overflow_x_scroll().whitespace_nowrap()
                             })
                             .child(if let Some(view) = preview {
-                                inline::literal(&block.body, "", view, w, cx).into_any_element()
+                                let lang = metadata_language(block);
+                                inline::literal(&block.body, lang, view, w, cx).into_any_element()
                             } else {
                                 block.body.clone().into_any_element()
                             }),
@@ -210,4 +218,33 @@ fn reading_row(blocks: &[Block], i: usize, compact: bool, text: Div) -> Stateful
     let gap = gap(blocks, i);
     let spacing = if compact { gap.min(9.) } else { gap };
     div().id(i).pt(px(spacing)).child(content)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Document, Rope, metadata_language};
+    use gpui_component::highlighter::{HighlightTheme, SyntaxHighlighter};
+
+    #[test]
+    fn frontmatter_keys_stand_out_from_string_values() {
+        let theme = HighlightTheme::default_dark();
+        for source in [
+            "---\ntitle: café\nauthor:\n  name: Alex\n---",
+            "+++  \r\ntitle = \"café\"\r\n[author]\r\nname = \"Alex\"\r\n+++",
+        ] {
+            let doc = Document::parse(source);
+            let block = &doc.blocks[0];
+            let mut syntax = SyntaxHighlighter::new(metadata_language(block));
+            syntax.update(None, &Rope::from(block.body.as_str()));
+            let styles = syntax.styles(&(0..block.body.len()), &theme);
+            let color = |word: &str| {
+                let at = block.body.find(word).unwrap();
+                let (_, style) = styles.iter().find(|(r, _)| r.contains(&at)).unwrap();
+                style.color
+            };
+            assert!(color("title").is_some());
+            assert_eq!(color("title"), color("name"));
+            assert_ne!(color("title"), color("café"));
+        }
+    }
 }
