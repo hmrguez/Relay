@@ -1,6 +1,6 @@
 mod browse;
 use anyhow::{Result, bail};
-pub use browse::{PageRequest, Relation, RelationKind};
+pub use browse::{DatabaseTarget, PageRequest, Relation, RelationKind};
 use rusqlite::{Connection, OpenFlags, types::ValueRef};
 use std::{collections::HashMap, path::Path};
 

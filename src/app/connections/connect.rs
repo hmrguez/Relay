@@ -79,6 +79,12 @@ impl Ide {
                     if index.is_none() {
                         v.settings.sources.push(s.clone())
                     } else {
+                        let old = &v.settings.sources[i];
+                        if old.host != s.host || old.port != s.port || old.database != s.database {
+                            v.settings
+                                .recent_tables
+                                .retain(|t| t.target != DatabaseTarget::Postgres(i));
+                        }
                         v.settings.sources[i] = s.clone()
                     }
                     v.persist();
@@ -107,7 +113,10 @@ impl Ide {
                 if request == Request::Console {
                     v.console.view = DataView::Console;
                 }
-                if switch || request == Request::Console {
+                if let Request::Table(relation) = request {
+                    v.open_table(relation, w, cx);
+                    v.focus_page(w, cx);
+                } else if switch || request == Request::Console {
                     v.visit(Page::DataSource, cx);
                     v.focus_page(w, cx)
                 }

@@ -1,14 +1,22 @@
 use super::*;
 use crate::sources::{Source, quote};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DatabaseTarget {
+    Sqlite(PathBuf),
+    Postgres(usize),
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct Relation {
     pub schema: Option<String>,
     pub name: String,
     pub kind: RelationKind,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum RelationKind {
     Table,
     View,

@@ -1,4 +1,5 @@
 use super::Agent;
+use crate::database::{DatabaseTarget, Relation};
 use crate::utils::config;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -13,6 +14,15 @@ pub struct SessionResult {
     pub failed: bool,
 }
 
+#[derive(Serialize, Deserialize)]
+pub struct RecentTable {
+    pub target: DatabaseTarget,
+    pub relation: Relation,
+    // Consecutive tables share one Data Source page in the window's back stack.
+    #[serde(skip)]
+    pub history_index: Option<usize>,
+}
+
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -25,6 +35,7 @@ pub struct Settings {
     pub results: HashMap<String, SessionResult>,
     pub agent: Agent,
     pub recent: Vec<PathBuf>,
+    pub recent_tables: Vec<RecentTable>,
     pub databases: Vec<PathBuf>,
     pub sources: Vec<crate::sources::Source>,
     pub sidebar: f32,
@@ -39,6 +50,38 @@ pub struct Settings {
     pub commit_height: f32,
 }
 impl Settings {
+    pub fn remember_table(&mut self, target: DatabaseTarget, relation: &Relation, index: usize) {
+        self.recent_tables.retain(|t| {
+            t.target != target
+                || t.relation.schema != relation.schema
+                || t.relation.name != relation.name
+        });
+        self.recent_tables.insert(
+            0,
+            RecentTable {
+                target,
+                relation: relation.clone(),
+                history_index: Some(index),
+            },
+        );
+        self.recent_tables.truncate(80);
+    }
+
+    pub fn remove_source(&mut self, i: usize) {
+        self.sources.remove(i);
+        self.recent_tables.retain_mut(|table| {
+            if let DatabaseTarget::Postgres(index) = &mut table.target {
+                if *index == i {
+                    return false;
+                }
+                if *index > i {
+                    *index -= 1;
+                }
+            }
+            true
+        });
+    }
+
     fn path(root: &Path) -> PathBuf {
         use std::hash::{DefaultHasher, Hash, Hasher};
         let mut h = DefaultHasher::new();

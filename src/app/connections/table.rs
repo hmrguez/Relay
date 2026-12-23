@@ -12,6 +12,20 @@ pub(in crate::app) struct Table {
 
 impl Ide {
     pub(in crate::app) fn open_table(&mut self, relation: Relation, w: &mut Window, cx: &mut Cx) {
+        self.visit(Page::DataSource, cx);
+        if relation.kind != RelationKind::Columns {
+            let target = self
+                .console
+                .db
+                .clone()
+                .map(DatabaseTarget::Sqlite)
+                .or_else(|| self.data.active.map(DatabaseTarget::Postgres));
+            if let Some(target) = target {
+                self.settings
+                    .remember_table(target, &relation, self.history.len());
+                self.persist();
+            }
+        }
         let filter = cx.new(|cx| {
             InputState::new(w, cx)
                 .placeholder("Filter rows…")
@@ -71,7 +85,6 @@ impl Ide {
             more: false,
             loading: false,
         }));
-        self.visit(Page::DataSource, cx);
         self.load_page(cx);
     }
 

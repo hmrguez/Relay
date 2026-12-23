@@ -16,6 +16,8 @@ Click the chevron beside the active source to hide or show its tables, schemas, 
 
 Click a SQLite or PostgreSQL table or view to open a read-only grid. To write SQL, right-click the database in Data and choose **Open Query Console**. The terminal icon in Data opens the active database’s console. Browsing tables on the same connection keeps your SQL draft and last results.
 
+Press **⌘E** to reopen a table or view you’ve browsed in this project. Search by table, schema, or database name and press **Return** to open it on its original connection. Removing a connection also removes its tables from recent results.
+
 Press **⌘F** in the grid or click **Filter rows** to search the whole table. Click **All columns** to narrow the search to one column. Relay treats the text literally, including `%` and `_`. Filtering starts at the first page. Clear the field to see all rows.
 
 Use the arrows below the grid to move between pages or return to the first row. The page size menu offers 25, 50, 100 or 200 rows. Refresh reloads the current page. Rows can move between pages if the database changes.

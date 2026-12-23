@@ -43,7 +43,7 @@ pub fn install(cx: &mut App) {
             vec![
                 item("New File…", ActionId::NewFile),
                 item("Open Project…", ActionId::Project),
-                item("Recent Files and Sessions", ActionId::Recent),
+                item("Recent Files, Sessions, and Tables", ActionId::Recent),
                 MenuItem::separator(),
                 item("Save All", ActionId::Save),
                 item("Close Editor", ActionId::Close),

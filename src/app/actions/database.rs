@@ -12,6 +12,7 @@ pub enum DatabaseAction {
     Open(PathBuf),
     Preview(Relation),
     OpenConsole(DatabaseTarget),
+    OpenTable(DatabaseTarget, Relation),
     PageOffset(usize),
     PageSize(usize),
     FilterColumn(Option<String>),
@@ -53,6 +54,8 @@ impl IdeAction for DatabaseAction {
             }
             Forget(path) => {
                 ide.settings.databases.retain(|p| p != &path);
+                let target = DatabaseTarget::Sqlite(path.clone());
+                ide.settings.recent_tables.retain(|t| t.target != target);
                 if ide.console.db.as_ref() == Some(&path) {
                     ide.reset_connection(w, cx);
                     if ide.page == Page::DataSource {
@@ -75,7 +78,8 @@ impl IdeAction for DatabaseAction {
                 ide.open_table(t, w, cx);
                 ide.focus_page(w, cx)
             }
-            OpenConsole(target) => ide.open_console(target, w, cx),
+            OpenConsole(target) => ide.open_database(target, None, w, cx),
+            OpenTable(target, t) => ide.open_database(target, Some(t), w, cx),
             PageOffset(offset) => {
                 if let DataView::Table(t) = &mut ide.console.view
                     && !t.loading

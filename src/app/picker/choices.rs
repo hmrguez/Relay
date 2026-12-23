@@ -231,7 +231,11 @@ impl Ide {
                 .collect(),
             _ => vec![],
         };
-        choices.retain(|(title, _, _)| utils::fuzzy(title, &q).is_some());
+        choices.retain(|(title, hint, action)| {
+            utils::fuzzy(title, &q).is_some()
+                || matches!(action, Sql(DatabaseAction::OpenTable(..)))
+                    && utils::fuzzy(hint, &q).is_some()
+        });
         choices
     }
 }

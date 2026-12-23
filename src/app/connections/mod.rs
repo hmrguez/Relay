@@ -2,11 +2,6 @@ use super::*;
 mod actions;
 mod console;
 pub(super) use console::{Console, DataView};
-#[derive(Clone, PartialEq, Eq)]
-pub enum DatabaseTarget {
-    Sqlite(PathBuf),
-    Postgres(usize),
-}
 mod table;
 pub(super) use table::Table;
 mod connect;
@@ -85,6 +80,7 @@ enum Request {
     Save,
     Open,
     Console,
+    Table(Relation),
     More,
 }
 impl Ide {

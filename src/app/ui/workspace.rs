@@ -91,7 +91,7 @@ impl Ide {
                 .child(spacer())
                 .child(tool(
                     "history",
-                    "Recent Files and Sessions",
+                    "Recent Files, Sessions, and Tables",
                     A::Pick(Picker::Recent),
                     cx,
                 )),

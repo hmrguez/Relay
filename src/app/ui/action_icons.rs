@@ -56,11 +56,13 @@ pub(super) fn command(action: &A) -> &'static str {
         A::Terminal(ShellAction::Toggle | ShellAction::Select(_)) => "square-terminal",
         A::Sql(DatabaseAction::FilterColumn(_)) => "filter",
         A::Sql(DatabaseAction::PageSize(_) | DatabaseAction::PageOffset(_)) => "frame",
-        A::Sql(DatabaseAction::Preview(rel)) => match rel.kind {
-            crate::database::RelationKind::Columns => "columns",
-            crate::database::RelationKind::Table => "frame",
-            crate::database::RelationKind::View => "eye",
-        },
+        A::Sql(DatabaseAction::Preview(rel) | DatabaseAction::OpenTable(_, rel)) => {
+            match rel.kind {
+                crate::database::RelationKind::Columns => "columns",
+                crate::database::RelationKind::Table => "frame",
+                crate::database::RelationKind::View => "eye",
+            }
+        }
         A::Sql(DatabaseAction::Create) => "new-db",
         A::Sql(DatabaseAction::ToggleWrites) => "compose",
         A::Sql(DatabaseAction::Query) => "play",

@@ -1,8 +1,9 @@
 use super::*;
 impl Ide {
-    pub(in crate::app) fn open_console(
+    pub(in crate::app) fn open_database(
         &mut self,
         target: DatabaseTarget,
+        table: Option<Relation>,
         w: &mut Window,
         cx: &mut Cx,
     ) {
@@ -21,12 +22,20 @@ impl Ide {
                 else {
                     return;
                 };
-                self.connect_source(s.clone(), Some(i), Request::Console, w, cx);
+                let request = table.map_or(Request::Console, Request::Table);
+                self.console.visible = true;
+                self.connect_source(s.clone(), Some(i), request, w, cx);
                 return;
             }
             DatabaseTarget::Postgres(_) => {}
         }
-        SourceAction::Console.perform(self, w, cx)
+        if let Some(relation) = table {
+            self.console.visible = true;
+            self.open_table(relation, w, cx);
+            self.focus_page(w, cx);
+        } else {
+            SourceAction::Console.perform(self, w, cx)
+        }
     }
 }
 impl IdeAction for SourceAction {
@@ -102,7 +111,7 @@ impl IdeAction for SourceAction {
             ToggleChildren => ide.data.children_collapsed = !ide.data.children_collapsed,
             Forget(i) => {
                 ide.data.id += 1;
-                ide.settings.sources.remove(i);
+                ide.settings.remove_source(i);
                 if ide.data.active == Some(i) {
                     ide.reset_connection(w, cx);
                     ide.history.retain(|(p, _)| *p != Page::DataSource);

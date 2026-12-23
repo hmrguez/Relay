@@ -13,12 +13,34 @@ impl Ide {
         )
     }
 
+    fn database_hint(&self, target: &DatabaseTarget) -> Option<String> {
+        match target {
+            DatabaseTarget::Sqlite(path) => {
+                let mut label = name(path);
+                if self
+                    .settings
+                    .databases
+                    .iter()
+                    .any(|other| other != path && other.file_name() == path.file_name())
+                    && let Some(parent) = path.parent()
+                {
+                    label.push_str(&format!(" · {}", parent.display()));
+                }
+                Some(label)
+            }
+            DatabaseTarget::Postgres(index) => {
+                let source = self.settings.sources.get(*index)?;
+                Some(format!("{} · {}", source.name, source.database))
+            }
+        }
+    }
+
     pub(super) fn recent_choices(
         &self,
         prefs: &Preferences,
         file: impl Fn(&PathBuf) -> Choice,
     ) -> Vec<Choice> {
-        // Only this window's navigation history orders files and sessions together.
+        // Only this window's navigation history orders files, sessions and tables together.
         // Interleave older entries in their respective list order.
         let mut files = HashMap::new();
         let mut sessions = HashMap::new();
@@ -41,7 +63,7 @@ impl Ide {
         }
         let older = self.history.len() + 1;
         let paths = self.settings.recent.iter().enumerate().map(|(i, path)| {
-            let rank = files.get(path).copied().unwrap_or(older + 2 * i);
+            let rank = files.get(path).copied().unwrap_or(older + 3 * i);
             (rank, file(path))
         });
         let chats = self
@@ -53,10 +75,29 @@ impl Ide {
                 let rank = sessions
                     .get(&chat.info.id)
                     .copied()
-                    .unwrap_or(older + 2 * i + 1);
+                    .unwrap_or(older + 3 * i + 1);
                 (rank, self.session_choice(&chat.info, true))
             });
-        let mut rows: Vec<_> = paths.chain(chats).collect();
+        let tables = self
+            .settings
+            .recent_tables
+            .iter()
+            .enumerate()
+            .filter_map(|(i, table)| {
+                let hint = self.database_hint(&table.target)?;
+                let relation = &table.relation;
+                let title = match &relation.schema {
+                    Some(schema) => format!("{schema}.{}", relation.name),
+                    None => relation.name.clone(),
+                };
+                let rank = table
+                    .history_index
+                    .and_then(|index| self.history.len().checked_sub(index))
+                    .unwrap_or(older + 3 * i + 2);
+                let action = DatabaseAction::OpenTable(table.target.clone(), relation.clone());
+                Some((rank, (title, hint, IdeCommand::Sql(action))))
+            });
+        let mut rows: Vec<_> = paths.chain(chats).chain(tables).collect();
         rows.sort_by_key(|(rank, _)| *rank);
         rows.into_iter().map(|(_, row)| row).collect()
     }
@@ -65,13 +106,14 @@ impl Ide {
 #[cfg(test)]
 mod tests {
     use super::{
-        Agent, EditorAction, Ide, IdeCommand, Page, Picker, Preferences, Session, SessionAction,
+        Agent, DatabaseTarget, EditorAction, Ide, IdeCommand, Page, Picker, Preferences, Relation,
+        RelationKind, Session, SessionAction,
     };
     use crate::app::sessions::Chat;
     use gpui::{AppContext, TestAppContext};
 
     #[gpui::test]
-    fn cmd_e_searches_recent_files_and_sessions(cx: &mut TestAppContext) {
+    fn cmd_e_searches_recent_files_sessions_and_tables(cx: &mut TestAppContext) {
         cx.update(|cx| {
             gpui_component::init(cx);
             let mut prefs = Preferences::default();
@@ -109,6 +151,18 @@ mod tests {
                     .insert("thread".into(), "Review notes".into());
                 v.history.push((Page::Agent("thread".into()), None));
                 v.history.push((Page::File(path.clone()), None));
+                let db = root.path().join("project.db");
+                v.settings.databases.push(db.clone());
+                v.settings.remember_table(
+                    DatabaseTarget::Sqlite(db),
+                    &Relation {
+                        name: "items".into(),
+                        schema: None,
+                        kind: RelationKind::Table,
+                    },
+                    v.history.len(),
+                );
+                v.history.push((Page::DataSource, None));
                 v.history.push((Page::Agent("thread".into()), None));
                 v
             });
@@ -124,7 +178,7 @@ mod tests {
             let rows = v.choices(cx);
             assert_eq!(
                 rows.iter().map(|r| r.0.as_str()).collect::<Vec<_>>(),
-                ["Review notes", "notes.md", "older", "other.md"]
+                ["Review notes", "items", "notes.md", "older", "other.md"]
             );
             assert_eq!(rows[0].1, "Codex");
         });
@@ -137,3 +191,6 @@ mod tests {
         });
     }
 }
+
+#[cfg(test)]
+mod table_tests;

@@ -31,7 +31,11 @@ impl IdeCommand {
             | Back
             | Forward
             | Sql(DatabaseAction::Open(_))
-            | Sql(DatabaseAction::Preview(_) | DatabaseAction::OpenConsole(_))
+            | Sql(
+                DatabaseAction::Preview(_)
+                | DatabaseAction::OpenConsole(_)
+                | DatabaseAction::OpenTable(..),
+            )
             | Data(SourceAction::Open(_) | SourceAction::Folder(_) | SourceAction::Console)
             | Git(GitAction::Diff(..) | GitAction::CompareFile(..) | GitAction::Pull(_)) => {
                 area != Area::Workspace
