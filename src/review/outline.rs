@@ -23,6 +23,7 @@ pub struct Outline {
     pub edits: Vec<Edit>,
     pub groups: Vec<Group>,
     pub owners: Vec<usize>,
+    pub origins: BTreeMap<usize, Arc<super::origin::Match>>,
     pub config_id: u64,
 }
 pub struct Edit {
@@ -59,6 +60,7 @@ impl Outline {
             ..Default::default()
         };
         let mut trees = Vec::new();
+        let mut tree_budget = 4_000_000usize;
         let mut scopes = BTreeMap::new();
         let mut seeds = Vec::new();
         for (index, f) in out.files.iter().enumerate() {
@@ -67,7 +69,7 @@ impl Outline {
                 "Cancelled"
             );
             let text = f.source.as_ref().ok();
-            let syntax: [Syntax; 2] = std::array::from_fn(|i| {
+            let mut syntax: [Syntax; 2] = std::array::from_fn(|i| {
                 let Some(c) = text else {
                     return Syntax::default();
                 };
@@ -161,6 +163,17 @@ impl Outline {
                     links: vec![],
                 });
             }
+            // Bound retained parser memory independently of the source budget.
+            if let Some(c) = text {
+                let size = c.text.iter().map(|t| t.len()).sum::<usize>();
+                if rules.origins && size <= tree_budget {
+                    tree_budget -= size;
+                } else {
+                    for side in &mut syntax {
+                        side.tree = None;
+                    }
+                }
+            }
             trees.push(syntax);
         }
         use std::hash::{DefaultHasher, Hash, Hasher};
@@ -175,6 +188,9 @@ impl Outline {
                 &mut out, &trees, &scopes, &configs, &mut seeds, rules.next, cancelled,
             )?
         }
+        if rules.origins {
+            super::origin::find(&mut out, &trees, rules, cancelled)?;
+        }
         // Unexplained sites are a checklist, not evidence for a common behavior.
         let mut unconnected = BTreeMap::new();
         for (i, e) in out.edits.iter().enumerate() {
@@ -188,53 +204,5 @@ impl Outline {
         }
         out.order(seeds, rules);
         Ok(out)
-    }
-
-    fn order(&mut self, seeds: Vec<usize>, rules: super::Rules) {
-        let mut groups = BTreeMap::<usize, Vec<usize>>::new();
-        for (id, seed) in seeds.into_iter().enumerate() {
-            groups.entry(seed).or_default().push(id)
-        }
-        let key = |id: &usize| {
-            let e = &self.edits[*id];
-            (
-                if rules.prioritize {
-                    (e.rank, rules::priority(&e.reason))
-                } else {
-                    (0, 0)
-                },
-                &self.files[e.file].path,
-                e.spans[0].lines.start,
-                e.spans[1].lines.start,
-            )
-        };
-        for (seed, mut members) in groups {
-            members.sort_by_key(key);
-            let e = &self.edits[seed];
-            let f = &self.files[e.file];
-            let path = f.path(usize::from(!e.spans[1].lines.is_empty()));
-            let label = if e.symbol.is_empty() {
-                path.rsplit('/').next().unwrap()
-            } else {
-                &e.symbol
-            };
-            let title = if e.symbol.is_empty() && members.len() > 1 && e.links.is_empty() {
-                "Unconnected changes".into()
-            } else if rules.next
-                && let Some(route) = rules::route(path)
-            {
-                format!("{label} · {route}")
-            } else {
-                label.into()
-            };
-            self.groups.push(Group { title, members });
-        }
-        self.groups.sort_by_key(|g| key(&g.members[0]));
-        self.owners = vec![usize::MAX; self.edits.len()];
-        for (i, g) in self.groups.iter().enumerate() {
-            for id in &g.members {
-                self.owners[*id] = i
-            }
-        }
     }
 }

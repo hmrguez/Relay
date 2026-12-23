@@ -2,9 +2,13 @@ use super::pulls::pr;
 use super::*;
 use vcs::pulls::{Action as P, Tab};
 mod gutter;
+mod origin;
 mod rows;
 impl Ide {
     pub(in crate::app::ui) fn diff_view(&self, cx: &Cx) -> Div {
+        if let Some(view) = self.origin_view(cx) {
+            return view;
+        }
         let g = &self.vcs;
         let diff = &g.diff;
         let opening_pull = diff.loading && diff.path.is_empty();

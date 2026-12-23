@@ -1,47 +1,6 @@
 use super::*;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Section {
-    General,
-    Appearance,
-    Layout,
-    Editor,
-    Saving,
-    Preview,
-    Project,
-    Search,
-    Languages,
-    Sessions,
-    Terminal,
-    Git,
-    Groups,
-    Data,
-    Keys,
-}
-
-impl Section {
-    pub const ALL: &[(Self, &str, &str)] = &[
-        (Self::General, "General", "settings-2"),
-        (Self::Appearance, "Appearance", "palette"),
-        (Self::Layout, "Layout", "layout-dashboard"),
-        (Self::Editor, "Editor", "compose"),
-        (Self::Saving, "Saving", "save"),
-        (Self::Preview, "Previews", "eye"),
-        (Self::Project, "Project", "folder"),
-        (Self::Search, "Search", "search"),
-        (Self::Languages, "Languages", "book-open"),
-        (Self::Sessions, "Sessions", "agents"),
-        (Self::Terminal, "Terminal", "square-terminal"),
-        (Self::Git, "Git", "branch"),
-        (Self::Groups, "Review Groups", "review"),
-        (Self::Data, "Data", "db"),
-        (Self::Keys, "Shortcuts", "keyboard"),
-    ];
-    pub fn label(self) -> &'static str {
-        Self::ALL.iter().find(|s| s.0 == self).unwrap().1
-    }
-}
-
+pub use super::section::Section;
 pub use super::setting::Setting;
 
 // Declare typed runtime fields, their persisted defaults and UI metadata together.
@@ -226,6 +185,12 @@ catalog! {
         group_next: bool = true => "Next.js conventions", "Show route paths and flag server, client, redirect and cache changes.";
         group_react: bool = true => "React effects and forms", "Flag effect, key, callback and form target changes.";
         group_risk: bool = true => "Prioritize sensitive edits", "Lead with guards, writes and runtime boundaries. Turn off to order by path and line.";
+    }
+    Groups "Advanced refactor matching" {
+        group_origins: bool = true => "Compare with origin", "Look for moved or renamed TypeScript declarations. Show a read-only comparison with the previous block.";
+        group_fragments: bool = true => "Component splits and extractions", "Include statement runs and JSX subtrees when matching origins.";
+        group_similar: bool = true => "Moves with edits", "Use rare token sequences to find possible origins and highlight remaining differences.";
+        group_copies: bool = true => "Possible copies", "Include unchanged original blocks in files touched by this review.";
     }
     Groups "Navigation" {
         group_gutter: bool = true => "Highlight active edit", "Mark the selected range in the diff gutter.";

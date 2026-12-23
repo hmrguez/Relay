@@ -88,6 +88,7 @@ impl Queue {
             (Some(i), Level::File(_)) => Level::File(new.edits[i].file),
             _ => Level::Overview,
         };
+        self.comparing = false;
         self.local = snapshot.local;
         self.outline = new;
         self.stale = false;

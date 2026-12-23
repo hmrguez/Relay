@@ -3,6 +3,7 @@ use actions::{SHORTCUTS, Shortcut, chord};
 mod apply;
 mod catalog;
 mod options;
+mod section;
 mod setting;
 mod shortcuts;
 pub use catalog::{Behavior, SETTINGS, Section, Setting};

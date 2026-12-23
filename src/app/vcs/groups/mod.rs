@@ -20,6 +20,10 @@ impl Behavior {
     }
     fn rules(self) -> Rules {
         Rules {
+            origins: self.group_origins,
+            fragments: self.group_fragments,
+            similar: self.group_similar,
+            copies: self.group_copies,
             syntax: self.group_syntax,
             next: self.group_next,
             react: self.group_react,
@@ -38,6 +42,7 @@ impl Behavior {
 #[derive(Clone, Copy, PartialEq)]
 pub enum Action {
     Show(bool),
+    Compare(bool),
     Inspect,
     Select(usize),
     Check(usize),
@@ -62,6 +67,7 @@ pub enum Level {
 }
 #[derive(Default)]
 pub struct Queue {
+    pub comparing: bool,
     pub active: bool,
     pub search: Option<Field>,
     pub query: String,

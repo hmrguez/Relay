@@ -19,6 +19,7 @@ impl Ide {
         {
             return;
         }
+        self.vcs.queues[i].comparing = action == Action::Compare(true);
         if let Action::FileEdits(file) = action {
             let q = &mut self.vcs.queues[i];
             if !q.ready || q.stale || q.job.is_some() {
@@ -78,6 +79,7 @@ impl Ide {
             return;
         }
         match action {
+            Action::Compare(_) => (),
             Action::Check(id) => q.check(id),
             Action::ToggleCheck => {
                 if let Some(id) = q.current {
@@ -88,7 +90,8 @@ impl Ide {
                 if matches!(
                     q.level,
                     Level::Overview | Level::Links(_) | Level::Search | Level::File(_)
-                ) {
+                ) || matches!(q.level, Level::Group(n) if n != q.outline.owners[id])
+                {
                     q.level = Level::Group(q.outline.owners[id]);
                 }
                 q.current = Some(id);
@@ -154,6 +157,7 @@ impl Ide {
             (None, false) => ids.last(),
         };
         if let Some(&id) = target {
+            q.comparing = false;
             q.current = Some(id);
             q.anchor = None;
             self.jump_group(i, false, cx)
@@ -198,6 +202,7 @@ impl Ide {
         let action = match key.key.as_str() {
             "j" | "k" => GitAction::Next(key.key == "j"),
             "enter" => GitAction::Guided(Action::Inspect),
+            "escape" if q.comparing => GitAction::Guided(Action::Compare(false)),
             "escape" => GitAction::Guided(if self.vcs.queues[i].level == Level::Overview {
                 Action::Show(false)
             } else {

@@ -202,6 +202,7 @@ fn disabling_rules_still_accounts_for_every_operation_and_stops_pending_analysis
         links: false,
         next: false,
         prioritize: false,
+        ..Rules::default()
     };
     let out = Outline::build(files(), Configs::default(), rules, &Default::default()).unwrap();
     assert_eq!(out.edits.len(), 1);
@@ -210,3 +211,4 @@ fn disabling_rules_still_accounts_for_every_operation_and_stops_pending_analysis
     assert_eq!(out.groups[0].title, "route.ts");
     assert!(Outline::build(files(), Configs::default(), rules, &true.into()).is_err());
 }
+mod origins;

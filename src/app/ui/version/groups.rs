@@ -140,6 +140,24 @@ impl Ide {
         {
             view = view.child(text_field(field).flex_none())
         }
+        if let Some(origin) = out.origins.get(&current) {
+            view = view.child(
+                click("compare-origin", guided(G::Compare(!q.comparing)), cx)
+                    .debug_selector(|| "compare-origin".into())
+                    .text_color(tone(LINK))
+                    .h(px(26.))
+                    .flex_none()
+                    .child(if q.comparing {
+                        "Return to diff"
+                    } else {
+                        "Compare with origin"
+                    })
+                    .tooltip({
+                        let label = origin.label.clone();
+                        move |w, cx| Tooltip::new(label.clone()).build(w, cx)
+                    }),
+            );
+        }
         let ids = q.ids();
         if ids.is_empty() {
             view = view.child(

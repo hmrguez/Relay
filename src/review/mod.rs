@@ -121,6 +121,8 @@ mod tests {
     }
 }
 mod next;
+mod order;
+mod origin;
 mod outline;
 mod rules;
 mod syntax;
@@ -132,6 +134,10 @@ mod cases;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Rules {
+    pub origins: bool,
+    pub fragments: bool,
+    pub similar: bool,
+    pub copies: bool,
     pub syntax: bool,
     pub next: bool,
     pub react: bool,
@@ -141,6 +147,10 @@ pub struct Rules {
 impl Default for Rules {
     fn default() -> Self {
         Self {
+            origins: true,
+            fragments: true,
+            similar: true,
+            copies: true,
             syntax: true,
             next: true,
             react: true,

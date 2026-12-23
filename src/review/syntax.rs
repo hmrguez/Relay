@@ -14,6 +14,7 @@ pub struct Scope {
 
 #[derive(Default)]
 pub struct Syntax {
+    pub tree: Option<tree_sitter::Tree>,
     pub cuts: Vec<usize>,
     pub scopes: Vec<Scope>,
     pub imports: BTreeMap<String, (String, String)>,
@@ -64,6 +65,8 @@ impl Syntax {
                     s.uses.sort_by_key(|u| u.0);
                     s.cuts.sort_unstable();
                     s.cuts.dedup();
+                    drop(cursor);
+                    s.tree = Some(tree);
                     return s;
                 }
             }
