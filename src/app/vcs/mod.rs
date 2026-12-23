@@ -80,6 +80,7 @@ pub struct Vcs {
     details: u64,
     diff_id: u64,
     draft: String,
+    draft_revision: u64,
 }
 impl Vcs {
     pub fn new(w: &mut Window, cx: &mut Cx) -> Self {
@@ -97,6 +98,8 @@ impl Vcs {
                         ide.vcs.branch_rows.take();
                     } else if field == ide.vcs.search {
                         ide.vcs.commit_rows = Default::default();
+                    } else if field == ide.vcs.message {
+                        ide.vcs.draft_revision += 1;
                     }
                 }
                 cx.notify()
@@ -145,6 +148,7 @@ impl Vcs {
             details: 0,
             diff_id: 0,
             draft: String::new(),
+            draft_revision: 0,
         }
     }
     pub fn current(&self) -> Option<&Commit> {

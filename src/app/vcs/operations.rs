@@ -13,7 +13,22 @@ impl Ide {
         self.vcs.busy = true;
         let title = op.label();
         self.status = format!("{title}…");
-        let commit = matches!(op, Op::Commit { .. });
+        let submitted = if let Op::Commit {
+            paths, msg, amend, ..
+        } = &op
+        {
+            let checks = paths
+                .iter()
+                .filter_map(|file| {
+                    let slot = self.vcs.checked.get(&file.path)?;
+                    Some((file.path.clone(), slot.clone()))
+                })
+                .collect::<Vec<_>>();
+            Some((self.vcs.draft_revision, msg.clone(), *amend, checks))
+        } else {
+            None
+        };
+        let commit = submitted.is_some();
         let task = cx
             .background_executor()
             .spawn(async move { git::run(&root, &op) });
@@ -33,10 +48,23 @@ impl Ide {
                     g.console = true;
                     v.shells.visible = false
                 }
-                if ok && commit {
-                    g.amend = false;
-                    g.message.update(cx, |s, cx| s.set_value("", w, cx));
-                    g.checked.clear()
+                if ok && let Some((revision, message, amend, checks)) = submitted {
+                    // A hook or push can finish after the next draft is underway.
+                    if g.draft_revision == revision
+                        && g.amend == amend
+                        && g.message.read(cx).value().as_str() == message
+                    {
+                        g.amend = false;
+                        g.message.update(cx, |s, cx| s.set_value("", w, cx));
+                    }
+                    for (path, slot) in checks {
+                        if g.checked
+                            .get(&path)
+                            .is_some_and(|active| Arc::ptr_eq(active, &slot))
+                        {
+                            g.checked.remove(&path);
+                        }
+                    }
                 }
                 g.output = format!("> {title}\n{}\n\n{}", output.trim(), g.output)
                     .chars()

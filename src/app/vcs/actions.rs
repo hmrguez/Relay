@@ -123,6 +123,7 @@ impl IdeAction for GitAction {
             }
             Amend => {
                 g.amend = !g.amend;
+                g.draft_revision += 1;
                 let message = if g.amend {
                     g.draft = g.message.read(cx).value().into();
                     g.repo.last.clone()
