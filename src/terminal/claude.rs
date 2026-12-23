@@ -2,6 +2,8 @@ use super::{Activity, Terminal};
 use crate::project::claude_model;
 use anyhow::{Result, ensure};
 use vt100::Screen;
+mod usage;
+pub use usage::ClaudeUsage;
 
 #[derive(Default, Debug, PartialEq, Eq)]
 pub struct ClaudeScreen {

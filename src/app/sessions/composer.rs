@@ -93,7 +93,21 @@ impl Ide {
         }
         let draft = chat.composer.as_mut().unwrap();
         let term = chat.terminal.as_ref().unwrap().read(cx);
+        let terminal_focused = term.focus.is_focused(w);
         let mut screen = term.claude_screen();
+        if draft.panel == Some(ClaudePanel::Usage) && !screen.ready {
+            if let Some(reading) = term.claude_usage() {
+                self.sessions.usage.observe(reading, cx);
+            }
+        } else if draft.panel.is_none()
+            && screen.ready
+            && screen.progress.is_none()
+            && draft.started.is_none()
+            && !matches!(chat.activity, Activity::Working | Activity::Blocked)
+            && w.is_window_active()
+        {
+            self.sessions.usage.poll(&self.root, cx);
+        }
         // Keep the session's choice when the banner scrolls out of view.
         if screen.model.is_none() {
             screen.model.clone_from(&draft.screen.model);
@@ -112,7 +126,7 @@ impl Ide {
             || (draft.entered_menu && screen.ready)
         {
             draft.open(None);
-            if term.focus.is_focused(w) {
+            if terminal_focused {
                 w.focus(&draft.input.focus_handle(cx));
             }
             cx.notify();

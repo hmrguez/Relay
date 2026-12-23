@@ -79,6 +79,7 @@ fn files_survive_controls_and_send_once_in_a_narrow_split(cx: &mut TestAppContex
         "{add:?} {send:?}"
     );
     assert!(cx.debug_bounds("/model").unwrap().right() <= send.left());
+    assert!(cx.debug_bounds("usage-—").is_some());
 
     cx.simulate_keystrokes("c h e c k enter");
     assert!(rx.try_recv().is_err(), "no writes before Claude is ready");
@@ -118,7 +119,12 @@ fn files_survive_controls_and_send_once_in_a_narrow_split(cx: &mut TestAppContex
                 "\x1b[2J\x1b[H\x1b[?25h❯ /model\r\n  ⎿  Set model to custom-long-model-name-for-testing\r\n❯ ",
             );
         } else {
+            display(cx, "\x1b[2J\x1b[HCurrent session\r\n ██████████ 100% used");
             display(cx, ready);
+            let percent = cx.debug_bounds("usage-100%").unwrap();
+            let usage = cx.debug_bounds("/usage").unwrap();
+            assert!(percent.left() >= usage.left() && percent.right() <= usage.right());
+            assert!(usage.right() <= cx.debug_bounds("/model").unwrap().left());
         }
         assert_eq!(model(cx), "custom-long-model-name-for-testing");
         let send = cx.debug_bounds("send-prompt").unwrap();

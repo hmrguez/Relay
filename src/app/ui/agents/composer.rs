@@ -1,3 +1,4 @@
+mod controls;
 use super::*;
 use crate::app::ui::markdown::reading::WIDTH;
 use sessions::{Chat, ClaudePanel, Composer};
@@ -101,35 +102,8 @@ impl Ide {
                 draft.screen.mode.unwrap_or("Claude Code").into(),
                 false,
             ))
-            .children([ClaudePanel::Usage, ClaudePanel::Model].map(|panel| {
-                let enabled = !busy && !blocked;
-                let label = panel.button_label(chat).to_owned();
-                let command = panel.command().unwrap();
-                button_control(row().id(command))
-                    .debug_selector(move || command.to_string())
-                    .h(px(26.))
-                    .px(px(5.))
-                    .rounded(px(7.))
-                    .min_w_0()
-                    .when(panel == ClaudePanel::Usage, |d| d.flex_none())
-                    .gap(px(4.))
-                    .child(div().truncate().child(label.clone()))
-                    .when(panel == ClaudePanel::Model, |d| d.child(down()))
-                    .when(enabled, |d| {
-                        d.cursor_pointer().hover(|d| d.bg(tone(SELECTED))).on_click(
-                            cx.listener(move |v, _, w, cx| v.live_panel(Some(panel), w, cx)),
-                        )
-                    })
-                    .when(!enabled, |d| d.opacity(0.5))
-                    .tooltip(move |w, cx| {
-                        let hint = if enabled {
-                            command
-                        } else {
-                            "Available when Claude is idle"
-                        };
-                        Tooltip::new(format!("{label} · {hint}")).build(w, cx)
-                    })
-            }))
+            .child(self.claude_control(ClaudePanel::Usage, chat, cx))
+            .child(self.claude_control(ClaudePanel::Model, chat, cx))
             .child(send);
         let paste = draft.input.clone();
         let field = div()

@@ -1,5 +1,5 @@
 mod claude;
-pub use claude::ClaudeScreen;
+pub use claude::{ClaudeScreen, ClaudeUsage};
 mod activity;
 pub use activity::{Activity, AgentEvent};
 mod links;

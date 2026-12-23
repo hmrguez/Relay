@@ -110,6 +110,9 @@ impl Ide {
                         }
                     }
                     Activity::Done | Activity::Error => {
+                        if chat.info.agent == Agent::Claude {
+                            self.sessions.usage.turn_finished();
+                        }
                         let viewed = w.is_window_active()
                             && self.visible_chat() == Some(&id)
                             && self.latest_visible(&id, cx);

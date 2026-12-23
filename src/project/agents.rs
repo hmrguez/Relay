@@ -18,6 +18,10 @@ pub enum Agent {
     Claude,
 }
 impl Agent {
+    pub fn claude_program() -> String {
+        std::env::var("RELAY_CLAUDE").unwrap_or_else(|_| "claude".into())
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Codex => "Codex",
@@ -46,7 +50,7 @@ impl Agent {
                 (path, args)
             }
             Self::Claude => (
-                std::env::var("RELAY_CLAUDE").unwrap_or_else(|_| "claude".into()),
+                Self::claude_program(),
                 vec![
                     if resume { "--resume" } else { "--session-id" }.into(),
                     id.to_owned(),

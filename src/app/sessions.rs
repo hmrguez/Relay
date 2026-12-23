@@ -6,10 +6,12 @@ mod history;
 pub(super) use composer::Composer;
 pub(super) use controls::ClaudePanel;
 mod transcript;
+mod usage;
 use super::*;
 #[derive(Default)]
 pub(super) struct Sessions {
     history_dirty: bool,
+    pub(super) usage: usage::Usage,
     pub(super) chats: Vec<Chat>,
     pub(super) last_agent: Option<String>,
     pub(super) show_archived: bool,
@@ -241,10 +243,8 @@ impl Ide {
 }
 
 #[cfg(test)]
+mod composer_test;
+#[cfg(test)]
 mod tests;
-
 #[cfg(test)]
 mod transcript_test;
-
-#[cfg(test)]
-mod composer_test;
