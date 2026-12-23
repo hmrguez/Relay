@@ -149,6 +149,8 @@ impl Ide {
             sessions: sessions_visible(self.panel, self.zoom),
             committing,
             query: self.page == Page::DataSource
+                && matches!(self.zoom, None | Some(Area::Workspace))
+                && self.console.sql.focus_handle(cx).is_focused(w)
                 && matches!(self.console.view, crate::app::DataView::Console),
             database: self.console.visible,
             review: self.page == Page::Review,

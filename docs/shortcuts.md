@@ -58,7 +58,7 @@ Use the arrow keys and Return in the Project tree and search results. Left colla
 | ⇧⌘K | Review the push confirmation |
 | ⌃. or right-click in the editor | Show Git actions for the current file or selected lines |
 | ⌃Return | Add a data source while Database is open |
-| ⌘Return | Commit checked files from the message field or run the SQL console |
+| ⌘Return | Commit checked files from the message field or run SQL from the focused query editor |
 
 ## Arrange the workspace
 
