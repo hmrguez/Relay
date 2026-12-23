@@ -88,7 +88,7 @@ mod tests {
         let (_, cx) = cx.add_window_view(|w, cx| {
             let text = "Long **word** with `code` and café. ".repeat(5);
             let section = format!("## {text}\n\n{text}\n\n- {text}\n- [x] {text}\n\n> {text}\n\n");
-            let raw = code_input("markdown", section.repeat(7).into(), w, cx);
+            let raw = code_input("markdown", section.repeat(7), w, cx);
             let md = Markdown::new(raw, cx);
             doc = Some(md.clone());
             gpui_component::Root::new(md, w, cx)
