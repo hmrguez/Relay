@@ -10,6 +10,7 @@ pub struct Diff {
     pub path: String,
     pub left: String,
     pub right: String,
+    pub rollback: Option<Arc<super::rollback::Rollback>>,
     pub comparison: Option<Arc<Comparison>>,
     pub rows: Vec<Line>,
     pub unified: Vec<(usize, bool)>,
@@ -119,7 +120,10 @@ pub fn diff(
         d.left = parent.chars().take(8).collect();
         (parent, h.to_owned())
     } else {
-        ("HEAD".into(), String::new())
+        let rollback = Arc::new(super::rollback::Rollback::capture(root, path)?);
+        let head = rollback.before().to_owned();
+        d.rollback = Some(rollback);
+        (head, String::new())
     };
     let blob = |rev: &str| -> Result<String> {
         if rev.is_empty() {
@@ -137,6 +141,9 @@ pub fn diff(
     };
     let before = blob(&a)?;
     let file = root.join(path);
+    if let Some(local) = d.rollback.clone() {
+        return compare(d, &before, local.after(), theme);
+    }
     let after = if b.is_empty() {
         if file.is_symlink() {
             file.read_link()?.to_string_lossy().to_string()

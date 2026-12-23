@@ -3,6 +3,7 @@ mod history;
 mod operation;
 pub mod pulls;
 pub mod review;
+mod rollback;
 mod status;
 #[cfg(test)]
 mod tests;

@@ -28,7 +28,7 @@ pub enum Operation {
     Fetch,
     Pull,
     Push,
-    Restore(String),
+    Restore(std::sync::Arc<super::rollback::Rollback>),
     Stage(String),
     Unstage(String),
 }
@@ -66,7 +66,7 @@ impl Operation {
                     "Checkout"
                 }
             ),
-            Self::Restore(p) => format!("Discard all staged and unstaged changes to {p}"),
+            Self::Restore(p) => format!("Discard all staged and unstaged changes to {}", p.path),
             Self::Stage(p) => format!("Add {p}"),
             Self::Unstage(p) => format!("Unstage {p}"),
             Self::Fetch => "Fetch".into(),
@@ -137,17 +137,7 @@ pub fn run(root: &Path, op: &Operation) -> Result<String> {
         Push => git(root, &["push"]),
         Stage(p) => git(root, &["add", "--", p]),
         Unstage(p) => git(root, &["restore", "--staged", "--", p]),
-        Restore(p) => git(
-            root,
-            &[
-                "restore",
-                "--source=HEAD",
-                "--staged",
-                "--worktree",
-                "--",
-                p,
-            ],
-        ),
+        Restore(p) => p.run(root),
         Commit {
             paths,
             msg,

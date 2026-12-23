@@ -75,7 +75,10 @@ impl Body {
                 format!("Delete {b} locally if it has been merged. The remote branch will be kept.")
             }
             Restore(p) => {
-                format!("Discard all staged and unstaged changes to {p}. This cannot be undone.")
+                format!(
+                    "Discard staged and unstaged changes to {}? The Git console will show the local backup location.",
+                    p.path
+                )
             }
             Rebase(_) | SwitchRebase(..) => {
                 format!("{}. This rewrites local commit history.", op.label())
@@ -188,7 +191,7 @@ mod tests {
         assert!(create.description.contains("topic from main"));
         assert!(!create.caution);
         for op in [
-            Op::Restore("notes.txt".into()),
+            Op::Restore(Default::default()),
             Op::Delete("topic".into()),
             Op::Rebase("main".into()),
             Op::Push,

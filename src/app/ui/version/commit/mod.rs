@@ -58,17 +58,22 @@ impl Ide {
                 A::Git(GitAction::Refresh),
                 cx,
             ));
-        if let Some(c) = g.repo.changes.iter().find(|c| {
-            self.page == Page::Review
-                && g.revision.is_none()
-                && c.path == g.diff.path
-                && c.code != "??"
-                && !c.code.contains('A')
-        }) {
+        if let Some(rollback) = &g.diff.rollback
+            && !g.busy
+            && !g.diff.loading
+            && g.error.is_empty()
+            && g.repo.changes.iter().any(|c| {
+                self.page == Page::Review
+                    && g.revision.is_none()
+                    && c.path == g.diff.path
+                    && c.code != "??"
+                    && !c.code.contains('A')
+            })
+        {
             tools = tools.child(tool(
                 "undo-2",
                 "Rollback File…",
-                A::Git(GitAction::Run(Op::Restore(c.path.clone()))),
+                A::Git(GitAction::Run(Op::Restore(rollback.clone()))),
                 cx,
             ));
         } else {
