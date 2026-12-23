@@ -150,3 +150,56 @@ fn search_accepts_navigation_letters_and_traces_both_directions(cx: &mut TestApp
         assert!(g.queues[0].checked.is_empty());
     });
 }
+#[gpui::test]
+fn saving_settings_disables_a_remembered_review_and_drops_snapshot(cx: &mut TestAppContext) {
+    let (dir, ide, cx) = review(cx, "hello");
+    assert!(
+        Command::new("git")
+            .current_dir(dir.path())
+            .arg("init")
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            v.settings.review_groups = [true, true];
+            v.act(A::Review, w, cx)
+        })
+    });
+    cx.run_until_parked();
+    cx.update(|_, cx| assert!(ide.read(cx).vcs.diff.comparison.is_some()));
+    click(cx, "review-Files");
+    click(cx, "file-groups");
+    cx.update(|_, cx| assert!(matches!(ide.read(cx).vcs.queues[0].level, Level::File(0))));
+    cx.simulate_keystrokes("cmd-,");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("cmd-f");
+    cx.simulate_input("enable review groups");
+    cx.run_until_parked();
+    click(cx, "hit-Enable review groups");
+    click(cx, "switch-Enable review groups");
+    click(cx, "save-settings");
+    let prefs: Preferences =
+        serde_json::from_slice(&fs::read(dir.path().join("preferences.json")).unwrap()).unwrap();
+    assert!(!prefs.behavior.review_groups);
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            assert!(v.vcs.diff.comparison.is_none());
+            assert!(!v.vcs.queues[0].active && !v.vcs.queues[0].ready);
+            v.act(A::Review, w, cx)
+        })
+    });
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let g = &ide.read(cx).vcs;
+        assert!(
+            g.queues
+                .iter()
+                .all(|q| q.job.is_none() && !q.ready && !q.active)
+        );
+        assert!(g.diff.comparison.is_none());
+        assert!(!g.diff.rows.is_empty());
+    });
+}

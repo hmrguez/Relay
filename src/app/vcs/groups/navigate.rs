@@ -19,6 +19,21 @@ impl Ide {
         {
             return;
         }
+        if let Action::FileEdits(file) = action {
+            let q = &mut self.vcs.queues[i];
+            if !q.ready || q.stale || q.job.is_some() {
+                return;
+            }
+            let Some(id) = q.outline.edits.iter().position(|e| e.file == file) else {
+                return;
+            };
+            if !q.current.is_some_and(|id| q.outline.edits[id].file == file) {
+                q.current = Some(id);
+                q.anchor = None;
+            }
+            q.level = Level::File(file);
+            return self.group_action(Action::Show(true), w, cx);
+        }
         if let Action::Show(on) = action {
             if pull {
                 self.vcs.pulls.tab = if on {

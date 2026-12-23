@@ -59,6 +59,8 @@ impl Ide {
         cx.observe_window_activation(w, |v, w, cx| {
             if !w.is_window_active() {
                 v.save_buffers(editor::SaveTrigger::WindowInactive, w, cx);
+            } else if v.vcs.queues[0].ready && v.panel == Panel::Commit && !v.vcs.busy {
+                v.git_refresh(false, cx);
             }
         })
         .detach();

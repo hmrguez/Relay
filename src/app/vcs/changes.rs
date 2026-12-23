@@ -59,6 +59,9 @@ impl Ide {
                 }
                 let prefs = cx.global::<Preferences>().behavior;
                 let q = &mut g.queues[0];
+                if review && !prefs.group_remember {
+                    q.active = false
+                }
                 if watch && q.ready && q.local != stamp {
                     q.stale = true
                 }
@@ -109,6 +112,7 @@ impl Ide {
         }
     }
     pub(super) fn show_diff(&mut self, path: String, hash: Option<String>, cx: &mut Cx) {
+        self.vcs.queues[0].active = false;
         self.visit(Page::Review, cx);
         self.load_diff(path, hash.map(git::Revision::Commit), false, cx)
     }
@@ -119,7 +123,16 @@ impl Ide {
         preserve: bool,
         cx: &mut Cx,
     ) {
-        let source = preserve.then(|| self.vcs.diff.comparison.clone()).flatten();
+        let source = if preserve
+            && cx
+                .global::<Preferences>()
+                .behavior
+                .groups(matches!(hash, Some(git::Revision::Pull(_))))
+        {
+            self.vcs.diff.comparison.clone()
+        } else {
+            None
+        };
         self.request_diff(path, hash, preserve, source, None, cx)
     }
     pub(super) fn request_diff(

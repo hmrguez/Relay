@@ -14,6 +14,25 @@ impl Ide {
             g.pull_source().map(|s| s.number)
         };
         let unified = g.unified;
+        let grouped = self.group_mode().map(|i| &g.queues[i]).filter(|q| q.ready);
+        let mode = usize::from(g.pull_source().is_some());
+        let file_edits = if cx.global::<Preferences>().behavior.groups(mode == 1)
+            && ((mode == 0 && self.panel == Panel::Commit && g.revision.is_none())
+                || (mode == 1
+                    && self.panel == Panel::Pulls
+                    && !g.pulls.browsing
+                    && g.pulls.tab == Tab::Files
+                    && g.pull_index().is_some()))
+        {
+            let q = &g.queues[mode];
+            q.outline
+                .files
+                .iter()
+                .position(|f| f.path == diff.path)
+                .filter(|_| q.ready && !q.active && !q.stale && q.job.is_none())
+        } else {
+            None
+        };
         // Keep stack navigation available with the sidebar closed or on the PR list.
         let stack = g
             .pulls
@@ -100,7 +119,25 @@ impl Ide {
                     )
                     .child(spacer())
                     .map(|d| {
-                        if !diff.loading {
+                        if let Some(q) = grouped
+                            && !diff.loading
+                        {
+                            let ids = q.ids();
+                            let pos = ids
+                                .iter()
+                                .position(|&id| Some(id) == q.selected())
+                                .map_or(0, |i| i + 1);
+                            let label = if q.level == vcs::groups::Level::Overview {
+                                "Group"
+                            } else {
+                                "Edit"
+                            };
+                            if pos == 0 {
+                                d.child(dim(format!("{} edits", ids.len())))
+                            } else {
+                                d.child(dim(format!("{label} {pos} / {}", ids.len())))
+                            }
+                        } else if !diff.loading {
                             d.child(dim(format!(
                                 "{} / {}",
                                 (g.hunk + 1).min(diff.hunks.len()),
@@ -153,6 +190,20 @@ impl Ide {
                         } else {
                             d.child(header(&diff.left)).child(header(&diff.right))
                         }
+                    })
+                    .when_some(file_edits, |d, i| {
+                        d.child(
+                            click(
+                                "file-groups",
+                                super::groups::guided(vcs::groups::Action::FileEdits(i)),
+                                cx,
+                            )
+                            .debug_selector(|| "file-groups".into())
+                            .px(px(5.))
+                            .text_size(px(12.))
+                            .text_color(tone(LINK))
+                            .child("File edits"),
+                        )
                     })
                     .when(g.horizontal.overflowing(), |d| {
                         d.child(

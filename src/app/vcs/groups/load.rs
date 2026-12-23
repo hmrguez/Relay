@@ -13,7 +13,23 @@ impl Ide {
         } else {
             None
         };
+        // Keep the first ordinary diff usable while a remembered local queue loads.
+        if i == 0
+            && self.page == Page::Review
+            && !self.vcs.queues[0].ready
+            && let Some(file) = self.vcs.repo.changes.first()
+            && (self.vcs.revision.is_some()
+                || !self
+                    .vcs
+                    .repo
+                    .changes
+                    .iter()
+                    .any(|f| f.path == self.vcs.diff.path))
+        {
+            self.load_diff(file.path.clone(), None, false, cx)
+        }
         let load = self.load_id;
+        let diff_id = self.vcs.diff_id;
         let root = self.root.clone();
         let job = Arc::new(Job::default());
         let q = &mut self.vcs.queues[i];
@@ -45,7 +61,8 @@ impl Ide {
                     }
                     Ok(snapshot) => {
                         q.publish(snapshot, prefs.group_resume);
-                        if v.group_mode() == Some(i)
+                        if diff_id == v.vcs.diff_id
+                            && v.group_mode() == Some(i)
                             && v.page == Page::Review
                             && (i == 0 || !v.vcs.pulls.busy)
                         {

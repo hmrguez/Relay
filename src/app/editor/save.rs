@@ -86,6 +86,9 @@ impl Ide {
                 cx.notify();
                 return false;
             }
+            if self.vcs.queues[0].ready {
+                self.vcs.queues[0].stale = true
+            }
             b.original = value;
             b.stamp = stamp(path);
             b.state = SaveState::Clean;
