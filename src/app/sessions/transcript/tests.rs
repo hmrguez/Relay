@@ -1,4 +1,4 @@
-use super::super::transcript_test::open_session;
+use super::super::transcript_test::{click, hover, open_session};
 use super::{Agent, Transcript, editor, fs, terminal};
 use gpui::{
     Modifiers, ScrollDelta, ScrollWheelEvent, TestAppContext, VisualTestContext, point, px,
@@ -33,7 +33,7 @@ fn live_reply_is_repainted_in_place_then_replaced_by_saved_markdown(cx: &mut Tes
         ide.update(cx, |v, cx| v.agent_event(&term, &Status(Working), w, cx));
     });
     output(cx, b"");
-    assert!(cx.debug_bounds("message-2").is_some());
+    hover(cx, "message-2");
     assert!(cx.debug_bounds("copy-message-2").is_none());
     append(cx, r#"{"type":"user","message":{"content":"question"}}"#);
     output(cx, b"\x1b[2;7Ho \x1b[1mwor\x1b[0m");
@@ -57,9 +57,8 @@ fn live_reply_is_repainted_in_place_then_replaced_by_saved_markdown(cx: &mut Tes
         assert_eq!(view.messages.len(), 4);
         assert_eq!(view.list.as_ref().unwrap().item_count(), 4);
     });
-    let copy = cx.debug_bounds("copy-message-3").unwrap().center();
-    cx.simulate_click(copy, Modifiers::default());
-    cx.run_until_parked();
+    hover(cx, "message-3");
+    click(cx, "copy-message-3");
     assert_eq!(
         cx.read_from_clipboard().unwrap().text().unwrap(),
         "Hello **world**!"
@@ -222,9 +221,8 @@ fn long_stream_uses_scrollable_rows_and_keeps_the_reading_position(cx: &mut Test
     cx.simulate_click(jump, Modifiers::default());
     cx.run_until_parked();
     assert_eq!(list.logical_scroll_top().item_ix, list.item_count());
-    let at = cx.debug_bounds("copy-message-2").unwrap().center();
-    cx.simulate_click(at, Modifiers::default());
-    cx.run_until_parked();
+    hover(cx, "message-69");
+    click(cx, "copy-message-2");
     assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), source);
 }
 

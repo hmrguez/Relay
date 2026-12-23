@@ -8,6 +8,7 @@ impl Ide {
             return div().flex_1().min_h_0();
         };
         let id = chat.info.id.clone();
+        let hover_key = SharedString::from(format!("message-hover-{id}"));
         let render = cx.processor(move |ide, i: usize, w, cx| {
             let Some(chat) = ide.sessions.chats.iter().find(|c| c.info.id == id) else {
                 return div().into_any_element();
@@ -44,21 +45,6 @@ impl Ide {
             let last = index + 1 == turn.rows();
             let msg = &turn.message;
             let key = SharedString::from(format!("reply-{id}-{}-{index}", msg.offset));
-            let raw = msg.text.clone();
-            let copy = row()
-                .id("copy-markdown")
-                .debug_selector(move || format!("copy-message-{message_index}"))
-                .flex_none()
-                .size(px(20.))
-                .justify_center()
-                .rounded(px(5.))
-                .cursor_pointer()
-                .hover(|d| d.bg(tone(HOVER)))
-                .tooltip(|w, cx| Tooltip::new("Copy Markdown").build(w, cx))
-                .on_click(move |_, _, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(raw.to_string()));
-                })
-                .child(icon("copy").size(px(11.)));
             let body = w.with_id(key.clone(), |w| {
                 if turn.rows() == 1 {
                     reading::message(&turn.blocks, w, cx)
@@ -66,29 +52,45 @@ impl Ide {
                     reading::message_row(&turn.blocks, index, w, cx)
                 }
             });
-            let block = row()
-                .id(key)
+            // A long reply spans several list items. Share the hovered row so
+            // any of them can reveal the single toolbar below the last one.
+            let hovered = w.use_keyed_state(hover_key.clone(), cx, |_, _| None);
+            let target = (msg.offset, index);
+            let show_toolbar = last
+                && hovered
+                    .read(cx)
+                    .is_some_and(|(offset, _)| offset == msg.offset);
+            let block = body
                 .debug_selector(move || format!("message-{i}"))
-                .items_end()
-                .gap(px(8.))
-                .when(!msg.user, |d| d.w_full())
+                .w_auto()
+                .flex_auto()
                 .when(msg.user, |d| {
-                    d.max_w(relative(0.9))
-                        .my(px(6.))
-                        .bg(tone(RAISED))
-                        .rounded(px(11.))
-                        .pl(px(12.))
-                        .pr(px(7.))
-                        .py(px(6.))
+                    d.bg(tone(RAISED)).rounded(px(11.)).px(px(12.)).py(px(6.))
+                });
+            let message = row()
+                .id(key)
+                .relative()
+                .when_else(
+                    msg.user,
+                    |d| d.max_w(relative(0.9)).mt(px(6.)),
+                    |d| d.w_full(),
+                )
+                // Keep the gap and toolbar inside the same hover target.
+                .when(last, |d| d.pb(px(26.)))
+                .on_hover(move |inside, _, cx| {
+                    if *inside || *hovered.read(cx) == Some(target) {
+                        hovered.write(cx, inside.then_some(target));
+                    }
                 })
-                .child(body.w_auto().flex_auto())
-                .when_else(last, |d| d.child(copy), |d| d.pr(px(28.)));
+                .child(block)
+                .when(show_toolbar, |d| {
+                    d.child(message_toolbar(msg, message_index))
+                });
             row()
                 .w_full()
                 .justify_center()
                 .px(px(20.))
                 .when(index == 0, |d| d.pt(px(6.)))
-                .when(last, |d| d.pb(px(6.)))
                 .whitespace_normal()
                 .text_size(px(14.))
                 .line_height(px(22.))
@@ -97,7 +99,7 @@ impl Ide {
                         .w_full()
                         .max_w(px(reading::WIDTH))
                         .justify_end()
-                        .child(block),
+                        .child(message),
                 )
                 .into_any_element()
         });
@@ -111,6 +113,36 @@ impl Ide {
                 d.child(scroll_to_bottom(state.clone(), cx))
             })
     }
+}
+
+fn message_toolbar(message: &project::Message, index: usize) -> Div {
+    let raw = message.text.clone();
+    let copy = row()
+        .id("copy-markdown")
+        .debug_selector(move || format!("copy-message-{index}"))
+        .flex_none()
+        .size(px(20.))
+        .justify_center()
+        .rounded(px(5.))
+        .cursor_pointer()
+        .hover(|d| d.bg(tone(HOVER)))
+        .tooltip(|w, cx| Tooltip::new("Copy Markdown").build(w, cx))
+        .on_click(move |_, _, cx| {
+            cx.write_to_clipboard(ClipboardItem::new_string(raw.to_string()));
+        })
+        .child(icon("copy").size(px(12.)));
+    row()
+        .absolute()
+        .bottom_0()
+        .when_else(message.user, |d| d.right_0(), |d| d.left_0())
+        .gap(px(2.))
+        .p(px(1.))
+        .bg(tone(RAISED))
+        .border_1()
+        .border_color(tone(EDGE))
+        .rounded(px(7.))
+        .shadow_sm()
+        .child(copy)
 }
 
 fn scroll_to_bottom(state: ListState, cx: &Cx) -> Div {

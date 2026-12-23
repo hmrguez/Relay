@@ -48,8 +48,21 @@ pub(super) fn open_session(
     (root, ide, cx)
 }
 
+pub(super) fn hover(cx: &mut VisualTestContext, id: &'static str) {
+    let at = cx.debug_bounds(id).expect(id).center();
+    cx.simulate_mouse_move(at, None, Modifiers::default());
+    cx.run_until_parked();
+}
+
+pub(super) fn click(cx: &mut VisualTestContext, action: &'static str) {
+    hover(cx, action);
+    let at = cx.debug_bounds(action).unwrap().center();
+    cx.simulate_click(at, Modifiers::default());
+    cx.run_until_parked();
+}
+
 #[gpui::test]
-fn compact_messages_keep_copy_at_the_bottom_right(cx: &mut TestAppContext) {
+fn hover_toolbar_sits_below_each_message_on_its_own_side(cx: &mut TestAppContext) {
     let (root, ide, cx) = open_session(cx);
     let long = "Please review these changes. ".repeat(6);
     writeln!(
@@ -73,16 +86,28 @@ fn compact_messages_keep_copy_at_the_bottom_right(cx: &mut TestAppContext) {
             assert!(user.left() > reply.left(), "{user:?} {reply:?}");
             assert_eq!(user.right(), reply.right());
         }
-        for (id, message) in [
-            ("copy-message-0", prompt),
-            ("copy-message-1", reply),
-            ("copy-message-2", wrapped),
+        for (id, action, message) in [
+            ("message-0", "copy-message-0", prompt),
+            ("message-1", "copy-message-1", reply),
+            ("message-2", "copy-message-2", wrapped),
         ] {
-            let copy = cx.debug_bounds(id).unwrap();
-            assert!(copy.size.width < px(24.) && copy.size.height < px(24.));
-            let inset = px(0.)..=px(8.);
-            assert!(inset.contains(&(message.right() - copy.right())));
-            assert!(inset.contains(&(message.bottom() - copy.bottom())));
+            hover(cx, id);
+            let copy = cx.debug_bounds(action).unwrap();
+            assert_eq!(cx.debug_bounds(id).unwrap(), message);
+            assert!(copy.top() >= message.bottom());
+            assert!(copy.bottom() < cx.debug_bounds("claude-input").unwrap().top());
+            if message == reply {
+                assert_eq!(copy.left(), message.left() + px(2.));
+            } else {
+                assert_eq!(copy.right(), message.right() - px(2.));
+            }
+            hover(cx, action);
+            assert_eq!(cx.debug_bounds(action), Some(copy));
+            hover(cx, "claude-input");
+            // GPUI can retain old debug bounds. Check that the action is gone.
+            cx.simulate_click(copy.center(), Modifiers::default());
+            cx.run_until_parked();
+            assert!(cx.read_from_clipboard().is_none());
         }
     }
 }
@@ -95,21 +120,15 @@ fn markdown_and_terminal_share_the_same_session(cx: &mut TestAppContext) {
     let reply = cx.debug_bounds("message-1").expect("reply");
     assert!(prompt.bottom() <= reply.top());
     assert!(reply.size.height > px(70.), "{reply:?}");
-    let copy = cx
-        .debug_bounds("copy-message-1")
-        .expect("copy action")
-        .center();
-    cx.simulate_click(copy, Modifiers::default());
-    cx.run_until_parked();
+    hover(cx, "message-1");
+    click(cx, "copy-message-1");
     assert_eq!(
         cx.read_from_clipboard()
             .and_then(|item| item.text())
             .as_deref(),
         Some("## Summary\n\n**Done** with `cargo`.\n\n- [x] Tested")
     );
-    let at = cx.debug_bounds("claude-input").unwrap().center();
-    cx.simulate_click(at, Modifiers::default());
-    cx.run_until_parked();
+    click(cx, "claude-input");
     assert!(cx.update(|w, cx| {
         let v = ide.read(cx);
         !v.overlay_active() && v.session_focus("session", cx).unwrap().is_focused(w)
@@ -118,15 +137,9 @@ fn markdown_and_terminal_share_the_same_session(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("shift-enter");
     cx.simulate_keystrokes("c h a n g e s");
     cx.run_until_parked();
-    let toggle = |cx: &mut VisualTestContext| {
-        let at = cx.debug_bounds("toggle-transcript").unwrap().center();
-        cx.simulate_mouse_move(at, None, Modifiers::default());
-        cx.simulate_click(at, Modifiers::default());
-        cx.run_until_parked();
-    };
-    toggle(cx);
+    click(cx, "toggle-transcript");
     assert!(cx.debug_bounds("agent-terminal").unwrap().size.height > px(400.));
-    toggle(cx);
+    click(cx, "toggle-transcript");
     assert!(cx.update(|_, cx| ide.read(cx).sessions.chats[0].draft(cx).is_some()));
     cx.update(|w, cx| {
         ide.update(cx, |v, cx| {
