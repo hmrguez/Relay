@@ -15,6 +15,7 @@ impl Ide {
         let mut rows = same.then(|| p.rows.clone());
         p.opening = (!same).then(|| pull.clone());
         if !same {
+            self.vcs.queues[1] = Default::default();
             p.review = None;
             p.viewed.clear();
             p.tab = Tab::Files;
@@ -59,9 +60,16 @@ impl Ide {
                 match result {
                     Ok((review, rows)) => {
                         let unchanged = p.review.as_ref().is_some_and(|r| {
-                            r.pull.head_ref_oid == review.pull.head_ref_oid && r.base == review.base
+                            r.pull.head_ref_oid == review.pull.head_ref_oid
+                                && r.base == review.base
+                                && r.pull.base_ref_oid == review.pull.base_ref_oid
+                                && r.files
+                                    .iter()
+                                    .map(|f| &f.filename)
+                                    .eq(review.files.iter().map(|f| &f.filename))
                         });
                         if !unchanged {
+                            v.vcs.queues[1] = Default::default();
                             p.sources.clear();
                             p.viewed.clear();
                         }
@@ -92,6 +100,20 @@ impl Ide {
                             })
                         });
                         p.review = Some(review);
+                        let prefs = cx.global::<Preferences>().behavior;
+                        let grouped = active
+                            && prefs.groups(true)
+                            && !empty
+                            && (p.tab == Tab::Groups
+                                || (!same && prefs.group_remember && v.settings.review_groups[1]));
+                        if grouped {
+                            p.tab = Tab::Groups;
+                            v.vcs.queues[1].active = true;
+                        } else if p.tab == Tab::Groups {
+                            p.tab = Tab::Files;
+                            v.vcs.queues[1].active = false;
+                        }
+
                         if active && !(unchanged && keep_position && v.vcs.diff.message.is_empty())
                         {
                             if empty {
@@ -102,6 +124,9 @@ impl Ide {
                             } else {
                                 v.pull_file(i, None, cx)
                             }
+                        }
+                        if grouped && active {
+                            v.index_groups(1, cx)
                         }
                     }
                     Err(e) => {

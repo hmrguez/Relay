@@ -113,7 +113,12 @@ impl Ide {
                 ),
         );
         let Some(r) = &p.review else { return view };
-        let files = format!("Files  {}", r.files.len());
+        let groups = cx.global::<Preferences>().behavior.groups(true);
+        let files = if groups {
+            "Files".into()
+        } else {
+            format!("Files  {}", r.files.len())
+        };
         let discussions = &r.discussion;
         let comments = format!(
             "Discussion  {}",
@@ -127,22 +132,30 @@ impl Ide {
         );
         view.child(
             strip().px(px(7.)).h(px(36.)).gap(px(2.)).children(
-                [(Tab::Files, files), (Tab::Comments, comments)]
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, (tab, label))| {
-                        click(("pr-tab", i), pr(P::Tab(tab)), cx)
-                            .px(px(8.))
-                            .h(px(26.))
-                            .text_size(px(12.))
-                            .child(label)
-                            .when(tab == p.tab, |d| d.bg(tone(SELECTED)))
-                    }),
+                [
+                    (Tab::Files, files),
+                    (Tab::Groups, "Groups".into()),
+                    (Tab::Comments, comments),
+                ]
+                .into_iter()
+                .filter(|(t, _)| groups || *t != Tab::Groups)
+                .enumerate()
+                .map(|(i, (tab, label))| {
+                    click(("pr-tab", i), pr(P::Tab(tab)), cx)
+                        .debug_selector(move || format!("pr-tab-{i}"))
+                        .px(px(if groups { 4. } else { 8. }))
+                        .h(px(26.))
+                        .text_size(px(12.))
+                        .child(label)
+                        .when(tab == p.tab, |d| d.bg(tone(SELECTED)))
+                }),
             ),
         )
         .child(match p.tab {
             Tab::Files => self.pull_files(r, cx),
             Tab::Comments => self.pull_comments(r, cx),
+            Tab::Groups if groups => self.groups_list(1, cx),
+            Tab::Groups => self.pull_files(r, cx),
         })
         .child(self.review_controls(cx))
     }

@@ -164,6 +164,9 @@ impl Ide {
             {
                 let active = self.vcs.queues[i].active;
                 self.vcs.queues[i] = Queue::default();
+                if i == 1 && !new.groups(true) && self.vcs.pulls.tab == pulls::Tab::Groups {
+                    self.vcs.pulls.tab = pulls::Tab::Files;
+                }
                 if active && new.groups(i == 1) {
                     self.vcs.queues[i].active = true;
                     self.index_groups(i, cx);

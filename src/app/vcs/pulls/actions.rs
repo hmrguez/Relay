@@ -79,6 +79,7 @@ impl IdeAction for Action {
                         p.browsing = false;
                         p.error.clear();
                         p.tab = Tab::Files;
+                        ide.vcs.queues[1].active = false;
                         p.thread = None;
                         p.editor = None;
                         ide.visit(Page::Review, cx);
@@ -131,6 +132,15 @@ impl IdeAction for Action {
             }
             Self::Tab(tab) => {
                 p.editor = None;
+                if tab != Tab::Comments && cx.global::<Preferences>().behavior.groups(true) {
+                    ide.panel = Panel::Pulls;
+                    p.browsing = false;
+                    return ide.group_action(groups::Action::Show(tab == Tab::Groups), w, cx);
+                }
+                if tab == Tab::Groups {
+                    return;
+                }
+                ide.vcs.queues[1].active = false;
                 p.tab = tab;
                 p.thread = None;
                 ide.panel = Panel::Pulls;
@@ -159,6 +169,7 @@ impl IdeAction for Action {
                 p.browsing = false;
                 ide.panel = Panel::Pulls;
                 p.editor = None;
+                ide.vcs.queues[1].active = false;
                 p.tab = Tab::Comments;
                 p.thread = Some(index);
                 if !thread.is_outdated
@@ -215,7 +226,7 @@ impl Ide {
             && self.vcs.pull_source().is_some()
         {
             match k {
-                "j" | "k" => {
+                "j" | "k" if self.group_mode().is_none() => {
                     self.act(IdeCommand::Git(GitAction::Next(k == "j")), w, cx);
                     return true;
                 }

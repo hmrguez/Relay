@@ -168,5 +168,7 @@ impl Job {
         })
     }
 }
+mod pull;
 #[cfg(test)]
 mod tests;
+pub use pull::Entry;

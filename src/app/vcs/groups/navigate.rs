@@ -9,10 +9,25 @@ impl Ide {
         let prefs = cx.global::<Preferences>().behavior;
         let pull = self.panel == Panel::Pulls;
         let i = usize::from(pull);
-        if !prefs.groups(pull) || self.panel != Panel::Commit || self.vcs.pulls.editor.is_some() {
+        if !prefs.groups(pull)
+            || (!pull && self.panel != Panel::Commit)
+            || (pull
+                && (self.vcs.pulls.browsing
+                    || self.vcs.pulls.busy
+                    || self.vcs.pulls.review.is_none()))
+            || self.vcs.pulls.editor.is_some()
+        {
             return;
         }
         if let Action::Show(on) = action {
+            if pull {
+                self.vcs.pulls.tab = if on {
+                    pulls::Tab::Groups
+                } else {
+                    pulls::Tab::Files
+                };
+                self.vcs.pulls.thread = None;
+            }
             self.vcs.queues[i].active = on;
             if prefs.group_remember && self.settings.review_groups[i] != on {
                 self.settings.review_groups[i] = on;
@@ -25,7 +40,7 @@ impl Ide {
                 } else {
                     self.index_groups(i, cx);
                 }
-            } else if self.vcs.queues[i].stale && self.page == Page::Review {
+            } else if !pull && self.vcs.queues[i].stale && self.page == Page::Review {
                 self.git_refresh(true, cx)
             }
             self.focus_page(w, cx);
@@ -36,8 +51,12 @@ impl Ide {
         }
         let q = &mut self.vcs.queues[i];
         if action == Action::Refresh {
-            self.index_groups(i, cx);
-            self.git_refresh(false, cx);
+            if pull {
+                pulls::Action::Refresh.perform(self, w, cx)
+            } else {
+                self.index_groups(i, cx);
+                self.git_refresh(false, cx);
+            }
             return;
         }
         if !q.ready || q.job.is_some() {
@@ -75,6 +94,9 @@ impl Ide {
         self.focus_page(w, cx);
     }
     pub(in crate::app::vcs) fn step_group(&mut self, i: usize, next: bool, cx: &mut Cx) {
+        if i == 1 && self.vcs.pulls.busy {
+            return;
+        }
         let q = &mut self.vcs.queues[i];
         if q.job.is_some() {
             return;

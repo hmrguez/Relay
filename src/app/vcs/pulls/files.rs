@@ -12,7 +12,10 @@ impl Vcs {
     pub fn pull_index(&self) -> Option<usize> {
         let source = self.pull_source()?;
         let review = self.pulls.review.as_ref()?;
-        if review.pull.number != source.number || review.pull.head_ref_oid != source.head {
+        if review.pull.number != source.number
+            || review.pull.head_ref_oid != source.head
+            || review.base != source.base
+        {
             return None;
         }
         review
@@ -46,7 +49,7 @@ impl Vcs {
 }
 
 impl Pulls {
-    fn source(&mut self, index: usize) -> Option<Source> {
+    pub(in crate::app::vcs) fn source(&mut self, index: usize) -> Option<Source> {
         if let Some((_, source)) = self.sources.iter().find(|(i, _)| *i == index) {
             return Some(source.clone());
         }
@@ -107,8 +110,38 @@ impl Ide {
         if target >= self.vcs.pulls.review.as_ref().unwrap().files.len() {
             return;
         }
+        if self.vcs.pulls.tab == Tab::Groups {
+            self.vcs.pulls.tab = Tab::Files;
+            self.vcs.queues[1].active = false;
+        }
         self.vcs.pulls.thread = None;
         self.pull_file(target, last.then_some(Target::Last), cx);
         self.focus_page(w, cx);
+    }
+}
+
+impl Pulls {
+    pub(in crate::app::vcs) fn group_sources(&self) -> Option<Vec<git::review::Entry>> {
+        let review = self.review.as_ref()?;
+        Some(
+            review
+                .files
+                .iter()
+                .enumerate()
+                .map(|(i, file)| {
+                    let source = self
+                        .sources
+                        .iter()
+                        .find(|(index, _)| *index == i)
+                        .map_or_else(|| review.source(file), |(_, source)| Ok(source.clone()));
+                    git::review::Entry {
+                        path: file.filename.clone(),
+                        previous: file.previous_filename.clone(),
+                        status: file.status.clone(),
+                        source,
+                    }
+                })
+                .collect(),
+        )
     }
 }

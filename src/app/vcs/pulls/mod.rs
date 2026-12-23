@@ -9,6 +9,7 @@ pub use compose::{Draft, Editor};
 #[derive(Clone, Copy, PartialEq)]
 pub enum Tab {
     Files,
+    Groups,
     Comments,
 }
 

@@ -150,3 +150,40 @@ impl Source {
         Ok((resolve("old", before)?, resolve("new", after)?))
     }
 }
+
+impl Source {
+    // Query only data files at the pinned revision. Keep user-controlled paths
+    // in GraphQL variables, including for forks and monorepos.
+    pub(crate) fn configs(
+        &self,
+        root: &Path,
+        rev: &str,
+        paths: &[String],
+    ) -> Result<Vec<(String, Arc<str>)>> {
+        let mut variables = json!({});
+        let mut args = String::new();
+        let mut fields = String::new();
+        for (i, path) in paths.iter().enumerate() {
+            args.push_str(&format!(",$p{i}:String!"));
+            fields.push_str(&format!(
+                " p{i}:object(expression:$p{i}){{... on Blob{{byteSize isTruncated text}}}}"
+            ));
+            variables[format!("p{i}")] = json!(format!("{rev}:{path}"));
+        }
+        let query = format!(
+            "query($owner:String!,$name:String!{args}){{repository(owner:$owner,name:$name){{{fields}}}}}"
+        );
+        let data = graphql(root, &self.repo, &query, variables)?;
+        Ok(paths
+            .iter()
+            .enumerate()
+            .filter_map(|(i, path)| {
+                let value = &data[format!("p{i}")];
+                if value["isTruncated"] == true || value["byteSize"].as_u64()? > 128_000 {
+                    return None;
+                }
+                Some((path.clone(), Arc::from(value["text"].as_str()?)))
+            })
+            .collect())
+    }
+}

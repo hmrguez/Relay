@@ -5,6 +5,14 @@ impl Ide {
         if !prefs.groups(i == 1) || self.vcs.queues[i].job.is_some() {
             return;
         }
+        let entries = if i == 1 {
+            let Some(entries) = self.vcs.pulls.group_sources() else {
+                return;
+            };
+            Some(entries)
+        } else {
+            None
+        };
         let load = self.load_id;
         let root = self.root.clone();
         let job = Arc::new(Job::default());
@@ -12,9 +20,12 @@ impl Ide {
         q.message.clear();
         q.job = Some(job.clone());
         let worker = job.clone();
-        let task = cx
-            .background_executor()
-            .spawn(async move { worker.local(&root, prefs.rules(), prefs.budget()) });
+        let task = cx.background_executor().spawn(async move {
+            match entries {
+                Some(entries) => worker.pull(&root, entries, prefs.rules(), prefs.budget()),
+                None => worker.local(&root, prefs.rules(), prefs.budget()),
+            }
+        });
         cx.spawn(async move |weak, cx| {
             let result = task.await;
             let _ = weak.update(cx, |v, cx| {
@@ -34,7 +45,10 @@ impl Ide {
                     }
                     Ok(snapshot) => {
                         q.publish(snapshot, prefs.group_resume);
-                        if v.group_mode() == Some(i) && v.page == Page::Review {
+                        if v.group_mode() == Some(i)
+                            && v.page == Page::Review
+                            && (i == 0 || !v.vcs.pulls.busy)
+                        {
                             if v.vcs.queues[i].current.is_some() {
                                 v.jump_group(i, false, cx)
                             } else if i == 0 {
@@ -64,7 +78,14 @@ impl Ide {
         q.reveal();
         q.visited.insert(edit.file);
         let source = file.source.clone();
-        let revision = None;
+        let revision = if i == 1 {
+            g.pulls
+                .file_scroll
+                .scroll_to_item(edit.file, ScrollStrategy::Center);
+            g.pulls.source(edit.file).map(git::Revision::Pull)
+        } else {
+            None
+        };
         self.visit(Page::Review, cx);
         if let Ok(source) = source {
             if self.vcs.diff.path == path
