@@ -34,6 +34,7 @@ impl Turn {
 
 #[derive(Default)]
 pub(in crate::app) struct Transcript {
+    pub(in crate::app) selection: Rc<ui::markdown::Selection>,
     pub(in crate::app) terminal_only: bool,
     pub(in crate::app) messages: Vec<Turn>,
     pub(in crate::app) live: Option<Live>,
@@ -71,6 +72,7 @@ impl Transcript {
         self.logged_frame = None;
         self.pending = None;
         if let Some(live) = self.live.take() {
+            self.selection.invalidate_from(self.messages.len(), 0);
             let i = self.saved_rows();
             self.list().splice(i..i + live.blocks.len(), 0);
         }
@@ -104,6 +106,11 @@ impl Transcript {
                 self.clear_live();
                 self.logged_frame = frame;
             }
+        }
+        if reset || self.messages.len() + messages.len() > MAX_MESSAGES {
+            self.selection.invalidate_from(0, 0);
+        } else if self.live.is_some() && !messages.is_empty() {
+            self.selection.invalidate_from(self.messages.len(), 0);
         }
         if reset {
             self.messages.clear();
@@ -141,13 +148,6 @@ impl Transcript {
                 .as_ref()
                 .is_none_or(|l| l.logical_scroll_top().item_ix == l.item_count())
     }
-}
-
-fn same_reply(source: &str, screen: &str) -> bool {
-    let visible = |c: &char| c.is_alphanumeric();
-    let mut saved = source.chars().filter(visible);
-    let mut painted = screen.chars().filter(visible).peekable();
-    painted.peek().is_some() && painted.all(|c| saved.next() == Some(c))
 }
 
 impl Chat {

@@ -241,3 +241,5 @@ fn agent_markdown_setting_preserves_the_terminal_and_catches_up_on_save(cx: &mut
     assert!(cx.update(|_, cx| ide.read(cx).sessions.chats[0].draft(cx).is_some()));
     assert!(cx.debug_bounds("toggle-transcript").is_some());
 }
+
+mod selection;

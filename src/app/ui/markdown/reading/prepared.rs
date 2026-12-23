@@ -57,10 +57,11 @@ impl Prepared {
         &self,
         blocks: &[Block],
         i: usize,
+        preview: Preview,
         w: &mut Window,
         cx: &mut App,
     ) -> Stateful<Div> {
-        let text = self.render(&blocks[i], None, w, cx);
+        let text = self.render(&blocks[i], Some(preview), w, cx);
         reading_row(blocks, i, false, text)
     }
 }

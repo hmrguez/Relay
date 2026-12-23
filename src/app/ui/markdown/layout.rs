@@ -36,7 +36,10 @@ impl Render for Markdown {
             }
             v.block(i, w, cx).into_any_element()
         });
-        self.gestures(cx)
+        self.selection
+            .gestures(&self.list, cx, |v| {
+                v.selection.copy(|_| Some(&v.doc.blocks))
+            })
             .size_full()
             .relative()
             .child(measure.absolute().inset_0())

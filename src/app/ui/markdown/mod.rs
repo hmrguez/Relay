@@ -11,6 +11,7 @@ mod popup;
 pub(super) mod reading;
 pub(in crate::app) use reading::Prepared;
 mod selection;
+pub(in crate::app) use selection::Selection;
 mod view;
 
 type ContextMd<'a> = Context<'a, Markdown>;
@@ -24,8 +25,7 @@ struct Editing {
 
 pub(in crate::app) struct Markdown {
     pub(super) compact: std::cell::Cell<bool>,
-    focus: FocusHandle,
-    selection: selection::Selection,
+    selection: Rc<Selection>,
     raw: Field,
     doc: Document,
     prepared: load::Cache,
@@ -49,7 +49,6 @@ impl Markdown {
         cx.new(|cx| {
             Self::load(&raw, cx);
             Self {
-                focus: cx.focus_handle(),
                 selection: Default::default(),
                 compact: Default::default(),
                 raw,

@@ -110,7 +110,13 @@ fn selection_survives_scrolling_past_the_anchor(cx: &mut TestAppContext) {
     cx.run_until_parked();
     // GPUI's test window has no display link to drive on_next_frame.
     for _ in 0..55 {
-        cx.update(|w, cx| doc.update(cx, |v, cx| v.scroll_selection(w, cx)));
+        cx.update(|w, cx| {
+            doc.update(cx, |v, cx| {
+                if v.selection.scroll_selection(&v.list, w) {
+                    cx.notify();
+                }
+            })
+        });
         cx.run_until_parked();
     }
     assert!(cx.debug_bounds("read-25").is_some());

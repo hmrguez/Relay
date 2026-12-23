@@ -68,9 +68,11 @@ The strip above the prompt shows live activity. Click it for the running termina
 
 The model button shows the session’s selected model, or **Model** until Relay can identify it. While idle, click the model name or **Usage** to open Claude’s interactive menu over the workspace without resizing a split. The buttons keep your draft intact. Typing `/model` or `/usage` also works. Use the arrow keys to navigate, **Return** to select, or **Escape** to cancel.
 
-Click the terminal icon in the header for the full CLI or the book to return to Markdown. Codex keeps its terminal below the conversation and expands it for requests, errors, short panes or missing replies. Use the copy icon beside a message to copy its original Markdown.
+Click the terminal icon in the header for the full CLI or the book to return to Markdown. Codex keeps its terminal below the conversation and expands it for requests, errors, short panes or missing replies.
 
-While Codex or Claude Code is replying, Relay previews the text it can identify in the live terminal. The preview updates in chunks as the CLI draws them. When the CLI saves the reply, Relay replaces the preview with the original Markdown and enables copying. If Relay can't identify a reply, it waits for the log.
+Drag across blocks or messages and press **⌘C** to copy the selected Markdown. Relay separates messages with a blank line. To copy a whole saved message, hover over it and click the copy icon below it.
+
+While Codex or Claude Code is replying, Relay previews the text it can identify in the live terminal. The preview updates in chunks as the CLI draws them. You can select text in this preview. When the CLI saves the reply, Relay replaces the preview with the original Markdown and shows the copy button on hover. If Relay can't identify a reply, it waits for the log.
 
 The conversation shows up to 200 recent messages from the last 8 MiB of the local session log. Images and HTML appear as text. Use the full terminal for older history or CLI features the conversation omits.
 

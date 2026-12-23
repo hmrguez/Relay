@@ -9,6 +9,10 @@ pub(super) struct Map {
 }
 
 impl Map {
+    pub(super) fn literal(&mut self, start: usize, raw: usize, len: usize) {
+        self.runs.push((start..start + len, raw..raw + len));
+    }
+
     pub(super) fn add(
         &mut self,
         node: &Node,
@@ -176,6 +180,20 @@ pub(super) fn register(view: Preview, layout: TextLayout, prose: Arc<Prose>) -> 
 #[cfg(test)]
 mod tests {
     use super::{Origin, Prose};
+    #[test]
+    fn chat_maps_literal_targets_and_images_after_formatting() {
+        let source = "See **file** [`café`](./guide.md) ![alt](url) <img>";
+        let p = Prose::parse(source, Origin::Chat).unwrap();
+        for (shown, raw) in [
+            ("café", "`café`"),
+            ("./guide.md", "./guide.md"),
+            ("![alt](url) <img>", "![alt](url) <img>"),
+        ] {
+            let start = p.text.find(shown).unwrap();
+            assert_eq!(source.get(p.map.raw(start..start + shown.len())), Some(raw));
+        }
+    }
+
     #[test]
     fn raw_ranges_survive_display_substitutions() {
         for (source, selected, expected) in [

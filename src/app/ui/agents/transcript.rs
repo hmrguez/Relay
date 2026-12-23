@@ -8,11 +8,19 @@ impl Ide {
             return div().flex_1().min_h_0();
         };
         let id = chat.info.id.clone();
+        let copy_id = id.clone();
+        let selection = &chat.transcript.selection;
         let hover_key = SharedString::from(format!("message-hover-{id}"));
         let render = cx.processor(move |ide, i: usize, w, cx| {
             let Some(chat) = ide.sessions.chats.iter().find(|c| c.info.id == id) else {
                 return div().into_any_element();
             };
+            let selection = &chat.transcript.selection;
+            let down = selection.clone();
+            let press = cx.listener(move |_, ev: &MouseDownEvent, w, cx| {
+                down.press(ev.position, w, cx);
+                cx.notify();
+            });
             let Some((message_index, turn)) = chat.transcript.saved_at(i) else {
                 let index = i - chat.transcript.saved_rows();
                 let Some(live) = &chat.transcript.live else {
@@ -20,7 +28,13 @@ impl Ide {
                 };
                 let key = SharedString::from(format!("stream-{id}-{index}"));
                 let body = w.with_id(key.clone(), |w| {
-                    live.prepared[index].live_row(&live.blocks, index, w, cx)
+                    let preview = selection.preview(
+                        Some(chat.transcript.messages.len()),
+                        index,
+                        &live.blocks[index],
+                        w,
+                    );
+                    live.prepared[index].live_row(&live.blocks, index, preview, w, cx)
                 });
                 return row()
                     .w_full()
@@ -34,6 +48,8 @@ impl Ide {
                     .child(
                         col()
                             .id(key)
+                            .cursor_text()
+                            .on_mouse_down(MouseButton::Left, press)
                             .debug_selector(move || format!("message-{i}"))
                             .w_full()
                             .max_w(px(reading::WIDTH))
@@ -46,11 +62,19 @@ impl Ide {
             let msg = &turn.message;
             let key = SharedString::from(format!("reply-{id}-{}-{index}", msg.offset));
             let body = w.with_id(key.clone(), |w| {
-                if turn.rows() == 1 {
-                    reading::message(&turn.blocks, w, cx)
+                let range = if turn.rows() == 1 {
+                    0..turn.blocks.len()
                 } else {
-                    reading::message_row(&turn.blocks, index, w, cx)
-                }
+                    index..index + 1
+                };
+                reading::read_only(
+                    &turn.blocks,
+                    range,
+                    false,
+                    Some((selection, message_index)),
+                    w,
+                    cx,
+                )
             });
             // A long reply spans several list items. Share the hovered row so
             // any of them can reveal the single toolbar below the last one.
@@ -61,6 +85,8 @@ impl Ide {
                     .read(cx)
                     .is_some_and(|(offset, _)| offset == msg.offset);
             let block = body
+                .cursor_text()
+                .on_mouse_down(MouseButton::Left, press)
                 .debug_selector(move || format!("message-{i}"))
                 .w_auto()
                 .flex_auto()
@@ -103,7 +129,22 @@ impl Ide {
                 )
                 .into_any_element()
         });
-        div()
+        selection
+            .gestures(state, cx, move |ide| {
+                let view = &ide
+                    .sessions
+                    .chats
+                    .iter()
+                    .find(|c| c.info.id == copy_id)?
+                    .transcript;
+                view.selection.copy(|i| {
+                    if i == view.messages.len() {
+                        Some(&view.live.as_ref()?.blocks)
+                    } else {
+                        Some(&view.messages.get(i)?.blocks)
+                    }
+                })
+            })
             .relative()
             .flex_1()
             .min_h_0()

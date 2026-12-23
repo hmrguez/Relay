@@ -14,7 +14,7 @@ impl RenderOnce for Discussion {
             cache.update(cx, |value, _| *value = parse());
         }
         let blocks = cache.read(cx).1.clone();
-        read_only(&blocks, true, w, cx)
+        read_only(&blocks, 0..blocks.len(), true, None, w, cx)
             .debug_selector(|| "discussion-markdown".into())
             .flex_none()
     }

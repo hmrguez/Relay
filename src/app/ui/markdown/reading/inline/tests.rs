@@ -141,7 +141,7 @@ fn dragging_inside_a_link_selects_while_clicking_opens_it(cx: &mut gpui::TestApp
                 cx: &mut gpui::Context<Self>,
             ) -> impl gpui::IntoElement {
                 let doc = super::Document::parse("## _[`cargo test`](https://example.com)_");
-                super::super::message(&doc.blocks, w, cx)
+                super::super::read_only(&doc.blocks, 0..doc.blocks.len(), false, None, w, cx)
             }
         }
         gpui_component::Root::new(cx.new(|_| Example), w, cx)

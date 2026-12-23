@@ -43,6 +43,13 @@ impl Live {
     }
 }
 
+fn same_reply(source: &str, screen: &str) -> bool {
+    let visible = |c: &char| c.is_alphanumeric();
+    let mut saved = source.chars().filter(visible);
+    let mut painted = screen.chars().filter(visible).peekable();
+    painted.peek().is_some() && painted.all(|c| saved.next() == Some(c))
+}
+
 impl Transcript {
     pub(super) fn latest(&self) -> Option<&Arc<str>> {
         self.pending
@@ -110,9 +117,17 @@ impl Transcript {
                 let start = view.saved_rows() + restart.0;
                 let old = list.item_count();
                 let count = blocks.len();
-                view.live
-                    .get_or_insert_default()
-                    .replace(text, restart, blocks, prepared);
+                let live = view.live.get_or_insert_default();
+                // Parsing revisits completed blocks for context. Keep selections
+                // in the unchanged prefix when the next chunk adds more rows.
+                let unchanged = live.blocks[restart.0..]
+                    .iter()
+                    .zip(&blocks)
+                    .take_while(|(old, new)| old == new)
+                    .count();
+                view.selection
+                    .invalidate_from(view.messages.len(), restart.0 + unchanged);
+                live.replace(text, restart, blocks, prepared);
                 list.splice(start..old, count);
                 if (start..old).contains(&top.item_ix) && top.item_ix < start + count {
                     list.scroll_to(top);

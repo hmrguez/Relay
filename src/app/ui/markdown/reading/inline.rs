@@ -99,6 +99,7 @@ pub(super) fn render_content(
     cx: &mut App,
 ) -> Div {
     let origin = origin(&preview);
+    let selectable = preview.is_none();
     match content {
         Ok(prose) => {
             let init = |cx: &App| State {
@@ -127,7 +128,7 @@ pub(super) fn render_content(
                     TextView::markdown("prose", text, w, cx)
                         .style(TextViewStyle::default().paragraph_gap(rems(0.85)))
                         .h_auto()
-                        .selectable(origin == Origin::Chat),
+                        .selectable(selectable),
                 )
         }
     }
@@ -167,10 +168,10 @@ impl RenderOnce for Paragraph {
         if !prose.links.is_empty() {
             let (ranges, urls): (Vec<_>, Vec<_>) = prose.links.iter().cloned().unzip();
             let selection = state.clone();
-            let dragged = preview.as_ref().map(|p| p.dragged.clone());
+            let view = preview.clone();
             text = text.on_click(ranges, move |ix, _, cx| {
                 let s = selection.read(cx);
-                if s.anchor != s.end || dragged.as_ref().is_some_and(|d| d.get()) {
+                if s.anchor != s.end || view.as_ref().is_some_and(Preview::dragged) {
                     return;
                 }
                 cx.stop_propagation();

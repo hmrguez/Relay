@@ -63,16 +63,20 @@ impl Prose {
                 let mut at = pos.start.offset;
                 for child in &link.children {
                     let label = child.position()?;
-                    self.literal(source.get(at..label.start.offset)?, style);
+                    self.literal(source.get(at..label.start.offset)?, at, style);
                     self.push(child, style, source, origin)?;
                     at = label.end.offset;
                 }
-                self.literal(source.get(at..pos.end.offset)?, style);
+                self.literal(source.get(at..pos.end.offset)?, at, style);
                 return Some(());
             }
             Node::Image(_) | Node::ImageReference(_) | Node::Html(_) if origin == Origin::Chat => {
                 let pos = node.position()?;
-                self.literal(source.get(pos.start.offset..pos.end.offset)?, style);
+                self.literal(
+                    source.get(pos.start.offset..pos.end.offset)?,
+                    pos.start.offset,
+                    style,
+                );
                 return Some(());
             }
             _ => return None,
@@ -87,14 +91,13 @@ impl Prose {
         } else {
             self.spans.push((self.text.len() - start, style));
         }
-        if origin == Origin::Editor {
-            self.map.add(node, source, start, &self.text[start..])?;
-        }
+        self.map.add(node, source, start, &self.text[start..])?;
         Some(())
     }
 
-    fn literal(&mut self, text: &str, style: HighlightStyle) {
+    fn literal(&mut self, text: &str, at: usize, style: HighlightStyle) {
         if !text.is_empty() {
+            self.map.literal(self.text.len(), at, text.len());
             self.text.push_str(text);
             self.spans.push((text.len(), style));
         }

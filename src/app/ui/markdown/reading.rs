@@ -17,11 +17,7 @@ pub(super) enum Origin {
 }
 
 fn origin(preview: &Option<Preview>) -> Origin {
-    if preview.is_some() {
-        Origin::Editor
-    } else {
-        Origin::Chat
-    }
+    preview.as_ref().map_or(Origin::Chat, |p| p.origin)
 }
 
 pub(in crate::app::ui) const WIDTH: f32 = 736.;
@@ -168,27 +164,19 @@ pub(super) fn body(block: &Block, preview: Option<Preview>, w: &mut Window, cx: 
     }
 }
 
-pub(in crate::app::ui) fn message(blocks: &[Block], w: &mut Window, cx: &mut App) -> Div {
-    read_only(blocks, false, w, cx)
-}
-
-pub(in crate::app::ui) fn message_row(
+pub(in crate::app::ui) fn read_only(
     blocks: &[Block],
-    i: usize,
+    range: std::ops::Range<usize>,
+    compact: bool,
+    selection: Option<(&Rc<Selection>, usize)>,
     w: &mut Window,
     cx: &mut App,
 ) -> Div {
-    let text = body(&blocks[i], None, w, cx);
-    col()
-        .w_full()
-        .whitespace_normal()
-        .child(reading_row(blocks, i, false, text))
-}
-
-fn read_only(blocks: &[Block], compact: bool, w: &mut Window, cx: &mut App) -> Div {
     let mut view = col().w_full().whitespace_normal();
-    for (i, block) in blocks.iter().enumerate() {
-        let text = w.with_id(i, |w| body(block, None, w, cx));
+    for i in range {
+        let block = &blocks[i];
+        let preview = selection.map(|(s, message)| s.preview(Some(message), i, block, w));
+        let text = w.with_id(i, |w| body(block, preview, w, cx));
         view = view.child(reading_row(blocks, i, compact, text));
     }
     view

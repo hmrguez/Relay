@@ -95,7 +95,10 @@ impl Markdown {
                 .cursor_text()
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|v, e: &MouseDownEvent, w, cx| v.press(e.position, w, cx)),
+                    cx.listener(|v, e: &MouseDownEvent, w, cx| {
+                        v.selection.press(e.position, w, cx);
+                        cx.notify();
+                    }),
                 )
                 .on_click(cx.listener(move |v, _, w, cx| v.click(i, w, cx)));
             content.child(
@@ -107,7 +110,7 @@ impl Markdown {
                     })
                 } else {
                     item.child(w.with_id(("md-body", i), |w| {
-                        let preview = Some(self.preview(i, w));
+                        let preview = Some(self.selection.preview(None, i, block, w));
                         if let Some(prepared) = self.prepared.get(block) {
                             prepared.render(block, preview, w, cx)
                         } else {

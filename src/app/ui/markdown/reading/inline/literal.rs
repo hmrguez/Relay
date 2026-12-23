@@ -2,7 +2,6 @@ use super::*;
 use gpui_component::{highlighter::SyntaxHighlighter, input::Rope};
 
 // Use the same shaped text for syntax highlighting, hit testing and selection.
-// The chat TextView keeps its own selection and does not expose its layout.
 pub(in super::super) fn literal(
     body: &str,
     lang: &str,
