@@ -186,15 +186,17 @@ impl Outline {
         if rules.links && rules.next {
             super::next::relate(&mut out, &trees, &configs)
         }
-        if rules.links {
+        let renders = if rules.links {
             trace::connect(
                 &mut out, &trees, &scopes, &configs, &mut seeds, rules.next, cancelled,
             )?
-        }
+        } else {
+            Default::default()
+        };
         if rules.origins {
             super::origin::find(&mut out, &trees, rules, cancelled)?;
         }
-        super::patterns::analyze(&mut out, &trees, &mut seeds, rules, cancelled)?;
+        super::patterns::analyze(&mut out, &trees, &mut seeds, rules, &renders, cancelled)?;
         // Unexplained sites are a checklist, not evidence for a common behavior.
         let mut unconnected = BTreeMap::new();
         for (i, e) in out.edits.iter().enumerate() {

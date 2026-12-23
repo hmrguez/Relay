@@ -64,6 +64,9 @@ fn only_intermediate_resolved_wrappers_can_collapse() {
             .map(|e| (&e.reason, &e.links))
             .collect::<Vec<_>>()
     );
+    let lines = |s: &str| s.replace("{ return", "{\n  return").replace("; }", ";\n}");
+    let out = build(vec![file("a.tsx", &lines(old), &lines(new))]);
+    assert_eq!(out.batches.len(), 3);
     for corrupt in [
         "label={other}",
         "{...props}",

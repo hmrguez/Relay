@@ -108,6 +108,13 @@ impl Graph<'_> {
     }
 }
 
+#[derive(Default)]
+pub(super) struct Renders {
+    pub callers: [BTreeMap<usize, Vec<usize>>; 2],
+    pub children: [BTreeMap<usize, Vec<usize>>; 2],
+    pub props: BTreeMap<usize, Vec<(usize, String)>>,
+}
+
 // Link only actual references on changed lines. A common import or a shared spelling
 // is never an edge. Fan-in, competing callees and cycles remain navigable links.
 pub fn connect(
@@ -118,7 +125,8 @@ pub fn connect(
     seeds: &mut [usize],
     next: bool,
     cancelled: &std::sync::atomic::AtomicBool,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<Renders> {
+    let mut renders = Renders::default();
     let mut targets = BTreeMap::<usize, BTreeSet<usize>>::new();
     let mut callers = BTreeMap::<usize, BTreeSet<usize>>::new();
     for side in 0..2 {
@@ -162,6 +170,20 @@ pub fn connect(
                 let (a, b) = (seeds[id], seeds[to]);
                 if a == b {
                     continue;
+                }
+                if verb == "renders" {
+                    renders.callers[side].entry(to).or_default().push(id);
+                    renders.children[side].entry(id).or_default().push(to);
+                } else if side == 1
+                    && let Some(prop) = verb
+                        .strip_prefix("passes ")
+                        .and_then(|v| v.strip_suffix(" to"))
+                {
+                    renders
+                        .props
+                        .entry(to)
+                        .or_default()
+                        .push((id, prop.to_owned()));
                 }
                 let version = if side == 0 { "old" } else { "new" };
                 let reason = format!("{verb} {name} · {version} L{line}");
@@ -217,5 +239,5 @@ pub fn connect(
         }
         *seed = current;
     }
-    Ok(())
+    Ok(renders)
 }

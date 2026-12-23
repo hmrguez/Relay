@@ -6,6 +6,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
+mod forward;
 mod refactor;
 mod site;
 use refactor::Candidate;
@@ -47,6 +48,7 @@ pub fn analyze(
     trees: &[[Syntax; 2]],
     seeds: &mut [usize],
     options: Rules,
+    renders: &super::trace::Renders,
     cancelled: &AtomicBool,
 ) -> anyhow::Result<()> {
     if !options.syntax || !(options.spacing || options.receivers || options.props || options.order)
@@ -88,11 +90,12 @@ pub fn analyze(
         let e = &out.edits[id];
         if e.symbol.is_empty()
             || out.origins.contains_key(&id)
-            || e.spans.iter().any(|s| s.lines.len() != 1)
+            || e.spans[0].lines.len() != e.spans[1].lines.len()
         {
             continue;
         }
         let mut candidate = if options.spacing
+            && e.spans[0].lines.len() == 1
             && let Some((template, valid)) = site::spacing(&s)
         {
             Candidate {
@@ -108,7 +111,7 @@ pub fn analyze(
             c
         } else if options.props
             && options.links
-            && let Some(c) = refactor::forward(&s, id, out, trees)
+            && let Some(c) = forward::candidate(&s, id, out, trees, renders)
         {
             c
         } else {

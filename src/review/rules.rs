@@ -190,7 +190,8 @@ pub fn classify(
 
 // Differentiate destructive edits and removed guards from broader keyword hints.
 pub fn priority(reason: &str) -> u8 {
-    if reason.starts_with("Removed guard")
+    if reason.starts_with("Constructor wiring")
+        || reason.starts_with("Removed guard")
         || reason.starts_with("Destructive")
         || reason.starts_with("Route moved")
     {
