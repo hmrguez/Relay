@@ -34,24 +34,25 @@ macro_rules! catalog {
         }
         pub const SETTINGS: &[Setting] = &[
             // Keep the original three top-level JSON keys, including the inverted switch.
-            Setting { section: Section::General, group: "Startup", label: "Terminal on startup",
+            Setting { requires_groups: false, section: Section::General, group: "Startup", label: "Terminal on startup",
                 help: "Start a local shell when opening a project.",
                 get: |p| p.open_shell as u16, set: |p,v| p.open_shell = v != 0,
                 default: 0, values: &[], choices: &[], unit: "" },
-            Setting { section: Section::General, group: "Interaction", label: "Double Shift",
+            Setting { requires_groups: false, section: Section::General, group: "Interaction", label: "Double Shift",
                 help: "Press Shift twice to search for a file.",
                 get: |p| !p.disable_double_shift as u16, set: |p,v| p.disable_double_shift = v == 0,
                 default: 1, values: &[], choices: &[], unit: "" },
-            Setting { section: Section::General, group: "Interaction", label: "Reduce motion",
+            Setting { requires_groups: false, section: Section::General, group: "Interaction", label: "Reduce motion",
                 help: "Skip animations for panels, menus and folders.",
                 get: |p| p.reduce_motion as u16, set: |p,v| p.reduce_motion = v != 0,
                 default: 0, values: &[], choices: &[], unit: "" },
-            Setting { section: Section::Sessions, group: "Agents", label: "Enabled agents",
+            Setting { requires_groups: false, section: Section::Sessions, group: "Agents", label: "Enabled agents",
                 help: "Choose one agent to start sessions directly. The other agent’s sessions stay hidden and keep running.",
                 get: |p| match p.only_agent { None => 0, Some(Agent::Codex) => 1, Some(Agent::Claude) => 2 },
                 set: |p,v| p.only_agent = match v { 1 => Some(Agent::Codex), 2 => Some(Agent::Claude), _ => None },
                 default: 0, values: &[0, 1, 2], choices: &["Both", "Codex", "Claude Code"], unit: "" },
             $($(Setting {
+                requires_groups: catalog!(@requires_groups $section $field),
                 section: Section::$section, group: $group, label: $label, help: $help,
                 get: |p| p.behavior.$field as u16,
                 set: |p, value| p.behavior.$field = catalog!(@value $ty value),
@@ -60,6 +61,9 @@ macro_rules! catalog {
             },)+)+
         ];
     };
+    (@requires_groups Groups review_groups) => { false };
+    (@requires_groups Groups $field:ident) => { true };
+    (@requires_groups $section:ident $field:ident) => { false };
     (@value bool $v:ident) => { $v != 0 };
     (@value u16 $v:ident) => { $v };
     (@steps) => { &[] };

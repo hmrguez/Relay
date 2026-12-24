@@ -74,11 +74,18 @@ fn description(id: &'static str, help: &'static str) -> Div {
 fn toggle(
     id: &'static str,
     on: bool,
+    enabled: bool,
     help: &'static str,
     cx: &Cx,
     change: impl Fn(&mut Preferences) + 'static,
 ) -> Stateful<Div> {
-    control(id, cx, move |v, _, _| change(&mut v.options.draft))
+    let switch = if enabled {
+        control(id, cx, move |v, _, _| change(&mut v.options.draft))
+    } else {
+        row().id(id)
+    };
+    let on = enabled && on;
+    switch
         .min_h(px(66.))
         .rounded_none()
         .gap(px(14.))
@@ -87,6 +94,7 @@ fn toggle(
         .child(description(id, help).flex_1())
         .child(
             row()
+                .debug_selector(move || format!("toggle-{id}-{on}"))
                 .w(px(30.))
                 .h(px(20.))
                 .flex_none()
@@ -109,7 +117,7 @@ impl Ide {
                 rows = rows.child(rule(20.));
             }
             let enabled = !self.options.draft.disabled_servers.contains(name);
-            rows = rows.child(toggle(label, enabled, name, cx, move |p| {
+            rows = rows.child(toggle(label, enabled, true, name, cx, move |p| {
                 p.toggle_server(name)
             }));
         }

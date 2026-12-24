@@ -100,7 +100,9 @@ impl Ide {
                     .position(|row| *row == Some(i))
                     .unwrap();
                 opts.page_scroll.scroll_to_item(row);
-                w.focus(&opts.page_targets[i * 3].focus);
+                if SETTINGS[i].enabled(&opts.draft) {
+                    w.focus(&opts.page_targets[i * 3].focus);
+                }
                 section
             }
             Target::Page(s) => s,

@@ -1,5 +1,6 @@
 use super::{Preferences, Section};
 pub struct Setting {
+    pub(super) requires_groups: bool,
     pub section: Section,
     pub group: &'static str,
     pub label: &'static str,
@@ -13,6 +14,9 @@ pub struct Setting {
 }
 
 impl Setting {
+    pub fn enabled(&self, p: &Preferences) -> bool {
+        !self.requires_groups || p.behavior.review_groups
+    }
     pub fn modified(&self, p: &Preferences) -> bool {
         (self.get)(p) != self.default
     }

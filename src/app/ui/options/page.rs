@@ -27,7 +27,7 @@ impl Ide {
         let o = &self.options;
         let modified = SETTINGS
             .iter()
-            .any(|s| s.section == section && s.modified(&o.draft));
+            .any(|s| s.section == section && s.enabled(&o.draft) && s.modified(&o.draft));
         let header = row()
             .flex_none()
             .h(px(32.))
@@ -73,6 +73,7 @@ impl Ide {
             let first = entries[pos - 1].is_none();
             let last = entries.get(pos + 1).is_none_or(Option::is_none);
             let s = &SETTINGS[i];
+            let enabled = s.enabled(&o.draft);
             let value = (s.get)(&o.draft);
             let item = if !s.choices.is_empty() {
                 let segments = s.choices.iter().enumerate().map(|(index, &label)| {
@@ -109,10 +110,10 @@ impl Ide {
                     )
                     .into_any_element()
             } else if s.values.is_empty() {
-                toggle(s.label, value != 0, s.help, cx, move |p| {
+                toggle(s.label, value != 0, enabled, s.help, cx, move |p| {
                     (s.set)(p, 1 - value)
                 })
-                .map(|d| o.page_targets[3 * i].track(d))
+                .when(enabled, |d| o.page_targets[3 * i].track(d))
                 .debug_selector(move || format!("switch-{}", s.label))
                 .into_any_element()
             } else {
@@ -122,7 +123,7 @@ impl Ide {
                     .py(px(10.))
                     .gap(px(10.))
                     .child(description(s.label, s.help).flex_1())
-                    .when(s.modified(&o.draft), |d| {
+                    .when(enabled && s.modified(&o.draft), |d| {
                         d.child(
                             control(("reset-setting", i), cx, move |v, w, _| {
                                 (s.set)(&mut v.options.draft, s.default);
@@ -150,6 +151,7 @@ impl Ide {
                     .when(first, |d| d.rounded_t(px(11.)))
                     .when(last, |d| d.rounded_b(px(11.)).border_b_1())
                     .overflow_hidden()
+                    .when(!enabled, |d| d.opacity(0.52))
                     .child(item),
             );
         }
@@ -186,34 +188,39 @@ impl Ide {
             };
             let icon_name = if up { "plus" } else { "minus" };
             let index = 3 * i + up as usize;
-            control(("step", index), cx, move |v, _, _| {
-                (s.set)(&mut v.options.draft, s.values[next])
-            })
-            .on_key_down(cx.listener(move |v, e: &KeyDownEvent, w, cx| {
-                let next = match e.keystroke.key.as_str() {
-                    "left" | "down" => at.saturating_sub(1),
-                    "right" | "up" => (at + 1).min(s.values.len() - 1),
-                    _ => return,
-                };
-                (s.set)(&mut v.options.draft, s.values[next]);
-                w.prevent_default();
-                cx.stop_propagation();
-                cx.notify();
-            }))
-            .map(|d| self.options.page_targets[index].track(d))
-            .debug_selector(move || format!("{icon_name}-{}", s.label))
-            .size(px(26.))
-            .justify_center()
-            .when(next == at, |d| d.opacity(0.35).cursor_default())
-            .child(icon(icon_name).size(px(13.)))
-            .tooltip(move |w, cx| {
-                Tooltip::new(format!(
-                    "{} {}",
-                    if up { "Increase" } else { "Decrease" },
-                    s.label
-                ))
-                .build(w, cx)
-            })
+            let button = if s.enabled(&self.options.draft) {
+                control(("step", index), cx, move |v, _, _| {
+                    (s.set)(&mut v.options.draft, s.values[next])
+                })
+                .on_key_down(cx.listener(move |v, e: &KeyDownEvent, w, cx| {
+                    let next = match e.keystroke.key.as_str() {
+                        "left" | "down" => at.saturating_sub(1),
+                        "right" | "up" => (at + 1).min(s.values.len() - 1),
+                        _ => return,
+                    };
+                    (s.set)(&mut v.options.draft, s.values[next]);
+                    w.prevent_default();
+                    cx.stop_propagation();
+                    cx.notify();
+                }))
+                .map(|d| self.options.page_targets[index].track(d))
+                .tooltip(move |w, cx| {
+                    Tooltip::new(format!(
+                        "{} {}",
+                        if up { "Increase" } else { "Decrease" },
+                        s.label
+                    ))
+                    .build(w, cx)
+                })
+            } else {
+                row().id(("step", index))
+            };
+            button
+                .debug_selector(move || format!("{icon_name}-{}", s.label))
+                .size(px(26.))
+                .justify_center()
+                .when(next == at, |d| d.opacity(0.35).cursor_default())
+                .child(icon(icon_name).size(px(13.)))
         };
         row()
             .flex_none()

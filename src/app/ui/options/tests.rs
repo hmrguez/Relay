@@ -63,8 +63,9 @@ fn click(cx: &mut VisualTestContext, label: &'static str) {
     cx.run_until_parked();
 }
 
-#[gpui::test]
-fn settings_search_reveals_rows_reset_and_cancel_are_local(cx: &mut TestAppContext) {
+fn settings(
+    cx: &mut TestAppContext,
+) -> (tempfile::TempDir, gpui::Entity<Ide>, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_component::init(cx);
         let mut prefs = Preferences::default();
@@ -88,6 +89,12 @@ fn settings_search_reveals_rows_reset_and_cancel_are_local(cx: &mut TestAppConte
     let ide = entity.unwrap();
     cx.simulate_resize(size(px(800.), px(540.)));
     cx.run_until_parked();
+    (root, ide, cx)
+}
+
+#[gpui::test]
+fn settings_search_reveals_rows_reset_and_cancel_are_local(cx: &mut TestAppContext) {
+    let (root, ide, cx) = settings(cx);
     click(cx, "switch-Terminal on startup");
     cx.update(|w, cx| {
         let o = &ide.read(cx).options;
@@ -182,3 +189,5 @@ fn settings_search_reveals_rows_reset_and_cancel_are_local(cx: &mut TestAppConte
 }
 
 mod agents;
+
+mod groups;
