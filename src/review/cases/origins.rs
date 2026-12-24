@@ -61,6 +61,7 @@ fn same_text_across_runtime_or_import_boundaries_is_never_equivalent() {
             file("new.ts", "", &format!("{prefix}{body}")),
         ]);
         let origin = out.origins.values().next().unwrap();
+        assert!(origin.warning.unwrap().contains(why));
         assert!(origin.label.contains(why), "{}", origin.label);
         assert!(
             origin

@@ -1,12 +1,7 @@
 use super::*;
 
-pub(super) fn controls(q: &Queue, id: usize, cx: &Cx) -> Option<Div> {
-    let all = !q.folds.hidden.is_empty();
-    let mut bar = row()
-        .h(px(26.))
-        .gap(px(8.))
-        .flex_none()
-        .text_color(tone(LINK));
+pub(super) fn controls(q: &Queue, id: usize, cx: &Cx) -> Div {
+    let mut bar = row().flex_none().gap(px(1.));
     if matches!(q.level, Level::Group(_)) && q.folds.enabled.contains(&id) {
         let batch = &q.outline.batches[&id];
         let count = batch
@@ -14,49 +9,68 @@ pub(super) fn controls(q: &Queue, id: usize, cx: &Cx) -> Option<Div> {
             .iter()
             .filter(|i| q.folds.hidden.contains(i))
             .count();
-        let label = if count > 0 {
-            format!("Show {count} more")
+        let pinned = q.folds.promoted.contains(&id);
+        let (glyph, title) = if count > 0 {
+            ("chevron-right", format!("Show {count} more"))
         } else {
-            "Collapse set".into()
-        };
-        let pin = if q.folds.promoted.contains(&id) {
-            "Unpin"
-        } else {
-            "Keep open"
+            ("chevron-down", "Collapse set".into())
         };
         let sites = batch
             .members
             .iter()
+            .take(6)
             .map(|&m| {
                 let e = &q.outline.edits[m];
                 format!(
-                    "{} · {} L{}",
-                    e.symbol, q.outline.files[e.file].path, e.spans[1].lines.start
+                    "{}  L{}",
+                    q.outline.files[e.file].path, e.spans[1].lines.start
                 )
             })
             .collect::<Vec<_>>()
             .join("\n");
+        let extra = batch.members.len().saturating_sub(6);
+        let suffix = if extra == 0 {
+            String::new()
+        } else {
+            format!("\n+{extra} more")
+        };
+        let tip = format!("{title}\n{sites}{suffix}");
         bar = bar
             .child(
                 click("toggle-set", guided(G::ToggleSet), cx)
                     .debug_selector(|| "toggle-set".into())
-                    .child(label)
-                    .tooltip(move |w, cx| Tooltip::new(sites.clone()).build(w, cx)),
+                    .h(px(24.))
+                    .px(px(5.))
+                    .gap(px(2.))
+                    .bg(tone(RAISED))
+                    .child(icon(glyph).size(px(13.)))
+                    .when(count > 0, |d| d.child(format!("+{count}")))
+                    .tooltip(move |w, cx| Tooltip::new(tip.clone()).build(w, cx)),
             )
             .child(
-                click("promote-edit", guided(G::Promote), cx)
-                    .debug_selector(|| "promote-edit".into())
-                    .child(pin),
+                tool(
+                    "star",
+                    if pinned {
+                        "Unpin edit"
+                    } else {
+                        "Keep edit open"
+                    },
+                    guided(G::Promote),
+                    cx,
+                )
+                .debug_selector(|| "promote-edit".into())
+                .when(pinned, |d| d.bg(tone(SELECTED))),
             );
-    } else if !all {
-        return None;
     }
-    if all {
-        bar = bar.child(spacer()).child(
-            click("expand-sets", guided(G::ExpandAll), cx)
-                .debug_selector(|| "expand-sets".into())
-                .child("Expand all"),
-        );
-    }
-    Some(bar)
+    bar.when(!q.folds.hidden.is_empty(), |d| {
+        d.child(
+            tool(
+                "unfold-lines",
+                "Expand all repeated edits",
+                guided(G::ExpandAll),
+                cx,
+            )
+            .debug_selector(|| "expand-sets".into()),
+        )
+    })
 }

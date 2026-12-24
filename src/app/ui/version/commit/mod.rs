@@ -33,14 +33,13 @@ impl Ide {
                             cx,
                         ))
                         .child(
-                            click(
-                                "leave-range",
+                            tool(
+                                "close",
+                                "Close comparison groups",
                                 groups::guided(vcs::groups::Action::Show(false)),
                                 cx,
                             )
-                            .debug_selector(|| "leave-range".into())
-                            .text_color(tone(LINK))
-                            .child("Done"),
+                            .debug_selector(|| "leave-range".into()),
                         ),
                 )
                 .child(self.groups_list(2, cx));
@@ -95,6 +94,14 @@ impl Ide {
                     .child(heading("Commit"))
                     .child(dim(g.repo.changes.len().to_string()))
                     .child(spacer())
+                    .when(active, |d| {
+                        d.child(tool(
+                            "refresh",
+                            "Refresh Groups",
+                            groups::guided(vcs::groups::Action::Refresh),
+                            cx,
+                        ))
+                    })
                     .child(tool(
                         "panel-left-close",
                         "Hide Commit",

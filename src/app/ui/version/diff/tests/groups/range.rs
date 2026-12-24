@@ -76,6 +76,10 @@ fn branch_review_can_compare_an_origin_then_return_to_real_lines(cx: &mut TestAp
     click(cx, "toggle-set");
     cx.update(|_, cx| assert_eq!(ide.read(cx).vcs.queues[2].ids().len(), 2));
     click(cx, "expand-sets");
+    click(cx, "group-file");
+    cx.update(|_, cx| assert!(matches!(ide.read(cx).vcs.queues[2].level, Level::File(_))));
+    click(cx, "group-unchecked");
+    cx.update(|_, cx| assert!(ide.read(cx).vcs.queues[2].level == Level::Unchecked));
     click(cx, "leave-range");
     cx.update(|w, cx| {
         ide.update(cx, |v, cx| {

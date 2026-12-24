@@ -11,6 +11,7 @@ use blocks::{Block, index};
 
 pub struct Match {
     pub label: String,
+    pub warning: Option<&'static str>,
     pub locations: [String; 2],
     pub targets: [Option<usize>; 2],
     pub rows: Vec<(Option<usize>, Option<usize>, String)>,
@@ -148,14 +149,19 @@ fn attach(out: &mut Outline, a: &Block, b: &Block) {
     } else {
         "Matching block"
     };
-    let context = if a.boundary != b.boundary {
-        " · Runtime boundary changed"
+    let warning = if a.boundary != b.boundary {
+        Some("Runtime boundary changed")
     } else if a.bindings != b.bindings {
-        " · Imported bindings differ"
-    } else if a.context != b.context || a.file != b.file {
-        " · Verify bindings and execution context"
+        Some("Imported bindings differ")
     } else {
-        ""
+        None
+    };
+    let context = if let Some(warning) = warning {
+        format!(" · {warning}")
+    } else if a.context != b.context || a.file != b.file {
+        " · Verify bindings and execution context".into()
+    } else {
+        String::new()
     };
     let text: [&str; 2] = std::array::from_fn(|s| {
         &out.files[pair[s].file].source.as_ref().unwrap().text[s][pair[s].bytes.clone()]
@@ -181,6 +187,7 @@ fn attach(out: &mut Outline, a: &Block, b: &Block) {
     }
     let comparison = Arc::new(Match {
         label: format!("{label} · {}{context}", b.role),
+        warning,
         locations,
         targets,
         rows,
@@ -196,9 +203,11 @@ fn attach(out: &mut Outline, a: &Block, b: &Block) {
             let e = &mut out.edits[id];
             let span = &e.spans[side].lines;
             let residual = span.clone().any(|n| changed[side].contains(&n));
-            if (a.boundary != b.boundary || a.bindings != b.bindings) && Some(id) == targets[side] {
+            if let Some(warning) = warning
+                && Some(id) == targets[side]
+            {
                 e.rank = super::rules::HIGH;
-                e.reason = format!("{} · {}", context.trim_start_matches(" · "), e.reason)
+                e.reason = format!("{warning} · {}", e.reason)
             }
             if residual {
                 e.rank = super::rules::HIGH;

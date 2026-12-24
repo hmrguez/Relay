@@ -59,6 +59,10 @@ fn local_groups_are_explicit_and_never_stage_or_check_on_visit(cx: &mut TestAppC
     });
     cx.simulate_keystrokes("k enter");
     cx.run_until_parked();
+    assert_eq!(
+        cx.debug_bounds("group-edit-1").unwrap().size.height,
+        px(29.)
+    );
     click(cx, "check-edit-1");
     cx.simulate_keystrokes("j");
     cx.run_until_parked();

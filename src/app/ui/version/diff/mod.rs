@@ -195,18 +195,16 @@ impl Ide {
                             d.child(header(&diff.left)).child(header(&diff.right))
                         }
                     })
+                    .children(self.origin_button(cx))
                     .when_some(file_edits, |d, i| {
                         d.child(
-                            click(
-                                "file-groups",
+                            tool(
+                                "bullets",
+                                "Edits in this file",
                                 super::groups::guided(vcs::groups::Action::FileEdits(i)),
                                 cx,
                             )
-                            .debug_selector(|| "file-groups".into())
-                            .px(px(5.))
-                            .text_size(px(12.))
-                            .text_color(tone(LINK))
-                            .child("File edits"),
+                            .debug_selector(|| "file-groups".into()),
                         )
                     })
                     .when(g.horizontal.overflowing(), |d| {
