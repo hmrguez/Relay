@@ -16,7 +16,7 @@ Press **⌘4** or **⇧⌘R**. Relay opens the Commit panel and shows the first 
 
 ## Review by group
 
-Choose **Groups** above the Commit change list or between **Files** and **Discussion** on a pull request. Files opens first. Relay remembers your choice separately for each project and each kind of review. Group analysis starts when you choose Groups or reopen a remembered Groups view.
+Review groups are off by default. Turn on **Settings → Review Groups → Enable review groups** and save. Choose **Groups** above the Commit change list or between **Files** and **Discussion** on a pull request. Files opens first. Relay remembers your choice separately for each project and each kind of review. Group analysis starts when you choose Groups or reopen a remembered Groups view.
 
 You can also select **Groups** in a Git log entry or **Review comparison in Groups** in the branch comparison file picker. A commit compares with its first parent, or an empty tree for the initial commit. The branch option compares a pinned commit with saved, tracked working files. **Refresh** resolves the branch again. **Done** closes this separate queue.
 

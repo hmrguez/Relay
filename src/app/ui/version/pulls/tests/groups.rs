@@ -2,6 +2,18 @@ use super::super::{A, GitAction, Tab};
 use super::*;
 use crate::app::vcs::groups::Action as G;
 
+fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, Entity<Ide>, &mut VisualTestContext) {
+    let (dir, ide, cx) = super::setup(cx);
+    cx.update(|_, cx| {
+        let mut prefs = cx.global::<Preferences>().clone();
+        prefs.behavior.review_groups = true;
+        cx.set_global(prefs);
+        ide.update(cx, |_, cx| cx.notify());
+    });
+    cx.run_until_parked();
+    (dir, ide, cx)
+}
+
 #[gpui::test]
 fn groups_use_pinned_rename_sources_and_preserve_thread_return(cx: &mut TestAppContext) {
     let (_dir, ide, cx) = setup(cx);

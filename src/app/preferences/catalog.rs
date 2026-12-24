@@ -174,7 +174,7 @@ catalog! {
         log_date: bool = true => "Date column", "Show commit dates when the panel has room.";
     }
     Groups "Availability" {
-        review_groups: bool = true => "Enable review groups", "Turn off to hide Groups and stop all group analysis across every review.";
+        review_groups: bool = false => "Enable review groups", "Show Groups in reviews. When off, Relay skips all group analysis.";
         group_local: bool = true => "Local changes", "Show Groups in the Commit panel. Analyze saved files, including untracked files.";
         group_pulls: bool = true => "Pull requests", "Show Groups in PR reviews. Missing revision contents may be fetched from GitHub.";
         group_history: bool = true => "Commit history", "Review a commit against its first parent from the Git log.";

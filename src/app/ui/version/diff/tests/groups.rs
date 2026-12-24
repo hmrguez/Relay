@@ -10,6 +10,21 @@ fn click(cx: &mut VisualTestContext, id: &'static str) {
     cx.simulate_click(p, Modifiers::default());
     cx.run_until_parked();
 }
+fn review<'a>(
+    cx: &'a mut TestAppContext,
+    text: &str,
+) -> (tempfile::TempDir, Entity<Ide>, &'a mut VisualTestContext) {
+    let (dir, ide, cx) = super::review(cx, text);
+    cx.update(|_, cx| {
+        let mut prefs = cx.global::<Preferences>().clone();
+        prefs.behavior.review_groups = true;
+        cx.set_global(prefs);
+        ide.update(cx, |_, cx| cx.notify());
+    });
+    cx.run_until_parked();
+    (dir, ide, cx)
+}
+
 #[gpui::test]
 fn local_groups_are_explicit_and_never_stage_or_check_on_visit(cx: &mut TestAppContext) {
     let (dir, ide, cx) = review(cx, "unrelated");
@@ -204,3 +219,27 @@ fn saving_settings_disables_a_remembered_review_and_drops_snapshot(cx: &mut Test
     });
 }
 mod range;
+
+#[gpui::test]
+fn fresh_preferences_skip_even_remembered_reviews(cx: &mut TestAppContext) {
+    let (_dir, ide, cx) = super::review(cx, "hello");
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            assert!(!cx.global::<Preferences>().behavior.review_groups);
+            v.settings.review_groups = [true, true];
+            v.act(A::Review, w, cx);
+            v.act(A::Git(GitAction::Guided(G::Show(true))), w, cx);
+        })
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("review-Groups").is_none());
+    cx.update(|_, cx| {
+        let g = &ide.read(cx).vcs;
+        assert!(
+            g.queues
+                .iter()
+                .all(|q| !q.ready && !q.active && q.job.is_none())
+        );
+        assert!(g.diff.comparison.is_none());
+    });
+}
