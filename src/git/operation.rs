@@ -1,6 +1,32 @@
 use super::git;
 use anyhow::{Result, ensure};
 use std::path::Path;
+pub enum Outcome {
+    Complete(String),
+    PushFailed {
+        commit: String,
+        error: anyhow::Error,
+        retry: Option<PushTarget>,
+    },
+}
+
+#[derive(Clone, PartialEq)]
+pub struct PushTarget {
+    branch: String,
+    head: String,
+}
+
+impl PushTarget {
+    fn current(root: &Path) -> Result<Self> {
+        let head = git(root, &["rev-parse", "--verify", "HEAD"])?;
+        let branch = git(root, &["symbolic-ref", "--short", "HEAD"])?;
+        Ok(Self {
+            branch: branch.trim().into(),
+            head: head.trim().into(),
+        })
+    }
+}
+
 #[derive(Clone, PartialEq)]
 pub enum Operation {
     Commit {
@@ -28,6 +54,7 @@ pub enum Operation {
     Fetch,
     Pull,
     Push,
+    RetryPush(PushTarget),
     Restore(std::sync::Arc<super::rollback::Rollback>),
     Stage(String),
     Unstage(String),
@@ -71,13 +98,16 @@ impl Operation {
             Self::Unstage(p) => format!("Unstage {p}"),
             Self::Fetch => "Fetch".into(),
             Self::Pull => "Pull (fast-forward only)".into(),
+            Self::RetryPush(target) => {
+                format!("Retry push of {} at {:.8}", target.branch, target.head)
+            }
             Self::Push => "Push current branch to upstream".into(),
         }
     }
 }
-pub fn run(root: &Path, op: &Operation) -> Result<String> {
+pub fn run(root: &Path, op: &Operation) -> Result<Outcome> {
     use Operation::*;
-    match op {
+    let output = match op {
         Switch(b, new) => {
             git(root, &["check-ref-format", "--branch", b])?;
             if *new {
@@ -105,11 +135,11 @@ pub fn run(root: &Path, op: &Operation) -> Result<String> {
         Rebase(b) => git(root, &["rebase", "--", b]),
         SwitchRebase(b, base) => {
             run(root, &Switch(b.clone(), false))?;
-            run(root, &Rebase(base.clone()))
+            return run(root, &Rebase(base.clone()));
         }
         SwitchUpdate(b) => {
             run(root, &Switch(b.clone(), false))?;
-            run(root, &Pull)
+            return run(root, &Pull);
         }
         PushBranch(b) => {
             let remote = git(root, &["config", "--get", &format!("branch.{b}.remote")])?;
@@ -134,6 +164,13 @@ pub fn run(root: &Path, op: &Operation) -> Result<String> {
         Apply => git(root, &["stash", "apply"]),
         Fetch => git(root, &["fetch"]),
         Pull => git(root, &["pull", "--ff-only"]),
+        RetryPush(target) => {
+            ensure!(
+                PushTarget::current(root)? == *target,
+                "Branch or commit changed. Review the current branch before pushing."
+            );
+            git(root, &["push"])
+        }
         Push => git(root, &["push"]),
         Stage(p) => git(root, &["add", "--", p]),
         Unstage(p) => git(root, &["restore", "--staged", "--", p]),
@@ -146,12 +183,21 @@ pub fn run(root: &Path, op: &Operation) -> Result<String> {
         } => {
             let mut text = super::selection::commit(root, paths, msg, *amend)?;
             if *push {
+                // A failed push must never make an already successful commit look retryable.
+                let retry = PushTarget::current(root).ok();
                 match git(root, &["push"]) {
                     Ok(s) => text.push_str(&s),
-                    Err(e) => text.push_str(&format!("Committed locally. Push failed: {e}")),
+                    Err(error) => {
+                        return Ok(Outcome::PushFailed {
+                            commit: text,
+                            error,
+                            retry,
+                        });
+                    }
                 }
             }
             Ok(text)
         }
-    }
+    }?;
+    Ok(Outcome::Complete(output))
 }

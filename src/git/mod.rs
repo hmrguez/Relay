@@ -12,7 +12,7 @@ mod tests;
 
 pub use diff::{Diff, Revision, diff, render};
 pub use history::{Commit, Filter, blame, files, log, working_files};
-pub use operation::{Operation, run};
+pub use operation::{Operation, Outcome, PushTarget, run};
 pub use status::{Change, Repo, current_branch, status};
 
 use anyhow::{Context, Result, bail};

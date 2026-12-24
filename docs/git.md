@@ -74,6 +74,8 @@ For example, if you staged a configuration file earlier and now want to commit o
 
 Enter a message and press **⌘Return** in the message field. Press **⇧⌘K** to review the push confirmation. Relay uses your installed Git, identity, hooks, and upstream configuration. Use **⌘7** for conflicts or interactive authentication.
 
+If **Commit and Push** creates a local commit but the push fails, the Git console shows the error. After resolving it, choose **Retry Push** to push without committing again. Relay checks that the branch and commit still match before retrying.
+
 ## Explore history
 
 Click the commit timeline icon (two connected dots beside three lines) or press **⌘6** to open **Git Log**. Select a commit, then a filename to compare it with its first parent. Right-click a branch or commit for additional actions. Text and hash searches filter loaded results. Use **Load Older Commits** to go beyond the first 500.

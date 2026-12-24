@@ -149,7 +149,7 @@ pub(super) fn operation(op: &git::Operation) -> &'static str {
         Merge(_) => "merge",
         Rebase(_) | SwitchRebase(..) => "rebase",
         Pull | SwitchUpdate(_) => "pull",
-        Push | PushBranch(_) | Commit { push: true, .. } => "push",
+        Push | PushBranch(_) | RetryPush(_) | Commit { push: true, .. } => "push",
         Stash => "stash",
         Apply => "unstash",
         CherryPick(_) => "cherry-pick",

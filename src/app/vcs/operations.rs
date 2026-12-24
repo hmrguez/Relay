@@ -4,13 +4,16 @@ impl Ide {
         if self.vcs.busy {
             return;
         }
-        if self.editor.buffers.values().any(|b| b.dirty()) && !matches!(op, Op::Fetch | Op::Push) {
+        if self.editor.buffers.values().any(|b| b.dirty())
+            && !matches!(op, Op::Fetch | Op::Push | Op::RetryPush(_))
+        {
             self.status = "Save editor changes before modifying Git".into();
             return;
         }
         let root = self.root.clone();
         let id = self.load_id;
         self.vcs.busy = true;
+        let preserve_retry = matches!(op, Op::Fetch | Op::Stage(_) | Op::Unstage(_));
         let title = op.label();
         self.status = format!("{title}…");
         let submitted = if let Op::Commit {
@@ -40,15 +43,36 @@ impl Ide {
                 }
                 let g = &mut v.vcs;
                 g.busy = false;
-                let ok = result.is_ok();
-                let output = result.unwrap_or_else(|e| e.to_string());
-                if !ok || output.contains("Push failed:") {
+                let committed = commit && result.is_ok();
+                if !matches!(result, Ok(git::Outcome::Complete(_))) {
                     v.zoom = None;
                     g.visible = true;
                     g.console = true;
                     v.shells.visible = false
                 }
-                if ok && let Some((revision, message, amend, checks)) = submitted {
+                let output = match result {
+                    Ok(git::Outcome::Complete(output)) => {
+                        if !preserve_retry {
+                            g.retry_push = None;
+                        }
+                        v.status = format!("{title} · Done");
+                        output
+                    }
+                    Ok(git::Outcome::PushFailed {
+                        commit,
+                        error,
+                        retry,
+                    }) => {
+                        g.retry_push = retry;
+                        v.status = "Committed locally. Push failed.".into();
+                        format!("{}\n{}\n{error}", commit.trim_end(), v.status)
+                    }
+                    Err(error) => {
+                        v.status = error.to_string();
+                        v.status.clone()
+                    }
+                };
+                if committed && let Some((revision, message, amend, checks)) = submitted {
                     // A hook or push can finish after the next draft is underway.
                     if g.draft_revision == revision
                         && g.amend == amend
@@ -70,15 +94,10 @@ impl Ide {
                     .chars()
                     .take(50000)
                     .collect();
-                v.status = if ok {
-                    format!("{title} · Done")
-                } else {
-                    output
-                };
                 v.reload_clean(w, cx);
                 v.refresh(cx);
                 v.git_refresh(
-                    commit && ok && v.page == Page::Review && v.vcs.revision.is_none(),
+                    committed && v.page == Page::Review && v.vcs.revision.is_none(),
                     cx,
                 );
                 cx.notify()

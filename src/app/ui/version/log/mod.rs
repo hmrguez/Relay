@@ -132,6 +132,12 @@ impl Ide {
                 )
             })
             .child(spacer())
+            .when(g.console && !g.busy, |d| {
+                d.when_some(g.retry_push.clone(), |d, target| {
+                    let action = A::Git(GitAction::Run(Op::RetryPush(target)));
+                    d.child(button("retry-push", "Retry Push", action, cx))
+                })
+            })
             .when(short && !g.console, |d| d.children(trailing()))
             .child(tool(
                 "ellipsis-vertical",

@@ -66,7 +66,7 @@ impl Body {
             Merge(_) => ("Merge branches?", "Merge", false),
             Rebase(_) | SwitchRebase(..) => ("Rebase branch?", "Rebase", true),
             SwitchUpdate(_) => ("Switch and update?", "Switch and update", false),
-            Push | PushBranch(_) => ("Push commits?", "Push", true),
+            Push | PushBranch(_) | RetryPush(_) => ("Push commits?", "Push", true),
             Pull => ("Update project?", "Pull", false),
             Stash => ("Stash changes?", "Stash", false),
             Apply => ("Apply latest stash?", "Apply stash", false),
