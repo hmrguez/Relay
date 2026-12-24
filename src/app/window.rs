@@ -110,10 +110,7 @@ impl Ide {
                                 v.git_refresh(false, cx)
                             }
                             if v.panel == Panel::Agents
-                                || v.sessions.chats.iter().any(|c| {
-                                    c.pending
-                                        && cx.global::<Preferences>().agent_enabled(c.info.agent)
-                                })
+                                || v.sessions.chats.iter().any(|c| c.registering(cx))
                             {
                                 v.scan_chats(cx)
                             }

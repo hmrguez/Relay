@@ -58,6 +58,8 @@ RELAY_CODEX="$(command -v codex)" dist/Relay.app/Contents/MacOS/Relay "/path/to/
 2. Press **⌘5** to see the file and session together. Use the paperclip in the session header to attach the current file. In the source editor, Relay also includes the line number. Check the prompt before pressing Return.
 3. Use **⌘1** to switch sessions, **⌘7** for a local shell, or **⌘4** to [review the working tree](git.md).
 
+If the CLI fails to start, fix the reported problem and choose **Retry**. If the terminal starts and then exits, choose **Reopen** in the session. Relay adds a session to history once the agent records it.
+
 ### Read replies as Markdown
 
 With **Settings → Sessions → Markdown in agent terminals** enabled, Claude Code opens with a multiline composer. Press **Return** to send and **Shift-Return** to add a line. Each open Claude session keeps its own draft in memory. Relay turns off CLI prompt suggestions for Claude processes launched in Markdown mode so predictions cannot be mistaken for an existing draft. Your saved Claude settings stay unchanged.

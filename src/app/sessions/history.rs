@@ -29,7 +29,7 @@ impl Sessions {
                 }
                 self.history_dirty |= chat.pending || chat.info != entry;
                 chat.info = entry;
-                chat.pending = false;
+                chat.registered();
             } else {
                 positions.insert(entry.id.clone(), self.chats.len());
                 self.chats.push(Chat::new(entry, false));

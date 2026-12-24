@@ -8,6 +8,7 @@ pub(crate) enum Body {
     Run(Box<crate::app::runs::RunForm>),
     Git(Op),
     Discard(PathBuf),
+    RetrySession(SessionAction, String),
     Upload(Box<connections::Transfer>),
 }
 
@@ -31,6 +32,14 @@ impl Body {
         let op = match self {
             Self::Run(_) => unreachable!("Run forms have their own view"),
             Self::Git(op) => op,
+            Self::RetrySession(_, message) => {
+                return ConfirmationText {
+                    title: "Couldn’t start session",
+                    description: message.clone(),
+                    accept: "Retry",
+                    caution: false,
+                };
+            }
             Self::Discard(path) => {
                 return ConfirmationText {
                     title: "Discard unsaved draft?",
@@ -134,6 +143,7 @@ impl Ide {
         if accept {
             match dialog.body {
                 Body::Run(_) => (),
+                Body::RetrySession(action, _) => self.act(A::Sessions(action), w, cx),
                 Body::Discard(path) => self.discard_draft(path, w, cx),
                 Body::Git(op) => self.act(A::Git(GitAction::Execute(op)), w, cx),
                 Body::Upload(t) => self.start_transfer(*t, true, w, cx),

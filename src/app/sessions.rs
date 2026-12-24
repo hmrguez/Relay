@@ -3,6 +3,7 @@ mod attachments;
 mod composer;
 mod controls;
 mod history;
+mod launch;
 pub(super) use composer::Composer;
 pub(super) use controls::ClaudePanel;
 mod transcript;
@@ -43,7 +44,9 @@ impl Sessions {
 pub(super) struct Chat {
     pub(super) info: Session,
     pub(super) terminal: Option<Entity<Terminal>>,
+    // Unregistered chats cannot be saved as history or resumed by provider ID.
     pub(super) pending: bool,
+    registration: Option<Instant>,
     pub(super) composer: Option<Composer>,
     pub(super) activity: terminal::Activity,
     pub(super) transcript: transcript::Transcript,
@@ -54,6 +57,7 @@ impl Chat {
         Self {
             info,
             pending,
+            registration: None,
             terminal: None,
             composer: None,
             activity: Default::default(),
@@ -145,7 +149,7 @@ impl Ide {
             }
 
             chat.info = entry.clone();
-            chat.pending = false;
+            chat.registered();
             chat.thread_prefix = None;
             if let Some(j) = duplicate {
                 chats.swap_remove(j);
@@ -190,55 +194,6 @@ impl Ide {
             .find(|c| c.info.id == id)?
             .terminal
             .as_ref()
-    }
-    pub(super) fn session(&mut self, id: String, w: &mut Window, cx: &mut Cx) {
-        let Some(chat) = self.sessions.chats.iter_mut().find(|c| c.info.id == id) else {
-            return;
-        };
-        if !cx.global::<Preferences>().agent_enabled(chat.info.agent) {
-            return;
-        }
-        if chat.terminal.as_ref().is_none_or(|t| t.read(cx).ended()) {
-            if chat.pending {
-                chat.info.created = utils::now();
-            }
-            let rich = cx.global::<Preferences>().behavior.agent_markdown;
-            match Terminal::spawn_agent(&self.root, &chat.info, !chat.pending, rich, cx) {
-                Ok(term) => {
-                    cx.subscribe_in(&term, w, Self::agent_event).detach();
-                    cx.subscribe(&term, |_, _, _: &terminal::Exited, cx| cx.notify())
-                        .detach();
-                    chat.activity = Default::default();
-                    if let Some(draft) = &mut chat.composer {
-                        draft.status(chat.activity);
-                        draft.open(None);
-                        draft.screen = Default::default();
-                    }
-                    chat.thread_prefix = None;
-                    chat.terminal = Some(term);
-                }
-                Err(e) => {
-                    self.status = format!("{} · {e}", chat.info.agent.label());
-                    return;
-                }
-            }
-        }
-        if chat.info.agent == Agent::Claude && chat.composer.is_none() {
-            chat.composer = Some(Composer::new(w, cx));
-        }
-        self.settings.agent = chat.info.agent;
-        self.sessions.last_agent = Some(id.clone());
-        if !(self.split_visible() && self.page == Page::Review) {
-            self.panel = Panel::Agents;
-        }
-        if self.split_visible() {
-            w.focus(&self.session_focus(&id, cx).unwrap())
-        } else {
-            self.visit(Page::Agent(id), cx);
-            self.focus_page(w, cx)
-        }
-        self.refresh_transcript(cx);
-        self.persist()
     }
 }
 

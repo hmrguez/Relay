@@ -1,8 +1,7 @@
 use super::{Cx, Ide, IdeAction, IdeCommand, Picker};
 use crate::{
-    app::{Page, Preferences, sessions::Chat},
-    project::{self, Agent},
-    utils,
+    app::{Page, Preferences},
+    project::Agent,
 };
 use gpui::Window;
 use std::collections::HashSet;
@@ -47,24 +46,7 @@ impl IdeAction for SessionAction {
                 if !cx.global::<Preferences>().agent_enabled(agent) || !ide.save_all(w, cx) {
                     return;
                 }
-                let id = uuid::Uuid::new_v4().to_string();
-                let time = utils::now();
-                ide.sessions.chats.insert(
-                    0,
-                    Chat::new(
-                        project::Session {
-                            id: id.clone(),
-                            title: format!("New {} Session", agent.label()),
-                            agent,
-                            time,
-                            log: None,
-                            created: time,
-                        },
-                        true,
-                    ),
-                );
-                ide.sessions.show_archived = false;
-                ide.session(id, w, cx)
+                ide.new_session(agent, w, cx)
             }
             Open(id) => ide.session(id, w, cx),
             ToggleArchived => ide.sessions.show_archived = !ide.sessions.show_archived,
@@ -87,8 +69,7 @@ impl IdeAction for SessionAction {
             }
             Stop(id) => {
                 if let Some(c) = ide.sessions.chats.iter_mut().find(|c| c.info.id == id) {
-                    c.transcript.clear_live();
-                    c.terminal = None
+                    c.stop()
                 }
                 if ide.sessions.last_agent.as_ref() == Some(&id) {
                     ide.sessions.split = false

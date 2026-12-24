@@ -90,12 +90,16 @@ impl Ide {
             AgentEvent::Thread(prefix) => {
                 if chat.pending && chat.thread_prefix.is_none() {
                     chat.thread_prefix = Some(prefix.clone());
+                    chat.watch_registration();
                     if enabled {
                         self.scan_chats(cx);
                     }
                 }
             }
             AgentEvent::Status(status) => {
+                if matches!(status, Activity::Working | Activity::Done | Activity::Error) {
+                    chat.watch_registration();
+                }
                 chat.activity = *status;
                 chat.transcript.status(*status);
                 if let Some(draft) = &mut chat.composer {

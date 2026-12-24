@@ -182,7 +182,7 @@ impl Ide {
             cx.notify();
         }
         let Some(path) = chat.info.log.clone().or_else(|| {
-            (chat.pending && chat.info.agent == Agent::Claude)
+            (chat.pending && chat.info.agent == Agent::Claude && chat.running(cx))
                 .then(|| project::claude_dir(&self.root).join(format!("{id}.jsonl")))
         }) else {
             return;

@@ -21,6 +21,7 @@ impl Ide {
                     .child(
                         icon(match &d.body {
                             Body::Git(op) => action_icons::operation(op),
+                            Body::RetrySession(..) => "agents",
                             Body::Discard(_) => "delete",
                             _ => "upload",
                         })
