@@ -57,7 +57,7 @@ Each run starts a new `psql` process with a 30-second statement timeout. Use a d
 
 ## Query console results
 
-For both databases, the grid displays up to 500 rows and 2,048 characters per text cell. Use `LIMIT` in large queries, especially for PostgreSQL, where Relay receives the command output before limiting the display.
+For both databases, the grid displays up to 500 rows and 2,048 characters per text cell. For PostgreSQL, Relay keeps up to 8 MiB of CSV for the preview and displays only complete rows. It drains the remaining output and waits for `psql` to finish before reporting success. Use `LIMIT` and select fewer columns to reduce work in PostgreSQL and `psql`, especially for large fields.
 
 ## S3 and compatible storage
 

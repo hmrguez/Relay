@@ -1,8 +1,8 @@
+mod output;
 use super::{Kind, Source};
 use crate::database::{Column, Grid};
-use anyhow::{Context, Result, bail, ensure};
-use std::io::Write;
-use std::process::{Command, Stdio};
+use anyhow::{Result, bail, ensure};
+use std::process::Command;
 impl Source {
     fn psql(&self, write: bool) -> Result<Command> {
         self.validate()?;
@@ -64,20 +64,13 @@ impl Source {
         let sql = sql.trim();
         let sql = sql.strip_suffix(';').unwrap_or(sql);
         ensure!(!sql.contains([';', '\\']), "Cannot describe this statement");
-        let mut child = self
-            .psql(false)?
-            .args(["-f", "-"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
-        let mut input = child.stdin.take().unwrap();
-        let sent = writeln!(input, "{sql}\n\\gdesc");
-        drop(input);
-        let out = child.wait_with_output()?;
-        sent?;
-        ensure!(out.status.success(), "No type information");
-        let mut csv = csv::Reader::from_reader(&out.stdout[..]);
+        let out = output::run(
+            self.psql(false)?.args(["-f", "-"]),
+            Some(&format!("{sql}\n\\gdesc\n")),
+            4097,
+        )?;
+        ensure!(!out.limited, "Column description too large");
+        let mut csv = csv::Reader::from_reader(&out.data[..]);
         csv.records()
             .map(|row| {
                 let row = row?;
@@ -100,66 +93,25 @@ impl Source {
         if let Some(metadata) = metadata {
             cmd.args(["-c", metadata]);
         }
-        let out = cmd
-            .args(["-c", sql])
-            .stdin(Stdio::null())
-            .output()
-            .context("Start psql")?;
-        if !out.status.success() {
-            bail!("{}", String::from_utf8_lossy(&out.stderr).trim())
+        // Ask psql to fetch single read queries in batches too. Preserve
+        // normal execution for writes and possible multi-statement scripts.
+        if !write && !sql.trim_end().trim_end_matches(';').contains(';') {
+            cmd.arg("--set=FETCH_COUNT=100");
         }
-        let mut data = &out.stdout[..];
-        let mut columns: Vec<Column> = Vec::new();
-        if metadata.is_some() {
-            // The first result is a single JSON field, even when the page is empty.
-            let mut csv = csv::Reader::from_reader(data);
-            let record = csv.records().next().context("Missing column data")??;
-            columns = serde_json::from_str(&record[0])?;
-            data = &data[csv.position().byte() as usize..];
+        let records = output::PREVIEW_ROWS + 1 + if metadata.is_some() { 2 } else { 0 };
+        let out = output::run(cmd.args(["-c", sql]), None, records)?;
+        if out.limited && metadata.is_some() {
+            bail!(
+                "Table page exceeds the preview limit. Reduce the page size or select fewer columns in the console."
+            )
         }
-        let mut csv = csv::Reader::from_reader(data);
-        let names = csv.headers()?;
-        if !columns.iter().map(|c| c.name.as_str()).eq(names.iter()) {
-            columns = names
-                .iter()
-                .map(|name| Column {
-                    name: name.to_string(),
-                    data_type: "Type unavailable".into(),
-                    ..Default::default()
-                })
-                .collect();
+        match output::grid(out, metadata.is_some()) {
+            Err(e) if write => Ok(Grid {
+                message: format!("Query completed. Could not display its results. {e}"),
+                ..Default::default()
+            }),
+            result => result,
         }
-        let mut rows = vec![];
-        for record in csv.records().take(500) {
-            rows.push(
-                record?
-                    .iter()
-                    .map(|s| s.chars().take(2048).collect())
-                    .collect(),
-            );
-        }
-        let message = if rows.is_empty() {
-            let status = String::from_utf8_lossy(data);
-            let status = status.trim();
-            let parts = status.split_whitespace().collect::<Vec<_>>();
-            let affected = match parts.as_slice() {
-                ["UPDATE" | "DELETE" | "MERGE", n] | ["INSERT", "0", n] => n.parse().ok(),
-                _ => None,
-            };
-            if let Some(n) = affected {
-                columns.clear();
-                crate::database::row_count(n, true)
-            } else {
-                status.to_owned()
-            }
-        } else {
-            crate::database::row_count(rows.len(), false)
-        };
-        Ok(Grid {
-            columns,
-            rows,
-            message,
-        })
     }
 }
 pub fn quote(s: &str) -> String {
