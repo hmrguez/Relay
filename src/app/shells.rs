@@ -1,5 +1,6 @@
 use super::*;
 pub(super) struct ShellTab {
+    pub(super) results: Option<runs::results::TestResults>,
     pub(super) term: Entity<Terminal>,
     pub(super) run: Option<project::RunConfig>,
 }
@@ -48,7 +49,11 @@ impl Ide {
                 if focus {
                     w.focus(&term.read(cx).focus)
                 }
-                self.shells.tabs.push(ShellTab { term, run: None });
+                self.shells.tabs.push(ShellTab {
+                    term,
+                    run: None,
+                    results: None,
+                });
                 self.shells.scroll.scroll_to_item(self.shells.selected);
             }
             Err(e) => self.status = e.to_string(),
@@ -81,7 +86,11 @@ mod tests {
                 v.buffer(&path, w, cx).unwrap();
                 v.page = Page::File(path.clone());
                 let term = Terminal::spawn(root.path(), "/bin/cat", &[], cx).unwrap();
-                v.shells.tabs.push(ShellTab { term, run: None });
+                v.shells.tabs.push(ShellTab {
+                    term,
+                    run: None,
+                    results: None,
+                });
                 v
             });
             entity = Some(ide.clone());

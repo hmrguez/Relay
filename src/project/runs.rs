@@ -7,6 +7,7 @@ use std::{
 mod environment;
 mod launch;
 mod presets;
+pub mod results;
 pub use presets::TestPreset;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

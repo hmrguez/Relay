@@ -18,6 +18,7 @@ mod overlay;
 mod preview;
 mod runs;
 mod terminal_header;
+mod test_results;
 mod toolbar;
 mod version;
 mod widgets;

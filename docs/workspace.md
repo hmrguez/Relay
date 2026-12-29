@@ -53,6 +53,14 @@ Install the tools in your project first. You can edit the command to add flags s
 - For a `.env` file, put one literal `KEY=value` per line. Quote values containing `#`. Relay passes the keys unchanged to the process. Use [Cypress environment variables](https://docs.cypress.io/app/guides/environment-variables) such as `CYPRESS_BASE_URL=http://localhost:3000` for Cypress settings.
 - For a separate Cypress JSON file, Relay prefixes each top-level key with `CYPRESS_`. For example, `{"host":"staging"}` sets `CYPRESS_host=staging`. If you already use the standard `cypress.env.json` in your Cypress project, leave **Env file** blank and Cypress will load it.
 
+### Read test results
+
+Relay opens **Tests** in the run tab for Jest and headless Cypress, including simple package scripts that invoke them directly. **Cypress open**, other test runners, compound shell commands and commands with explicit reporter flags keep their own output.
+
+Click **Failed**, **Passed** or **Skipped** to filter the counts and list. **All** restores the full list. Expand a file to see individual tests and durations. Select a test to see its assertion and stack trace, then click the source path to jump to the reported line. Choose **Output** to use the terminal without interrupting the run.
+
+After a failure, **Rerun failed** filters Jest by test names and files. **Rerun failed specs** runs the affected Cypress spec files, including passing tests in those files. **⌘R** always starts the saved command again once the current run exits.
+
 ## Connect an agent
 
 In **Settings → Sessions → Enabled agents**, choose **Both** (the default), **Codex**, or **Claude Code**. This applies to every project. With one agent enabled, **New session** and **⌥⇧Return** start that agent directly. **⌘5** also skips the picker when opening a split without a session.

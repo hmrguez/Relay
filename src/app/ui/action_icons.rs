@@ -78,6 +78,7 @@ pub(super) fn command(action: &A) -> &'static str {
         | A::Data(SourceAction::Form(..) | SourceAction::Open(_)) => "db",
         A::Run(RunAction::Stop | RunAction::StopTab(_)) => "stop",
         A::Run(RunAction::New) => "plus",
+        A::Run(RunAction::RerunFailed(_)) => "refresh",
         A::Run(RunAction::Shortcut(_)) => "keyboard",
         A::Run(RunAction::Start | RunAction::Launch(_) | RunAction::Select(_)) => "play",
         A::Pick(mode) => picker(mode),

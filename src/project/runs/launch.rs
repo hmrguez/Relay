@@ -8,6 +8,37 @@ fn corepack_manager(dir: &Path) -> Option<String> {
 }
 
 impl RunConfig {
+    pub fn test_invocation(
+        &self,
+        root: &Path,
+        cwd: &Path,
+        extra: &[String],
+    ) -> (String, Vec<String>) {
+        if extra.is_empty() {
+            return self.invocation(root, cwd);
+        }
+        let separator = self.command.split_whitespace().next() == Some("npm");
+        if self.script() {
+            let (program, mut args) = self.invocation(root, cwd);
+            if separator {
+                args.push("--".into());
+            }
+            args.extend_from_slice(extra);
+            return (program, args);
+        }
+        let mut config = self.clone();
+        if separator {
+            config.command.push_str(" --");
+        }
+        // Test names and file paths come from the runner. Pass them as
+        // positional arguments, never interpolate them into shell source.
+        config.command.push_str(" \"$@\"");
+        let (program, mut args) = config.invocation(root, cwd);
+        args.push("relay".into());
+        args.extend_from_slice(extra);
+        (program, args)
+    }
+
     pub fn invocation(&self, root: &Path, cwd: &Path) -> (String, Vec<String>) {
         let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
         self.launch(root, cwd, shell)

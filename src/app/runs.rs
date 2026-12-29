@@ -2,6 +2,7 @@ use super::*;
 use project::RunConfig;
 use shells::ShellTab;
 use ui::dialogs::Body;
+pub(super) mod results;
 
 #[derive(Clone, PartialEq)]
 pub enum RunAction {
@@ -13,6 +14,7 @@ pub enum RunAction {
     Edit(String),
     Shortcut(String),
     Launch(String),
+    RerunFailed(String),
     StopTab(usize),
 }
 
@@ -44,6 +46,7 @@ impl IdeAction for RunAction {
                 }
             }
             Launch(id) => ide.launch(&id, w, cx),
+            RerunFailed(id) => ide.launch_run(&id, true, w, cx),
             Stop => {
                 if let Some(i) = ide
                     .settings
@@ -96,6 +99,10 @@ impl Ide {
     }
 
     pub(super) fn launch(&mut self, id: &str, w: &mut Window, cx: &mut Cx) {
+        self.launch_run(id, false, w, cx)
+    }
+
+    fn launch_run(&mut self, id: &str, retry: bool, w: &mut Window, cx: &mut Cx) {
         let index = self.run_tab(id);
         if let Some(i) = index
             && !self.shells.tabs[i].term.read(cx).ended()
@@ -127,7 +134,14 @@ impl Ide {
                 return;
             }
         };
-        let (program, args) = config.invocation(&self.root, &path);
+        let (reporter, extra) = match self.test_arguments(&config, &path, retry) {
+            Ok(plan) => plan,
+            Err(message) => {
+                self.status = message.into();
+                return;
+            }
+        };
+        let (program, args) = config.test_invocation(&self.root, &path, &extra);
         let term = match Terminal::spawn_run(&path, &program, &args, &env, cx) {
             Ok(t) => t,
             Err(e) => {
@@ -140,6 +154,7 @@ impl Ide {
         self.settings.selected_run = Some(config.id.clone());
         self.persist();
         let tab = ShellTab {
+            results: reporter.map(|r| self.watch_results(term.entity_id(), r, cx)),
             term,
             run: Some(config),
         };

@@ -194,20 +194,26 @@ impl Ide {
     }
     pub(in crate::app::ui) fn bottom(&self, height: f32, cx: &Cx) -> Div {
         let header = self.terminal_header(cx);
-        let t = self.shells.tabs[self.shells.selected].term.clone();
-        panel()
+        let tab = &self.shells.tabs[self.shells.selected];
+        let t = tab.term.clone();
+        let pane = panel()
             .track_focus(&self.shells.focus)
             .h(px(height))
             .flex_none()
-            .child(header)
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .bg(tone(TERM_BG))
-                    .px(px(10.))
-                    .py(px(5.))
-                    .child(t),
-            )
+            .child(header);
+        if let Some(results) = &tab.results
+            && !results.raw
+        {
+            return pane.child(self.test_panel(results, cx).track_focus(&t.read(cx).focus));
+        }
+        pane.child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .bg(tone(TERM_BG))
+                .px(px(10.))
+                .py(px(5.))
+                .child(t),
+        )
     }
 }
