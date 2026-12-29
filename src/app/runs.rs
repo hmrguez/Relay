@@ -120,8 +120,15 @@ impl Ide {
             self.status = format!("Working directory not found · {}", config.directory);
             return;
         };
+        let env = match config.environment(&path) {
+            Ok(env) => env,
+            Err(error) => {
+                self.status = format!("{error} · {}", config.env_file);
+                return;
+            }
+        };
         let (program, args) = config.invocation(&self.root, &path);
-        let term = match Terminal::spawn_run(&path, &program, &args, cx) {
+        let term = match Terminal::spawn_run(&path, &program, &args, &env, cx) {
             Ok(t) => t,
             Err(e) => {
                 self.status = format!("Couldn’t run {} · {e}", config.name);
@@ -156,7 +163,8 @@ impl Ide {
 
 pub(super) struct RunForm {
     pub(super) id: Option<String>,
-    pub(super) fields: [Field; 3],
+    pub(super) fields: [Field; 4],
+    pub(super) preset_subscription: Option<Subscription>,
     pub(super) error: String,
     pub(super) deleting: bool,
 }
@@ -169,6 +177,7 @@ impl RunForm {
             (c.name, "Development server"),
             (c.command, "npm run dev"),
             (c.directory, "Project root"),
+            (c.env_file, "Optional · .env.test"),
         ]
         .map(|(value, hint)| {
             cx.new(|cx| {
@@ -180,6 +189,7 @@ impl RunForm {
         Self {
             id,
             fields,
+            preset_subscription: None,
             error: String::new(),
             deleting: false,
         }
@@ -195,6 +205,7 @@ impl RunForm {
             name: value(0),
             command: value(1),
             directory: value(2),
+            env_file: value(3),
             package_manager: None,
         }
     }

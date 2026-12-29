@@ -47,9 +47,44 @@ fn test_presets_save_editable_commands(cx: &mut TestAppContext) {
     cx.simulate_input("Unit tests");
     click(cx, "preset-Jest");
     cx.simulate_keystrokes("enter");
-    cx.update(|_, cx| {
-        let c = &ide.read(cx).settings.runs[1];
-        assert_eq!(c.name, "Unit tests");
-        assert_eq!(c.command, "yarn jest");
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            let c = &v.settings.runs[1];
+            assert_eq!(c.name, "Unit tests");
+            assert_eq!(c.command, "yarn jest");
+            RunAction::New.perform(v, w, cx);
+        });
+    });
+    cx.run_until_parked();
+    std::fs::write(root.path().join("web/package-lock.json"), "{}").unwrap();
+    click(cx, "preset-Cypress open");
+    click(cx, "preset-Cypress run");
+    cx.simulate_input("web");
+    cx.simulate_keystrokes("tab");
+    cx.simulate_input(".env.test");
+    cx.simulate_keystrokes("enter");
+    cx.update(|_, cx| assert!(ide.read(cx).dialog.is_some()));
+    let env = root.path().join("web/.env.test");
+    std::fs::write(&env, "CYPRESS_host=staging").unwrap();
+    cx.simulate_keystrokes("enter");
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            let c = &v.settings.runs[2];
+            assert_eq!(c.name, "Cypress run");
+            assert_eq!(c.command, "npx --no-install cypress run");
+            assert_eq!(c.directory, "web");
+            assert_eq!(c.env_file, ".env.test");
+            RunAction::EditSelected.perform(v, w, cx);
+        });
+    });
+    cx.simulate_keystrokes("enter");
+    std::fs::remove_file(env).unwrap();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            assert_eq!(v.settings.runs[2].env_file, ".env.test");
+            RunAction::Start.perform(v, w, cx);
+            assert!(v.status.contains(".env.test"), "{}", v.status);
+            assert!(v.shells.tabs.is_empty());
+        });
     });
 }

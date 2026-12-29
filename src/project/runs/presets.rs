@@ -5,15 +5,24 @@ use std::path::Path;
 pub enum TestPreset {
     YarnTest,
     Jest,
+    CypressRun,
+    CypressOpen,
 }
 
 impl TestPreset {
-    pub const ALL: &[Self] = &[Self::YarnTest, Self::Jest];
+    pub const ALL: &[Self] = &[
+        Self::YarnTest,
+        Self::Jest,
+        Self::CypressRun,
+        Self::CypressOpen,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::YarnTest => "Yarn test",
             Self::Jest => "Jest",
+            Self::CypressRun => "Cypress run",
+            Self::CypressOpen => "Cypress open",
         }
     }
 
@@ -21,6 +30,8 @@ impl TestPreset {
         let tool = match self {
             Self::YarnTest => return "yarn test".into(),
             Self::Jest => "jest",
+            Self::CypressRun => "cypress run",
+            Self::CypressOpen => "cypress open",
         };
         let cwd = root.join(directory);
         let cwd = cwd.canonicalize().unwrap_or(cwd);
@@ -53,9 +64,11 @@ mod tests {
         let root = dir.path();
         assert_eq!(YarnTest.command(root, ""), "yarn test");
         assert_eq!(Jest.command(root, ""), "npx --no-install jest");
+        assert_eq!(CypressRun.command(root, ""), "npx --no-install cypress run");
         fs::create_dir(root.join("web")).unwrap();
         fs::write(root.join("yarn.lock"), "").unwrap();
         assert_eq!(Jest.command(root, "web"), "yarn jest");
+        assert_eq!(CypressOpen.command(root, "web"), "yarn cypress open");
         fs::write(
             root.join("web/package.json"),
             r#"{"packageManager":"pnpm@9"}"#,

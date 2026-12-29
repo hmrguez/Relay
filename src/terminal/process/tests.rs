@@ -41,12 +41,51 @@ fn wait_for(condition: impl Fn() -> bool) {
 }
 
 #[test]
+fn cypress_preset_passes_env_and_working_directory_to_the_runner() {
+    use crate::project::{RunConfig, TestPreset};
+    use std::{fs, os::unix::fs::PermissionsExt};
+    let root = tempfile::tempdir().unwrap();
+    let web = root.path().join("web app");
+    fs::create_dir(&web).unwrap();
+    fs::write(root.path().join("yarn.lock"), "").unwrap();
+    fs::write(web.join(".env.test"), "CYPRESS_sample='two words $(false)'").unwrap();
+    let yarn = web.join("yarn");
+    fs::write(
+        &yarn,
+        r#"#!/bin/sh
+        test -f .env.test && test "$1" = cypress && test "$2" = run &&
+        test "$#" = 2 && test "$CYPRESS_sample" = 'two words $(false)'
+    "#,
+    )
+    .unwrap();
+    fs::set_permissions(&yarn, fs::Permissions::from_mode(0o755)).unwrap();
+    let run = RunConfig {
+        command: TestPreset::CypressRun.command(root.path(), "web app"),
+        directory: "web app".into(),
+        env_file: ".env.test".into(),
+        ..Default::default()
+    };
+    let cwd = run.cwd(root.path()).unwrap();
+    let mut env = run.environment(&cwd).unwrap();
+    env.push(("PATH".into(), web.display().to_string()));
+    let proc = Process::start(
+        &cwd,
+        "/bin/sh",
+        &["-c".into(), run.command],
+        Kind::Run(&env),
+    )
+    .unwrap();
+    wait_for(|| proc.exit.get().is_some());
+    assert!(proc.exit.get().unwrap().as_ref().unwrap().success());
+}
+
+#[test]
 fn command_preserves_output_and_exit_status() {
     let proc = Process::start(
         Path::new("/private/tmp"),
         "/bin/sh",
         &["-c".into(), "pwd; echo tested; exit 17".into()],
-        Kind::Run,
+        Kind::Run(&[]),
     )
     .unwrap();
     wait_for(|| proc.exit.get().is_some());
@@ -64,7 +103,7 @@ fn stopping_a_run_terminates_its_children_and_keeps_the_output() {
         Path::new("/private/tmp"),
         "/bin/sh",
         &["-c".into(), "sleep 15 & echo started; wait".into()],
-        Kind::Run,
+        Kind::Run(&[]),
     )
     .unwrap();
     wait_for(|| {

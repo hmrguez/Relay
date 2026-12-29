@@ -37,7 +37,21 @@ Press **⌘.** to stop the selected run and keep its output. If it’s still run
 
 ### Run tests
 
-Choose **Run → New configuration…** and select **Yarn test** for your package’s `test` script or **Jest** to run Jest directly. If your package lives in a subdirectory, set **Working directory** first so Relay can pick its package manager. You can edit the command to add flags such as `--watch`. Choose **Save & Run**, then use **⌘R** to rerun the suite and **⌘.** to stop it.
+Choose **Run → New configuration…**. Set **Working directory** to the folder containing your package or Cypress configuration. Leave it blank for the project root. Choose a preset to fill in the name and command.
+
+| Preset | What it runs |
+| --- | --- |
+| Yarn test | Your package’s `yarn test` script |
+| Jest | The local Jest suite |
+| Cypress run | Cypress tests in headless mode |
+| Cypress open | The interactive Cypress app |
+
+Install the tools in your project first. You can edit the command to add flags such as `--watch`. Choose **Save & Run**, then use **⌘R** to rerun the suite and **⌘.** to stop it.
+
+**Env file** is optional. Browse or type an absolute path or a path relative to the working directory. Relay saves the path locally and reads the file again before each run.
+
+- For a `.env` file, put one literal `KEY=value` per line. Quote values containing `#`. Relay passes the keys unchanged to the process. Use [Cypress environment variables](https://docs.cypress.io/app/guides/environment-variables) such as `CYPRESS_BASE_URL=http://localhost:3000` for Cypress settings.
+- For a separate Cypress JSON file, Relay prefixes each top-level key with `CYPRESS_`. For example, `{"host":"staging"}` sets `CYPRESS_host=staging`. If you already use the standard `cypress.env.json` in your Cypress project, leave **Env file** blank and Cypress will load it.
 
 ## Connect an agent
 

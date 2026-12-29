@@ -19,9 +19,9 @@ use std::{
     thread,
 };
 use vt100::{Parser, Screen};
-pub(super) enum Kind {
+pub(super) enum Kind<'a> {
     Shell,
-    Run,
+    Run(&'a [(String, String)]),
     Agent(Agent),
     ClaudeComposer,
 }
@@ -134,7 +134,7 @@ impl Process {
         root: &Path,
         program: &str,
         args: &[String],
-        kind: Kind,
+        kind: Kind<'_>,
     ) -> anyhow::Result<Self> {
         let pair = native_pty_system().openpty(PtySize {
             rows: 24,
@@ -144,6 +144,11 @@ impl Process {
         let mut cmd = CommandBuilder::new(program);
         cmd.args(args);
         cmd.cwd(root);
+        if let Kind::Run(env) = kind {
+            for (key, value) in env {
+                cmd.env(key, value);
+            }
+        }
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
         if matches!(kind, Kind::ClaudeComposer) {
@@ -158,7 +163,7 @@ impl Process {
         drop(pair.slave);
         // portable-pty calls setsid before exec. A run owns this process
         // group, including the shell and foreground package manager children.
-        let group = if matches!(kind, Kind::Run) {
+        let group = if matches!(kind, Kind::Run(_)) {
             let pid = child
                 .process_id()
                 .filter(|&p| p > 1)

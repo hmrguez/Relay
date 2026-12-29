@@ -111,14 +111,33 @@ impl Ide {
                 content = content.child(presets::test_presets(cx));
             }
             let mut fields = form_fields();
-            for (i, label) in ["Name", "Command", "Working directory"]
+            for (i, label) in ["Name", "Command", "Working directory", "Env file"]
                 .into_iter()
                 .enumerate()
             {
-                fields = fields.child(form_row(i, label, &f.fields[i], i == 1, cx));
+                let mut field = form_row(i, label, &f.fields[i], i == 1, cx);
+                if i >= 2 {
+                    let file = i == 3;
+                    let tip = if file {
+                        "Choose env file"
+                    } else {
+                        "Choose working directory"
+                    };
+                    field = field.child(
+                        control(("browse-run", i), cx, move |v, w, cx| {
+                            v.browse_run_path(i, w, cx)
+                        })
+                        .tab_stop(false)
+                        .size(px(28.))
+                        .justify_center()
+                        .child(icon(if file { "file" } else { "folder-open" }))
+                        .tooltip(move |w, cx| Tooltip::new(tip).build(w, cx)),
+                    );
+                }
+                fields = fields.child(field);
             }
             content = content.child(fields).child(
-                dim("Saved locally for this project. Use a relative or absolute directory.")
+                dim("Env files (.env or Cypress JSON) resolve from the working directory.")
                     .text_size(px(12.)),
             );
             let active =
@@ -174,5 +193,54 @@ impl Ide {
             })
             .child(actions);
         backdrop().child(appear(cx, "run-form", dialog))
+    }
+}
+
+impl Ide {
+    fn browse_run_path(&mut self, i: usize, w: &mut Window, cx: &mut Cx) {
+        let Some(form) = self.run_form_mut() else {
+            return;
+        };
+        let field = form.fields[i].clone();
+        let file = i == 3;
+        let choice = cx.prompt_for_paths(PathPromptOptions {
+            files: file,
+            directories: !file,
+            multiple: false,
+            prompt: Some(
+                if file {
+                    "Choose Env File"
+                } else {
+                    "Choose Directory"
+                }
+                .into(),
+            ),
+        });
+        cx.spawn_in(w, async move |weak, cx| {
+            if let Ok(Ok(Some(paths))) = choice.await
+                && let Some(path) = paths.into_iter().next()
+            {
+                let _ = weak.update_in(cx, |v, w, cx| {
+                    let root = v.root.clone();
+                    let Some(form) = v.run_form_mut() else { return };
+                    if form.fields[i] != field || form.deleting {
+                        return;
+                    }
+                    let base = if file {
+                        root.join(form.fields[2].read(cx).value().trim())
+                    } else {
+                        root
+                    };
+                    let path = path.strip_prefix(base).unwrap_or(&path);
+                    field.update(cx, |input, cx| {
+                        input.set_value(path.display().to_string(), w, cx)
+                    });
+                    form.error.clear();
+                    w.focus(&field.focus_handle(cx));
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
     }
 }

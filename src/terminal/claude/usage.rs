@@ -24,7 +24,7 @@ impl ClaudeUsage {
             &root,
             &Agent::claude_program(),
             &["--safe-mode".into(), "/usage".into()],
-            Kind::Run,
+            Kind::Run(&[]),
         )
         .ok()?;
         process.resize(60, 110);
@@ -166,7 +166,7 @@ mod tests {
                 "-c".into(),
                 "echo 'Current session'; echo '  73% used'; sleep 20".into(),
             ],
-            Kind::Run,
+            Kind::Run(&[]),
         )
         .unwrap();
         let exit = proc.exit.clone();

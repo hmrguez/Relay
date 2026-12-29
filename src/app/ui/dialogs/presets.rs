@@ -16,8 +16,32 @@ pub(super) fn test_presets(cx: &Cx) -> Div {
                 {
                     f.fields[0].update(cx, |input, cx| input.set_value(label, w, cx));
                 }
-                let command = preset.command(&root, f.fields[2].read(cx).value().trim());
-                f.fields[1].update(cx, |input, cx| input.set_value(command, w, cx));
+                let command = f.fields[1].clone();
+                let mut generated = preset.command(&root, f.fields[2].read(cx).value().trim());
+                command.update(cx, |input, cx| input.set_value(generated.clone(), w, cx));
+                // A nested project may use another package manager. Follow
+                // directory changes until the user customizes the command.
+                f.preset_subscription = Some(cx.subscribe_in(
+                    &f.fields[2],
+                    w,
+                    move |_, directory, event: &InputEvent, w, cx| {
+                        if !matches!(event, InputEvent::Change)
+                            || command.read(cx).value().as_ref() != generated
+                        {
+                            return;
+                        }
+                        let directory = directory.read(cx).value();
+                        if !root.join(directory.trim()).is_dir() {
+                            return;
+                        }
+                        let next = preset.command(&root, directory.trim());
+                        if next != generated {
+                            generated = next;
+                            command
+                                .update(cx, |input, cx| input.set_value(generated.clone(), w, cx));
+                        }
+                    },
+                ));
                 f.error.clear();
                 w.focus(&f.fields[2].focus_handle(cx));
             })

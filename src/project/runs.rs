@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod environment;
 mod launch;
 mod presets;
 pub use presets::TestPreset;
@@ -14,6 +15,8 @@ pub struct RunConfig {
     pub name: String,
     pub command: String,
     pub directory: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub env_file: String,
     #[serde(skip)]
     pub package_manager: Option<String>,
 }
@@ -40,7 +43,7 @@ impl RunConfig {
         if saved.iter().any(|c| c.id != self.id && c.name == self.name) {
             return Err("A configuration already has this name.");
         }
-        self.cwd(root)?;
+        self.environment(&self.cwd(root)?)?;
         Ok(())
     }
 }
@@ -107,8 +110,8 @@ pub fn scripts(root: &Path) -> Vec<RunConfig> {
                 id: format!("script:{name}"),
                 name: name.clone(),
                 command: format!("{manager} run {arg}"),
-                directory: String::new(),
                 package_manager: Some(manager.into()),
+                ..Default::default()
             })
         })
         .collect()
@@ -129,6 +132,7 @@ mod tests {
             name: "API".into(),
             command: "PORT=8080 ./server --watch".into(),
             directory: "api".into(),
+            env_file: ".env.test".into(),
             package_manager: None,
         };
         settings.runs.push(config.clone());

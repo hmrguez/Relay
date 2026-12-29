@@ -69,10 +69,11 @@ impl Terminal {
         root: &Path,
         program: &str,
         args: &[String],
+        env: &[(String, String)],
         cx: &mut App,
     ) -> anyhow::Result<Entity<Self>> {
         Ok(Self::with_process(
-            Process::start(root, program, args, Kind::Run)?,
+            Process::start(root, program, args, Kind::Run(env))?,
             cx,
         ))
     }
