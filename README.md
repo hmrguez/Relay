@@ -10,7 +10,7 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-![Relay showing Codex and Claude Code sessions beside a TypeScript file with documentation for the function under the cursor](docs/screenshots/workspace.png)
+![Relay showing sessions grouped by folder, a TypeScript editor, and a Claude Code conversation about train delays](docs/screenshots/workspace.png)
 
 Run **Codex** or **Claude Code** in your project, keep the relevant file beside the conversation, and review the resulting Git diff before you commit. Relay uses your local CLI tools, sign-in state, and Git configuration. The editor, terminal, and data tools also work without an agent.
 
@@ -35,7 +35,7 @@ The first build installs the pinned TypeScript tools, compiles the Rust app, and
 ## Try a change
 
 1. Press **⌘O** to open a local Git repository. Press **⌘P** to find a file.
-2. Press **⌥⇧Return** to choose an [installed agent](docs/workspace.md#connect-an-agent). Press **⌘5** to split the editor and session. The **+** button inserts the current path and line into your prompt.
+2. Press **⌥⇧Return** to choose an [installed agent](docs/workspace.md#connect-an-agent). Press **⌘5** to split the editor and session. Click the **paperclip** in the session header to attach the current file and line to your prompt.
 3. Ask the agent for a small change, or edit the file yourself. Relay autosaves after about a second of inactivity.
 4. Press **⌘4** to review the working tree against `HEAD`. Check the files you want to commit, enter a message, and press **⌘Return** in the message field.
 
