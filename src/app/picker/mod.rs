@@ -2,6 +2,7 @@ use super::*;
 mod choices;
 mod data;
 mod recent;
+mod sessions;
 mod state;
 pub(super) use state::PickerState;
 mod git_choices;
@@ -33,6 +34,10 @@ pub enum Picker {
     Actions,
     Agents,
     Session(String),
+    NewSessionFolder(Option<String>),
+    RenameSessionFolder(String),
+    MoveSession(String),
+    SessionFolder(String),
     Branches,
     BranchPrompt(ui::branches::Prompt),
     WorkingFiles(String),
@@ -57,6 +62,7 @@ impl Ide {
         }
         let init = match &mode {
             Picker::Name(id) => self.title(id),
+            Picker::RenameSessionFolder(name) => name.clone(),
             _ => String::new(),
         };
         self.picker.anchor = None;
@@ -77,6 +83,9 @@ impl Ide {
                     Picker::Agents => "Choose agent…",
                     Picker::FileActions => "Editor actions…",
                     Picker::Session(_) => "Session actions…",
+                    Picker::SessionFolder(_) => "Folder actions…",
+                    Picker::MoveSession(_) => "Move to folder…",
+                    Picker::NewSessionFolder(_) | Picker::RenameSessionFolder(_) => "Folder name…",
                     Picker::FilterColumn => "Find a column…",
                     Picker::PageSize => "Rows per page…",
                     Picker::Database(_) => "Data source actions…",
@@ -156,6 +165,13 @@ impl Ide {
             Some(Picker::Name(id)) if !q.is_empty() => {
                 self.settings.names.insert(id, q);
                 self.persist()
+            }
+            Some(mode @ (Picker::NewSessionFolder(_) | Picker::RenameSessionFolder(_))) => {
+                if let Err(message) = self.save_session_folder(mode, &q) {
+                    self.status = message.into();
+                    cx.notify();
+                    return;
+                }
             }
             Some(Picker::Line) => {
                 let mut fields = q

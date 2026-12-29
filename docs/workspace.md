@@ -117,6 +117,14 @@ When the latest output is visible in the active window, including in a split pan
 
 Live status requires a CLI that sends [program status reports](https://www.superlogical.com/rex/docs/build/program-status) to a terminal opened in Relay. Sessions running elsewhere and older CLIs may have no indicator. Relay only records an explicit finish or error. Stopping a session or reaching an idle prompt alone does not count as finishing.
 
+## Organize sessions in folders
+
+In **Sessions → Recent**, click the folder with a plus sign, enter a name, and press **Return**. Drag chats onto the folder or right-click a chat and choose **Move to folder…**. You can also create a folder from that menu. Each chat can belong to one folder or stay ungrouped.
+
+Click a folder to collapse or expand it. Pinned chats appear first within their folder. **Search Sessions** accepts folder names and finds chats even when the folder is collapsed. Archived chats keep their folder and appear under **Archived**.
+
+Right-click a chat and choose **Remove from folder** to ungroup it. Right-click a folder to rename or remove it. Removing a folder keeps all its chats. Relay saves folders per project, without creating directories or changing the agent’s history.
+
 ## Find an earlier conversation
 
 Right-click a session to rename, pin, archive, or stop it. A green icon indicates a running process. Use **Archived** to find conversations you archived in Relay.

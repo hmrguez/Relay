@@ -39,6 +39,11 @@ pub(super) fn command(action: &A) -> &'static str {
         A::Sessions(SessionAction::ToggleTranscript(_)) => "book-open",
         A::Sessions(SessionAction::Split) => "split",
         A::Sessions(SessionAction::Attach) => "attach",
+        A::Sessions(SessionAction::MoveToFolder(_, Some(_)) | SessionAction::ToggleFolder(_)) => {
+            "folder"
+        }
+        A::Sessions(SessionAction::MoveToFolder(_, None)) => "minus",
+        A::Sessions(SessionAction::RemoveFolder(_)) => "delete",
         A::Sessions(SessionAction::Pin(_)) => "star",
         A::Sessions(SessionAction::Archive(_) | SessionAction::ToggleArchived) => "inbox",
         A::Sessions(SessionAction::Stop(_)) => "circle-x",
@@ -84,7 +89,9 @@ pub(super) fn command(action: &A) -> &'static str {
 pub(super) fn picker(mode: &Picker) -> &'static str {
     use branches::Prompt;
     match mode {
-        Picker::Agents | Picker::Name(_) => "compose",
+        Picker::Agents | Picker::Name(_) | Picker::RenameSessionFolder(_) => "compose",
+        Picker::NewSessionFolder(_) => "folder-plus",
+        Picker::MoveSession(_) | Picker::SessionFolder(_) => "folder",
         Picker::FilterColumn | Picker::GitFilter(_) => "filter",
         Picker::PageSize => "frame",
         Picker::Sources => "new-db",

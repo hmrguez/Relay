@@ -2,6 +2,8 @@ mod activity;
 mod attachments;
 mod composer;
 mod controls;
+mod folders;
+pub(super) use folders::SessionRow;
 mod history;
 mod launch;
 pub(super) use composer::Composer;
@@ -125,6 +127,17 @@ impl Ide {
             }
             if let Some(result) = self.settings.results.remove(&old) {
                 self.settings.results.insert(new.clone(), result);
+            }
+            self.settings.rebind_session_folder(&old, &new);
+            if let Some(
+                Picker::Session(id)
+                | Picker::Name(id)
+                | Picker::MoveSession(id)
+                | Picker::NewSessionFolder(Some(id)),
+            ) = &mut self.picker.mode
+                && *id == old
+            {
+                id.clone_from(&new);
             }
             if self.settings.pins.remove(&old) {
                 self.settings.pins.insert(new.clone());

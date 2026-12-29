@@ -27,6 +27,9 @@ pub enum SessionAction {
     New(Agent),
     Open(String),
     Pin(String),
+    MoveToFolder(String, Option<String>),
+    ToggleFolder(String),
+    RemoveFolder(String),
     Archive(String),
     Stop(String),
     ToggleTranscript(String),
@@ -50,6 +53,25 @@ impl IdeAction for SessionAction {
             }
             Open(id) => ide.session(id, w, cx),
             ToggleArchived => ide.sessions.show_archived = !ide.sessions.show_archived,
+            MoveToFolder(id, folder) => {
+                ide.settings.move_session(&id, folder.as_deref());
+                ide.persist()
+            }
+            ToggleFolder(name) => {
+                if let Some(folder) = ide
+                    .settings
+                    .session_folders
+                    .iter_mut()
+                    .find(|f| f.name == name)
+                {
+                    folder.collapsed = !folder.collapsed;
+                    ide.persist()
+                }
+            }
+            RemoveFolder(name) => {
+                ide.settings.session_folders.retain(|f| f.name != name);
+                ide.persist()
+            }
             Pin(id) => {
                 toggle(&mut ide.settings.pins, id);
                 ide.sort_chats();

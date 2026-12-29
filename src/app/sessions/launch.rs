@@ -127,6 +127,16 @@ impl Ide {
         }
         self.settings.agent = chat.info.agent;
         self.sessions.last_agent = Some(id.clone());
+        // A search result can belong to a collapsed folder on either tab.
+        if let Some(folder) = self
+            .settings
+            .session_folders
+            .iter_mut()
+            .find(|f| f.members.contains(&id))
+        {
+            folder.collapsed = false;
+            self.sessions.show_archived = self.settings.archived.contains(&id);
+        }
         if !(self.split_visible() && self.page == Page::Review) {
             self.panel = Panel::Agents;
         }

@@ -47,6 +47,8 @@ fn parallel_turns_track_their_own_terminal_and_seen_state(cx: &mut TestAppContex
             v.sessions.last_agent = Some("alpha".into());
             v.page = Page::Agent("alpha".into());
             v.settings.pins.insert("beta".into());
+            v.settings.name_session_folder(None, "Review").unwrap();
+            v.settings.move_session("beta", Some("Review"));
             v.settings.results.insert(
                 "beta".into(),
                 project::SessionResult {
@@ -66,6 +68,8 @@ fn parallel_turns_track_their_own_terminal_and_seen_state(cx: &mut TestAppContex
             assert!(v.terminal("alpha-1") == Some(&a));
             assert!(v.terminal("beta-1") == Some(&b));
             assert!(v.settings.pins.contains("beta-1"));
+            assert_eq!(v.settings.session_folder("beta-1"), Some("Review"));
+            assert_eq!(v.settings.session_folder("beta"), None);
             assert!(v.settings.results["beta-1"].unread);
             assert!(v.page == Page::Agent("alpha-1".into()));
             v.agent_event(&a, &Status(Working), w, cx);

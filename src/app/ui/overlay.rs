@@ -15,6 +15,10 @@ impl Ide {
             Picker::Name(_) => "Rename Session",
             Picker::Actions => "Find Action",
             Picker::Session(_) => "Manage Session",
+            Picker::MoveSession(_) => "Move to Folder",
+            Picker::SessionFolder(_) => "Manage Session Folder",
+            Picker::NewSessionFolder(_) => "New Session Folder",
+            Picker::RenameSessionFolder(_) => "Rename Session Folder",
             Picker::Branches
             | Picker::NewBranch
             | Picker::BranchActions(_)
@@ -37,6 +41,8 @@ impl Ide {
             Picker::FileActions
                 | Picker::Agents
                 | Picker::Session(_)
+                | Picker::SessionFolder(_)
+                | Picker::MoveSession(_)
                 | Picker::FilterColumn
                 | Picker::PageSize
                 | Picker::Database(_)
@@ -44,7 +50,14 @@ impl Ide {
                 | Picker::GitRevision(_)
         );
         let long = choices.len() > rows;
-        let direct = matches!(mode, Picker::NewFile | Picker::Line | Picker::Name(_));
+        let direct = matches!(
+            mode,
+            Picker::NewFile
+                | Picker::Line
+                | Picker::Name(_)
+                | Picker::NewSessionFolder(_)
+                | Picker::RenameSessionFolder(_)
+        );
         let empty_search =
             matches!(mode, Picker::Text) && self.picker.filter.read(cx).value().is_empty();
         let show_results = !direct && !empty_search;

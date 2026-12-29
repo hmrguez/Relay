@@ -159,42 +159,21 @@ impl Ide {
                     choice(label, "New Session", Sessions(SessionAction::New(agent)))
                 })
                 .collect(),
-            Picker::Sessions => self
-                .sessions
-                .history(prefs)
-                .map(|(_, c)| self.session_choice(&c.info, prefs.only_agent.is_none()))
-                .collect(),
-            Picker::Session(id) => {
-                let mut rows = vec![
-                    choice("Rename…", "", Pick(Picker::Name(id.clone()))),
-                    choice(
-                        if self.settings.pins.contains(id) {
-                            "Unpin"
-                        } else {
-                            "Pin to top"
-                        },
-                        "",
-                        Sessions(SessionAction::Pin(id.clone())),
-                    ),
-                    choice(
-                        if self.settings.archived.contains(id) {
-                            "Restore session"
-                        } else {
-                            "Archive in Relay"
-                        },
-                        "",
-                        Sessions(SessionAction::Archive(id.clone())),
-                    ),
-                ];
-                if self.terminal(id).is_some() {
-                    rows.push(choice(
-                        "Stop terminal",
-                        "",
-                        Sessions(SessionAction::Stop(id.clone())),
-                    ))
-                }
-                rows
-            }
+            Picker::Sessions => self.session_search(prefs),
+            Picker::Session(id) => self.session_actions(id),
+            Picker::MoveSession(id) => self.folder_destinations(id),
+            Picker::SessionFolder(name) => vec![
+                choice(
+                    "Rename folder…",
+                    "",
+                    Pick(Picker::RenameSessionFolder(name.clone())),
+                ),
+                choice(
+                    "Remove folder",
+                    "Keep sessions",
+                    Sessions(SessionAction::RemoveFolder(name.clone())),
+                ),
+            ],
             Picker::Conflict(p) => Self::recovery_choices(p),
             Picker::FilterColumn | Picker::PageSize | Picker::Database(_) | Picker::Sources => {
                 self.data_choices(mode)
@@ -222,7 +201,8 @@ impl Ide {
         };
         choices.retain(|(title, hint, action)| {
             utils::fuzzy(title, &q).is_some()
-                || matches!(action, Sql(DatabaseAction::OpenTable(..)))
+                || (matches!(mode, Picker::Sessions)
+                    || matches!(action, Sql(DatabaseAction::OpenTable(..))))
                     && utils::fuzzy(hint, &q).is_some()
         });
         choices

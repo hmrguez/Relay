@@ -1,3 +1,4 @@
+mod session_folders;
 use super::Agent;
 use crate::database::{DatabaseTarget, Relation};
 use crate::utils::config;
@@ -34,6 +35,7 @@ pub struct Settings {
     pub run_keys: HashMap<String, String>,
     pub selected_run: Option<String>,
     pub names: HashMap<String, String>,
+    pub session_folders: Vec<session_folders::SessionFolder>,
     pub pins: HashSet<String>,
     pub archived: HashSet<String>,
     pub results: HashMap<String, SessionResult>,

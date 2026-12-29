@@ -78,6 +78,7 @@ shortcuts! {
         Choose "choose" => "Choose agent for new session", A::Pick(Picker::Agents), "alt-shift-enter";
         Codex "codex" => "New Codex session", A::Sessions(SessionAction::New(Agent::Codex)), "";
         Claude "claude" => "New Claude session", A::Sessions(SessionAction::New(Agent::Claude)), "";
+        NewSessionFolder "new_session_folder" => "New session folder", A::Pick(Picker::NewSessionFolder(None)), "";
         SearchSessions "search_sessions" => "Search sessions", A::Pick(Picker::Sessions), "";
         Attach "attach" => "Attach current file", A::Sessions(SessionAction::Attach), "";
         SplitAlt "split_alt" => "Split editor and session (alternate)", A::Sessions(SessionAction::Split), "cmd-\\";
