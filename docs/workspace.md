@@ -35,6 +35,10 @@ Press **⌘R** to run the selection, or use a configuration’s shortcut to sele
 
 Press **⌘.** to stop the selected run and keep its output. If it’s still running, press again to force it to stop. Hiding the terminal with **⌘7** leaves runs active. Closing a run tab stops its process.
 
+### Run tests
+
+Choose **Run → New configuration…** and select **Yarn test** for your package’s `test` script or **Jest** to run Jest directly. If your package lives in a subdirectory, set **Working directory** first so Relay can pick its package manager. You can edit the command to add flags such as `--watch`. Choose **Save & Run**, then use **⌘R** to rerun the suite and **⌘.** to stop it.
+
 ## Connect an agent
 
 In **Settings → Sessions → Enabled agents**, choose **Both** (the default), **Codex**, or **Claude Code**. This applies to every project. With one agent enabled, **New session** and **⌥⇧Return** start that agent directly. **⌘5** also skips the picker when opening a split without a session.

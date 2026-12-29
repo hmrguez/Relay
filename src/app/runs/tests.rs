@@ -1,5 +1,6 @@
 use crate::app::{Ide, IdeAction, Preferences, RunAction};
 use gpui::{AppContext, TestAppContext, px, size};
+mod presets;
 
 #[gpui::test]
 fn run_form_validates_saves_and_reopens(cx: &mut TestAppContext) {

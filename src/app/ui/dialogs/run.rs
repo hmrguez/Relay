@@ -2,7 +2,7 @@ use super::*;
 use crate::app::runs::RunForm;
 
 impl Ide {
-    fn run_form_mut(&mut self) -> Option<&mut RunForm> {
+    pub(super) fn run_form_mut(&mut self) -> Option<&mut RunForm> {
         match &mut self.dialog.as_mut()?.body {
             Body::Run(f) => Some(f),
             _ => None,
@@ -107,6 +107,9 @@ impl Ide {
                         .child("Delete"),
                 );
         } else {
+            if f.id.is_none() {
+                content = content.child(presets::test_presets(cx));
+            }
             let mut fields = form_fields();
             for (i, label) in ["Name", "Command", "Working directory"]
                 .into_iter()

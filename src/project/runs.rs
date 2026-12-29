@@ -5,6 +5,8 @@ use std::{
 };
 
 mod launch;
+mod presets;
+pub use presets::TestPreset;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RunConfig {
@@ -43,24 +45,25 @@ impl RunConfig {
     }
 }
 
-fn manager<'a>(root: &Path, package: &'a serde_json::Value) -> &'a str {
+fn manager<'a>(root: &Path, package: &'a serde_json::Value) -> Option<&'a str> {
     if let Some(name @ ("npm" | "yarn" | "pnpm" | "bun")) = package["packageManager"]
         .as_str()
         .and_then(|s| s.split('@').next())
     {
-        return name;
+        return Some(name);
     }
     for (lock, name) in [
         ("pnpm-lock.yaml", "pnpm"),
         ("yarn.lock", "yarn"),
         ("bun.lock", "bun"),
         ("bun.lockb", "bun"),
+        ("package-lock.json", "npm"),
     ] {
         if root.join(lock).is_file() {
-            return name;
+            return Some(name);
         }
     }
-    "npm"
+    None
 }
 
 fn manifest(root: &Path) -> Option<serde_json::Value> {
@@ -81,7 +84,7 @@ pub fn scripts(root: &Path) -> Vec<RunConfig> {
     let Some(scripts) = package["scripts"].as_object() else {
         return vec![];
     };
-    let manager = manager(root, &package);
+    let manager = manager(root, &package).unwrap_or("npm");
     scripts
         .iter()
         .filter_map(|(name, body)| {
