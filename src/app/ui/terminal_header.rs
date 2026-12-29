@@ -54,7 +54,7 @@ impl Ide {
         strip()
             .child(icon("square-terminal"))
             .child(tabs)
-            .when_some(tab.results.as_ref(), |d, results| {
+            .when_some(tab.test_results(cx), |d, results| {
                 d.child(self.test_switch(results, cx))
             })
             .when_some(term.result(), |d, (result, ok)| {

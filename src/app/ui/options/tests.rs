@@ -191,3 +191,47 @@ fn settings_search_reveals_rows_reset_and_cancel_are_local(cx: &mut TestAppConte
 mod agents;
 
 mod groups;
+
+#[gpui::test]
+fn test_results_preference_saves_and_preserves_terminal_only_commands(cx: &mut TestAppContext) {
+    use std::{fs, os::unix::fs::PermissionsExt};
+    let (dir, ide, cx) = settings(cx);
+    let root = dir.path();
+    cx.simulate_keystrokes("cmd-f");
+    cx.simulate_input("test results");
+    cx.run_until_parked();
+    click(cx, "hit-Test results panel");
+    click(cx, "switch-Test results panel");
+    cx.update(|_, cx| {
+        assert!(cx.global::<Preferences>().behavior.test_results);
+        assert!(!ide.read(cx).options.draft.behavior.test_results);
+    });
+    click(cx, "save-settings");
+    let prefs: Preferences =
+        serde_json::from_slice(&fs::read(root.join("preferences.json")).unwrap()).unwrap();
+    assert!(!prefs.behavior.test_results);
+    let path = root.join("node_modules/.bin/jest");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, "#!/bin/sh\nprintf '%s' \"$#\" > argc\n").unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    cx.update(|w, cx| {
+        ide.update(cx, |v, cx| {
+            v.ready = false;
+            v.settings.runs.push(crate::project::RunConfig {
+                id: "unit".into(),
+                name: "Unit".into(),
+                command: "./node_modules/.bin/jest".into(),
+                ..Default::default()
+            });
+            v.launch("unit", w, cx);
+            assert!(v.shells.tabs[0].results.is_none());
+        });
+    });
+    for _ in 0..100 {
+        if fs::read_to_string(root.join("argc")).as_deref().ok() == Some("0") {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    panic!("Expected an unmodified command in terminal mode");
+}

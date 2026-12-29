@@ -166,6 +166,9 @@ catalog! {
         login_shell: bool = true => "Login shell", "Start new local shells with the login flag to load your profile.";
         tab_width: u16 = 150, " pt" [80, 100, 120, 150, 180, 220, 260] => "Tab title width", "Maximum space for a terminal or run name.";
     }
+    Terminal "Testing" {
+        test_results: bool = true => "Test results panel", "Show individual Jest and Cypress results. Turn off to run commands with terminal output only.";
+    }
     Git "Code review" {
         wrap_diff: bool = false => "Wrap diff lines", "Wrap long lines in both unified and side-by-side diffs.";
         unified_width: u16 = 640, " pt" [0, 480, 560, 640, 720, 840, 960, 1200, 1600] => "Unified diff threshold", "Switch to a single column below this width. Zero keeps split view.";

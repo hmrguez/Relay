@@ -134,7 +134,7 @@ impl Ide {
                 return;
             }
         };
-        let (reporter, extra) = match self.test_arguments(&config, &path, retry) {
+        let (reporter, extra) = match self.test_arguments(&config, &path, retry, cx) {
             Ok(plan) => plan,
             Err(message) => {
                 self.status = message.into();

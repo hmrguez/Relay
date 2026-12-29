@@ -57,7 +57,9 @@ Install the tools in your project first. You can edit the command to add flags s
 
 Relay opens **Tests** in the run tab for Jest and headless Cypress, including simple package scripts that invoke them directly. **Cypress open**, other test runners, compound shell commands and commands with explicit reporter flags keep their own output.
 
-Click **Failed**, **Passed** or **Skipped** to filter the counts and list. **All** restores the full list. Expand a file to see individual tests and durations. Select a test to see its assertion and stack trace, then click the source path to jump to the reported line. Choose **Output** to use the terminal without interrupting the run.
+Click **Failed**, **Passed** or **Skipped** to filter the list. **All** restores the full list. Expand a file to see individual tests and durations. Select a test to see its assertion and stack trace, then click the source path to jump to the reported line. Choose **Output** to use the terminal without interrupting the run.
+
+**Settings → Terminal → Test results panel** is on by default. Turn it off and save to show terminal output in all tabs. New runs will use the original command without Relay’s reporter. After turning it back on, rerun any tests started in terminal-only mode to collect results.
 
 After a failure, **Rerun failed** filters Jest by test names and files. **Rerun failed specs** runs the affected Cypress spec files, including passing tests in those files. **⌘R** always starts the saved command again once the current run exits.
 

@@ -4,6 +4,13 @@ pub(super) struct ShellTab {
     pub(super) term: Entity<Terminal>,
     pub(super) run: Option<project::RunConfig>,
 }
+impl ShellTab {
+    pub(super) fn test_results(&self, cx: &App) -> Option<&runs::results::TestResults> {
+        self.results
+            .as_ref()
+            .filter(|_| cx.global::<Preferences>().behavior.test_results)
+    }
+}
 
 pub(super) struct Shells {
     pub(super) tabs: Vec<ShellTab>,

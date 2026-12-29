@@ -55,7 +55,11 @@ impl Ide {
         config: &RunConfig,
         cwd: &Path,
         retry: bool,
+        cx: &App,
     ) -> Result<(Option<Reporter>, Vec<String>), &'static str> {
+        if !cx.global::<Preferences>().behavior.test_results {
+            return Ok((None, vec![]));
+        }
         let runner = config.runner(cwd);
         let mut extra = vec![];
         if retry {

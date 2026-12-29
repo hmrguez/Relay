@@ -201,7 +201,7 @@ impl Ide {
             .h(px(height))
             .flex_none()
             .child(header);
-        if let Some(results) = &tab.results
+        if let Some(results) = tab.test_results(cx)
             && !results.raw
         {
             return pane.child(self.test_panel(results, cx).track_focus(&t.read(cx).focus));
