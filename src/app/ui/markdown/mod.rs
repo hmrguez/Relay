@@ -9,7 +9,7 @@ mod layout;
 mod load;
 mod popup;
 pub(super) mod reading;
-pub(in crate::app) use reading::Prepared;
+use reading::Prepared;
 mod selection;
 pub(in crate::app) use selection::Selection;
 mod view;

@@ -22,40 +22,7 @@ impl Ide {
                 cx.notify();
             });
             let Some((message_index, turn)) = chat.transcript.saved_at(i) else {
-                let index = i - chat.transcript.saved_rows();
-                let Some(live) = &chat.transcript.live else {
-                    return div().into_any_element();
-                };
-                let key = SharedString::from(format!("stream-{id}-{index}"));
-                let body = w.with_id(key.clone(), |w| {
-                    let preview = selection.preview(
-                        Some(chat.transcript.messages.len()),
-                        index,
-                        &live.blocks[index],
-                        w,
-                    );
-                    live.prepared[index].live_row(&live.blocks, index, preview, w, cx)
-                });
-                return row()
-                    .w_full()
-                    .justify_center()
-                    .px(px(20.))
-                    .when(index == 0, |d| d.pt(px(6.)))
-                    .when(index + 1 == live.blocks.len(), |d| d.pb(px(6.)))
-                    .whitespace_normal()
-                    .text_size(px(14.))
-                    .line_height(px(22.))
-                    .child(
-                        col()
-                            .id(key)
-                            .cursor_text()
-                            .on_mouse_down(MouseButton::Left, press)
-                            .debug_selector(move || format!("message-{i}"))
-                            .w_full()
-                            .max_w(px(reading::WIDTH))
-                            .child(body),
-                    )
-                    .into_any_element();
+                return div().into_any_element();
             };
             let index = i - turn.start;
             let last = index + 1 == turn.rows();
@@ -137,13 +104,7 @@ impl Ide {
                     .iter()
                     .find(|c| c.info.id == copy_id)?
                     .transcript;
-                view.selection.copy(|i| {
-                    if i == view.messages.len() {
-                        Some(&view.live.as_ref()?.blocks)
-                    } else {
-                        Some(&view.messages.get(i)?.blocks)
-                    }
-                })
+                view.selection.copy(|i| Some(&view.messages.get(i)?.blocks))
             })
             .relative()
             .flex_1()

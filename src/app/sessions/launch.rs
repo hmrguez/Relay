@@ -7,7 +7,6 @@ impl Chat {
     }
 
     pub(in crate::app) fn stop(&mut self) {
-        self.transcript.clear_live();
         self.terminal = None;
         self.registration = None;
     }

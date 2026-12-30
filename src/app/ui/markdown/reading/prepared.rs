@@ -2,7 +2,7 @@ use super::*;
 
 // Only immutable content crosses the worker boundary. Layout, focus and
 // selection belong to the window and are instantiated for visible rows.
-pub(in crate::app) struct Prepared(Content);
+pub(in super::super) struct Prepared(Content);
 
 enum Content {
     Inline(inline::Content),
@@ -11,10 +11,6 @@ enum Content {
 }
 
 impl Prepared {
-    pub(in crate::app) fn chat(block: &Block) -> Self {
-        Self::parse(block, Origin::Chat)
-    }
-
     pub(in super::super) fn parse(block: &Block, origin: Origin) -> Self {
         if block.kind.literal() || block.kind == Kind::Divider {
             return Self(Content::Framed);
@@ -53,20 +49,6 @@ impl Prepared {
         }
     }
 
-    pub(in crate::app::ui) fn live_row(
-        &self,
-        blocks: &[Block],
-        i: usize,
-        preview: Preview,
-        w: &mut Window,
-        cx: &mut App,
-    ) -> Stateful<Div> {
-        let text = self.render(&blocks[i], Some(preview), w, cx);
-        reading_row(blocks, i, false, text)
-    }
-}
-
-impl Prepared {
     // Match the visible paragraph's text shaping without building its input
     // handlers, selection overlays, drag handles or menu for offscreen rows.
     pub(in super::super) fn height(

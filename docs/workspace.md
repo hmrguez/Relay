@@ -104,9 +104,7 @@ Click the terminal icon in the header for the full CLI or the book to return to 
 
 Drag across blocks or messages and press **⌘C** to copy the selected Markdown. Relay separates messages with a blank line. To copy a whole saved message, hover over it and click the copy icon below it.
 
-While Codex or Claude Code is replying, Relay previews the text it can identify in the live terminal. The preview updates in chunks as the CLI draws them. You can select text in this preview. When the CLI saves the reply, Relay replaces the preview with the original Markdown and shows the copy button on hover. If Relay can't identify a reply, it waits for the log.
-
-The conversation shows up to 200 recent messages from the last 8 MiB of the local session log. Images and HTML appear as text. Use the full terminal for older history or CLI features the conversation omits.
+The conversation reads the local session log, so live output can appear in the terminal first. It shows up to 200 recent messages, starting with the last 8 MiB of the log. Images and HTML appear as text. Use the full terminal for older history or CLI features the conversation omits.
 
 Sessions keep running as you navigate. They share the same files, branch, and Git index. To work on independent changes, use separate checkouts or worktrees. Switching projects or quitting Relay ends the running terminals.
 

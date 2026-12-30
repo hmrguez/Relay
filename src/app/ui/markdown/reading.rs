@@ -4,7 +4,7 @@ use selection::Preview;
 
 mod code;
 mod prepared;
-pub(in crate::app) use prepared::Prepared;
+pub(super) use prepared::Prepared;
 mod discussion;
 pub(in crate::app::ui) use discussion::Discussion;
 mod inline;

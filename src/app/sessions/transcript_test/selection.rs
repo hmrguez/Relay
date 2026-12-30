@@ -91,52 +91,6 @@ fn chat_selection_survives_virtualized_rows(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn chat_drag_spans_live_reply_rows(cx: &mut TestAppContext) {
-    let (_root, ide, cx) = open_session(cx);
-    let output = |cx: &mut VisualTestContext, text: &str| {
-        cx.update(|w, cx| {
-            ide.update(cx, |v, cx| {
-                let term = v.terminal("session").unwrap().clone();
-                term.read(cx)
-                    .simulate_output(format!("\x1b[2J\x1b[H⏺ {text}\r\n❯ ").as_bytes());
-                v.agent_event(
-                    &term,
-                    &terminal::AgentEvent::Status(terminal::Activity::Working),
-                    w,
-                    cx,
-                );
-                v.agent_event(&term, &terminal::AgentEvent::Output, w, cx);
-            });
-        });
-        cx.run_until_parked();
-    };
-    output(cx, "First\r\n\r\n  - second");
-    let first = cx.debug_bounds("message-2").unwrap();
-    let last = cx.debug_bounds("message-3").unwrap();
-    start(cx, point(first.left() + px(1.), first.center().y));
-    finish(
-        cx,
-        point(last.right() - px(1.), last.center().y),
-        "First\n\n- second",
-    );
-    // Re-parsing the live tail should leave unchanged blocks selectable.
-    output(cx, "First\r\n\r\n  - second\r\n  - third");
-    cx.update(|_, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string("unchanged".into())));
-    cx.simulate_keystrokes("cmd-c");
-    assert_eq!(
-        cx.read_from_clipboard().unwrap().text().unwrap(),
-        "First\n\n- second"
-    );
-    output(cx, "A different reply");
-    cx.update(|_, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string("unchanged".into())));
-    cx.simulate_keystrokes("cmd-c");
-    assert_eq!(
-        cx.read_from_clipboard().unwrap().text().unwrap(),
-        "unchanged"
-    );
-}
-
-#[gpui::test]
 fn chat_drag_across_a_link_and_code_keeps_click_actions(cx: &mut TestAppContext) {
     let (root, ide, cx) = open_session(cx);
     let source = "[Read this link](https://example.com)\n\n```rs\nlet a = 1;\n```";
