@@ -179,3 +179,39 @@ fn partial_code_selection_keeps_the_fence_it_crosses(cx: &mut TestAppContext) {
         Some("second\n```\n\n> after")
     );
 }
+
+#[gpui::test]
+fn nested_list_prose_copies_the_original_markers_and_code(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let source = "5. Run `one`\n\n   Then `two`\n   - Try `three`\n   - Finish with `four`";
+    let (_root, cx) = cx.add_window_view(|w, cx| {
+        let raw = code_input("markdown", source.into(), w, cx);
+        gpui_component::Root::new(Markdown::new(raw, cx), w, cx)
+    });
+    cx.run_until_parked();
+    let bounds = cx.debug_bounds("read-0").unwrap();
+    let a = point(bounds.left() + px(1.), bounds.top() + px(10.));
+    let b = point(bounds.right() - px(1.), bounds.bottom() - px(10.));
+    let m = Modifiers::default();
+    cx.simulate_mouse_move(a, None, m);
+    cx.simulate_mouse_down(a, MouseButton::Left, m);
+    cx.simulate_mouse_move(b, MouseButton::Left, m);
+    cx.simulate_mouse_up(b, MouseButton::Left, m);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("cmd-c");
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|v| v.text()).as_deref(),
+        Some(source)
+    );
+    let last = point(bounds.left() + px(28.), b.y);
+    cx.simulate_mouse_move(last, None, m);
+    cx.simulate_mouse_down(last, MouseButton::Left, m);
+    cx.simulate_mouse_move(b, MouseButton::Left, m);
+    cx.simulate_mouse_up(b, MouseButton::Left, m);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("cmd-c");
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|v| v.text()).as_deref(),
+        Some("Finish with `four`")
+    );
+}

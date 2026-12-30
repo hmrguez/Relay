@@ -8,6 +8,7 @@ pub(super) use prepared::Prepared;
 mod discussion;
 pub(in crate::app::ui) use discussion::Discussion;
 mod inline;
+mod list;
 mod table;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -103,7 +104,14 @@ fn metadata_language(block: &Block) -> &'static str {
     }
 }
 
+pub(super) fn multiline_item(block: &Block) -> bool {
+    block.kind.list() && block.body.contains(['\r', '\n'])
+}
+
 pub(super) fn body(block: &Block, preview: Option<Preview>, w: &mut Window, cx: &mut App) -> Div {
+    if multiline_item(block) {
+        return Prepared::cached_item(block, preview, w, cx);
+    }
     match block.kind {
         Kind::Code => return code::panel(block, preview, w, cx),
         Kind::Metadata => {

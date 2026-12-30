@@ -8,7 +8,7 @@ pub(super) struct Cache(HashMap<Kind, HashMap<String, Prepared>>);
 
 impl Cache {
     fn source(block: &Block) -> Cow<'_, str> {
-        if matches!(block.kind, Kind::Heading(_)) {
+        if matches!(block.kind, Kind::Heading(_)) || reading::multiline_item(block) {
             Cow::Owned(block.source())
         } else {
             Cow::Borrowed(&block.body)

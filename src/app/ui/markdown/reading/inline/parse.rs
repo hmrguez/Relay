@@ -34,11 +34,11 @@ impl Prose {
     ) -> Option<()> {
         let start = self.text.len();
         match node {
-            Node::Text(s) => self.text.push_str(&s.value.replace('\n', " ")),
+            Node::Text(s) => self.push_text(&s.value),
             Node::Break(_) => self.text.push('\n'),
             Node::InlineCode(s) => {
                 self.text.push('\u{a0}');
-                self.text.push_str(&s.value.replace('\n', " "));
+                self.push_text(&s.value);
                 self.text.push('\u{a0}');
                 self.code.push(start..self.text.len());
             }
@@ -93,6 +93,15 @@ impl Prose {
         }
         self.map.add(node, source, start, &self.text[start..])?;
         Some(())
+    }
+
+    fn push_text(&mut self, value: &str) {
+        if value.contains(['\r', '\n']) {
+            self.text
+                .push_str(&value.replace("\r\n", " ").replace(['\r', '\n'], " "));
+        } else {
+            self.text.push_str(value);
+        }
     }
 
     fn literal(&mut self, text: &str, at: usize, style: HighlightStyle) {

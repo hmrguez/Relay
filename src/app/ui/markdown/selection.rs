@@ -45,7 +45,7 @@ pub(in crate::app::ui) struct Preview {
     block: usize,
     pub cell: usize,
     pub last_cell: bool,
-    prefix: usize,
+    pub(super) source_offset: isize,
     selected: Range<Position>,
 }
 
@@ -73,11 +73,11 @@ impl Preview {
         source: impl Fn(Range<usize>) -> Range<usize> + 'static,
     ) {
         let message = self.message;
-        let (block, cell, prefix) = (self.block, self.cell, self.prefix);
+        let (block, cell, offset) = (self.block, self.cell, self.source_offset);
         let last_cell = self.last_cell;
         let source = Rc::new(move |range| {
             let raw = source(range);
-            raw.start.saturating_sub(prefix)..raw.end.saturating_sub(prefix)
+            raw.start.saturating_add_signed(offset)..raw.end.saturating_add_signed(offset)
         });
         self.selection.regions.borrow_mut().push(Region {
             bounds,
@@ -168,8 +168,8 @@ impl Selection {
             block: i,
             cell: 0,
             last_cell: false,
-            prefix: if matches!(block.kind, Kind::Heading(_)) {
-                block.prefix.len()
+            source_offset: if matches!(block.kind, Kind::Heading(_)) {
+                -(block.prefix.len() as isize)
             } else {
                 0
             },

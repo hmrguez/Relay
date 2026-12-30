@@ -7,6 +7,7 @@ pub(in super::super) struct Prepared(Content);
 enum Content {
     Inline(inline::Content),
     Table(table::Table),
+    ListItem(list::Item),
     Framed,
 }
 
@@ -14,6 +15,11 @@ impl Prepared {
     pub(in super::super) fn parse(block: &Block, origin: Origin) -> Self {
         if block.kind.literal() || block.kind == Kind::Divider {
             return Self(Content::Framed);
+        }
+        if multiline_item(block)
+            && let Some(item) = list::Item::parse(block, origin)
+        {
+            return Self(Content::ListItem(item));
         }
         if block.kind == Kind::Other
             && block.body.contains('|')
@@ -35,6 +41,26 @@ impl Prepared {
         )))
     }
 
+    pub(super) fn cached_item(
+        block: &Block,
+        preview: Option<Preview>,
+        w: &mut Window,
+        cx: &mut App,
+    ) -> Div {
+        let origin = origin(&preview);
+        let parse = || (block.clone(), Rc::new(Self::parse(block, origin)));
+        let cache = w.use_keyed_state(
+            ("list-item", (origin == Origin::Chat) as usize),
+            cx,
+            |_, _| parse(),
+        );
+        if &cache.read(cx).0 != block {
+            cache.update(cx, |v, _| *v = parse());
+        }
+        let item = cache.read(cx).1.clone();
+        item.render(block, preview, w, cx)
+    }
+
     pub(in super::super) fn render(
         &self,
         block: &Block,
@@ -44,6 +70,7 @@ impl Prepared {
     ) -> Div {
         match &self.0 {
             Content::Inline(content) => inline::render_content(content.clone(), preview, w, cx),
+            Content::ListItem(item) => item.render(preview, w, cx),
             Content::Table(table) => table::grid(table, preview, w, cx),
             Content::Framed => body(block, preview, w, cx),
         }

@@ -113,8 +113,23 @@ impl Map {
 }
 
 fn substitution(s: &str, value: &str, c: char, code: bool) -> Option<(usize, usize)> {
-    if s.starts_with("\r\n") {
-        return Some((1, 2));
+    if let Some(tail) = s
+        .strip_prefix("\r\n")
+        .or_else(|| s.strip_prefix(['\r', '\n']))
+    {
+        // List continuation indentation is absent from the displayed soft break.
+        let rest = tail.trim_start_matches([' ', '\t']);
+        let kept = if code {
+            value
+                .bytes()
+                .skip(1)
+                .take_while(|c| matches!(c, b' ' | b'\t'))
+                .count()
+                .min(tail.len() - rest.len())
+        } else {
+            0
+        };
+        return Some((1, s.len() - rest.len() - kept));
     }
     if let Some(tail) = s.strip_prefix('\\')
         && (!code || c == '|')
@@ -211,6 +226,8 @@ mod tests {
             ("x &amp; y", "&", "&amp;"),
             ("A \\* and &#x1F600; here", "* and 😀", "\\* and &#x1F600;"),
             ("A  \r\nnew line", "new", "new"),
+            ("Run\n   café `now`", "café", "café"),
+            ("Run\r\n   café `now`", "café", "café"),
         ] {
             let p = Prose::parse(source, Origin::Editor).unwrap();
             let start = p.text.find(selected).unwrap();
