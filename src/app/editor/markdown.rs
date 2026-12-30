@@ -1,5 +1,7 @@
 use markdown::{ParseOptions, mdast::Node, to_mdast};
 
+pub mod list;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
     Text,
@@ -101,20 +103,10 @@ impl Block {
                 end = start + body.trim_end_matches('\r').len();
                 Kind::Code
             }
-            Node::ListItem(_) if !source.contains('\n') => {
-                let Some((marker, rest)) = source.split_once(' ') else {
-                    return block;
-                };
-                start = marker.len() + 1;
-                if rest.starts_with("[ ] ") || rest.starts_with("[x] ") || rest.starts_with("[X] ")
-                {
-                    start += 4;
-                    Kind::Task(!rest.starts_with("[ ] "))
-                } else if marker.starts_with(|c: char| c.is_ascii_digit()) {
-                    Kind::Number
-                } else {
-                    Kind::Bullet
-                }
+            Node::ListItem(item) => {
+                let (kind, prefix) = list::marker(item, source);
+                start = prefix.len();
+                kind
             }
             Node::ThematicBreak(_) => {
                 start = end;

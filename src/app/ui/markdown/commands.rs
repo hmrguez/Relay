@@ -188,7 +188,8 @@ impl Markdown {
                         if kind == Number {
                             let number = self.doc.blocks[i]
                                 .prefix
-                                .trim_end_matches(['.', ')', ' '])
+                                .trim()
+                                .trim_end_matches(['.', ')'])
                                 .parse::<u32>()
                                 .unwrap_or(1);
                             b.prefix = format!("{}. ", number.saturating_add(1));

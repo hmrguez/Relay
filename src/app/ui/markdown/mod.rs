@@ -221,7 +221,7 @@ impl Markdown {
         let block = &mut self.doc.blocks[i];
         if let Kind::Task(checked) = block.kind {
             block.kind = Kind::Task(!checked);
-            let mark = block.prefix.len() - 3;
+            let mark = block.prefix.rfind(']').unwrap() - 1;
             block
                 .prefix
                 .replace_range(mark..mark + 1, if checked { " " } else { "x" });

@@ -98,3 +98,43 @@ fn heading_markers_survive_edits_around_inline_styles() {
         assert_eq!(doc.source(), source.replace("_café_", "**tea**"));
     }
 }
+
+#[test]
+fn numbered_items_keep_their_markers_across_breaks() {
+    let source =
+        "1. first\n\n5. second  \n   next line\n\n12. third\n    wrapped\n\n    more\n\n17. last\n";
+    let doc = Document::parse(source);
+    assert_eq!(doc.source(), source);
+    assert_eq!(doc.blocks.len(), 4);
+    for (block, marker) in doc.blocks.iter().zip(["1.", "5.", "12.", "17."]) {
+        assert_eq!(block.kind, Kind::Number, "{block:?}");
+        assert_eq!(block.prefix.trim(), marker);
+    }
+    assert_eq!(doc.blocks[1].body, "second  \n   next line");
+    assert_eq!(doc.blocks[2].body, "third\n    wrapped\n\n    more");
+}
+
+#[test]
+fn list_markers_preserve_indentation_tabs_and_crlf() {
+    for source in ["  5.   text\r\n       more", "12)\ttext", "5.\n   text"] {
+        let doc = Document::parse(source);
+        assert_eq!(doc.source(), source);
+        let item = &doc.blocks[0];
+        assert_eq!(item.kind, Kind::Number);
+        assert_eq!(item.prefix, &source[..source.find("text").unwrap()]);
+    }
+}
+
+#[test]
+fn empty_items_keep_their_markers() {
+    for (source, kind, marker) in [
+        ("5.\r\n   text", Kind::Number, "5."),
+        ("- [ ] ", Kind::Task(false), "- [ ] "),
+        ("- [X] ", Kind::Task(true), "- [X] "),
+    ] {
+        let doc = Document::parse(source);
+        assert_eq!(doc.source(), source);
+        assert_eq!(doc.blocks[0].kind, kind);
+        assert_eq!(doc.blocks[0].prefix, marker);
+    }
+}
